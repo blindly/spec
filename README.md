@@ -59,6 +59,9 @@ go build -o spec .
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
 | `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
 | `spec precheck` | Run configured `pre_commit: [...]` checks standalone — what `spec commit` and the `pre-commit` hook run; keep them cheap (lint, format, typecheck) |
+| `spec build` | Run configured `build: [...]` commands — the canonical "build this repo" entrypoint |
+| `spec deploy` | Run the `deploy: [...]` pipeline — steps are dependent, stops on the first failure |
+| `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec config` | Show effective configuration and resolved agent |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080) |

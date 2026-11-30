@@ -250,6 +250,9 @@ spec apply      # all accepted specs, after confirmation (--yes to skip)
 spec verify     # run verify: commands from .spec/config.yml
 spec build      # run build: commands (plain argv, no shell)
 spec deploy     # run deploy: pipeline — stops on first failure
+spec migrate [name] [--dry-run] [--no-verify]
+                # named convention migrations (pnpm, yarn-berry);
+                # bare audits all, named applies fixes
 spec graph      # dependency graph (--mermaid)
 spec trace      # REQ → feature coverage
 spec <cmd> --help / spec help <cmd>   # one command's usage block
@@ -352,6 +355,10 @@ var commandDocs = []commandDoc{
                                        no shell — the canonical "build this repo")`},
 	{"deploy", `  spec deploy                        Run the deploy: pipeline — steps are dependent,
                                        stops on the first failure`},
+	{"migrate", `  spec migrate [name] [--dry-run]    Convention migrations — bare audits each known
+                                       migration against this repo; named applies it
+                                       (--dry-run previews, --no-verify skips the
+                                       post-migration build)`},
 	{"precheck", `  spec precheck                      Run configured pre_commit checks (what the
                                        pre-commit hook and spec commit run)`},
 	{"config", `  spec config                        Show effective configuration

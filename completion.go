@@ -81,7 +81,8 @@ var completionTable = map[string]cmdComp{
 	// no completions beyond the command name — listed so the table
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
-	"status": {}, "ps": {}, "check": {}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {}, "idea": {}, "search": {},
+	"status": {}, "ps": {}, "check": {}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {},
+	"migrate": {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}}, "idea": {}, "search": {},
 	"accept":  {args: []string{"spec-id"}},
 	"commit":  {flags: []string{"-m", "--exempt", "--agent", "--no-agent", "--no-check", "--verify"}},
 	"release": {flags: []string{"--major"}},
@@ -119,6 +120,12 @@ func completeCandidates(kind string) []string {
 		return t
 	case "config-scope":
 		return []string{"global", "repo"}
+	case "migrate-name":
+		var names []string
+		for _, m := range migrations {
+			names = append(names, m.name)
+		}
+		return names
 	case "reminder-every":
 		return []string{"7d", "30d", "weekly", "monthly", "quarterly", "yearly"}
 	case "spec-id":
