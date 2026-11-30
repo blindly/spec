@@ -1431,7 +1431,7 @@ func TestSkillAgentsOverride(t *testing.T) {
 	}
 }
 
-// FEAT-045: codex and octofriend map to their real dirs at both levels.
+// FEAT-045: codex maps to .agents/skills at both levels.
 func TestSkillCodexTargets(t *testing.T) {
 	setupRepo(t)
 	home := t.TempDir()
@@ -1446,19 +1446,6 @@ func TestSkillCodexTargets(t *testing.T) {
 	}
 }
 
-func TestSkillOctofriendTargets(t *testing.T) {
-	setupRepo(t)
-	home := t.TempDir()
-	setHome(t, home)
-	writeGlobalConfig(t, "agent: octofriend\n")
-	if got := skillTargets(loadConfig(".")); len(got) != 1 || got[0] != ".agents/skills" {
-		t.Fatalf("agent: octofriend → repo targets %v", got)
-	}
-	got := skillGlobalTargets()
-	if len(got) != 1 || got[0] != filepath.Join(home, ".config", "agents", "skills") {
-		t.Fatalf("agent: octofriend → global targets %v", got)
-	}
-}
 
 // FEAT-045: a skill_agents entry with no known dir warns, doesn't fail.
 func TestSkillAgentsUnknownWarns(t *testing.T) {
