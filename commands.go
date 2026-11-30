@@ -1073,6 +1073,53 @@ func cmdBuild(out, errOut io.Writer) error {
 	return runChecks(st.Root, cfg, cfg.Build, out, errOut)
 }
 
+// cmdDeploy runs the deploy: pipeline — unlike the check lists, deploy
+// steps are dependent, so it stops on the first failure.
+func cmdDeploy(out, errOut io.Writer) error {
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	if len(cfg.Deploy) == 0 {
+		fmt.Fprintln(out, "No deploy commands configured (set `deploy: [cmd, ...]` in config).")
+		return nil
+	}
+	return runPipeline(st.Root, cfg, cfg.Deploy, out, errOut)
+}
+
+// runPipeline runs commands in order, stopping at the first failure —
+// the semantics for dependent steps (deploy:). Otherwise identical to
+// runChecks: plain argv, agent_timeout per command.
+func runPipeline(root string, cfg Config, cmds []string, out, errOut io.Writer) error {
+	for _, step := range cmds {
+		argv, err := splitArgs(step)
+		if err != nil {
+			return fmt.Errorf("deploy %q: %w", step, err)
+		}
+		if len(argv) == 0 {
+			continue
+		}
+		fmt.Fprintf(out, "── %s\n", step)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		cmd.Dir = root
+		cmd.Stdout = out
+		cmd.Stderr = errOut
+		runErr := cmd.Run()
+		cancel()
+		switch {
+		case ctx.Err() == context.DeadlineExceeded:
+			return fmt.Errorf("deploy %q timed out after %ds", step, cfg.AgentTimeout)
+		case runErr != nil:
+			return fmt.Errorf("deploy %q failed: %w", step, runErr)
+		}
+		fmt.Fprintf(out, "OK    %s\n", step)
+	}
+	fmt.Fprintln(out, "Deploy complete.")
+	return nil
+}
+
 // runChecks runs every command in root; all run even if one fails.
 // Commands are split with splitArgs and all are parsed before any runs,
 // so a quoting error runs nothing.
