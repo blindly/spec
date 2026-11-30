@@ -39,6 +39,10 @@ func cmdDescribe(out, errOut io.Writer) error {
 		}
 	}
 
+	if content := detectContent(root); len(content) > 0 {
+		fmt.Fprintf(out, "\nContent: %s\n", strings.Join(content, ", "))
+	}
+
 	if fileExists(filepath.Join(root, "package.json")) {
 		describeJS(root, out)
 	}
@@ -284,4 +288,53 @@ func firstLine(path string) string {
 		}
 	}
 	return ""
+}
+
+// detectContent counts notable content file types — the signal for
+// repos with no manifest (static sites, orbit apps, notebooks).
+var contentExts = []struct{ ext, label string }{
+	{".orbit", ".orbit"},
+	{".html", ".html"},
+	{".ipynb", ".ipynb"},
+	{".sql", ".sql"},
+	{".graphql", ".graphql"},
+}
+
+// Same vendored-dir exclusions as inv audit — node_modules etc. hold
+// manifests and html that aren't the repo's content.
+var contentSkipDirs = map[string]bool{
+	"node_modules": true, ".git": true, "dist": true, "vendor": true,
+	".venv": true, ".netlify": true, ".next": true, ".yarn": true,
+	".turbo": true, ".spec": true, "target": true, "build": true,
+}
+
+func detectContent(root string) []string {
+	counts := map[string]int{}
+	walkErr := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if path != root && contentSkipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		for _, c := range contentExts {
+			if strings.HasSuffix(d.Name(), c.ext) {
+				counts[c.label]++
+			}
+		}
+		return nil
+	})
+	if walkErr != nil {
+		return nil
+	}
+	var out []string
+	for _, c := range contentExts {
+		if n := counts[c.label]; n > 0 {
+			out = append(out, fmt.Sprintf("%d %s", n, c.label))
+		}
+	}
+	return out
 }

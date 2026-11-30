@@ -58,3 +58,22 @@ func TestInferPM(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestDetectContent(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"index.html", "app.orbit", "nb.ipynb"} {
+		os.WriteFile(filepath.Join(dir, f), []byte(""), 0o644)
+	}
+	os.MkdirAll(filepath.Join(dir, "node_modules", "junk"), 0o755)
+	os.WriteFile(filepath.Join(dir, "node_modules", "junk", "x.html"), []byte(""), 0o644)
+
+	got := strings.Join(detectContent(dir), ",")
+	for _, want := range []string{"1 .orbit", "1 .html", "1 .ipynb"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "2 .html") {
+		t.Fatal("vendored node_modules html counted")
+	}
+}

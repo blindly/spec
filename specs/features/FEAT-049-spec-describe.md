@@ -27,6 +27,10 @@ spec-managed.
 - **Frameworks** — package.json dep names ∪ config-file globs: sveltekit,
   svelte, astro, next, nuxt, remix, vite, react, vue, angular, solid,
   qwik, tailwind, playwright, vitest, biome, express, hono.
+- **Content** — counts of manifest-less file types: `.orbit`, `.html`,
+  `.ipynb`, `.sql`, `.graphql` (walks the repo, skipping vendored dirs —
+  node_modules, .git, dist, vendor, …). The stack signal for repos with
+  no manifest at all (static sites, orbit apps, notebooks).
 - **Tools** — Dockerfile/compose/Makefile/Taskfile/Procfile/hosting
   configs/github-actions/devcontainer.
 - `ARCHIVED.md` first line surfaces as an `ARCHIVED:` banner.
@@ -45,3 +49,4 @@ audit, migrate fixes it.
 - [x] frameworks detected from both deps and config files
 - [x] pm health + "needs → spec migrate pnpm" shown for js repos
 - [x] non-spec repos work (cwd, not mustStore)
+- [x] content files counted, vendored dirs skipped
