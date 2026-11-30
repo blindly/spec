@@ -14,7 +14,8 @@ harnesses actually read:
 
 1. **Codex joins the agent maps.** `agentSkillDirs`/`agentGlobalSkillDirs`
    gain `codex → .agents/skills` / `~/.agents/skills` (the standardized
-   location; `~/.codex/skills` is deprecated upstream). Before this,
+   location; `~/.codex/skills` is deprecated upstream) and
+   `octofriend`/`octo` → `.agents/skills` / `~/.config/agents/skills`. Before this,
    `agent: codex` matched no map entry and the fallback installed into
    every known dir — Claude's and Devin's — while the configured agent
    got nothing.
