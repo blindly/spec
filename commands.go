@@ -654,6 +654,32 @@ func cmdStatus(out, errOut io.Writer) error { return statusReport(out, errOut) }
 // origin/master), then — when dirty — the changed file list and, when
 // `sem` is on PATH, its semantic diff (the same tool `inv status` runs).
 // nil when root isn't a git worktree.
+
+// writerIsTerminal reports whether out is a character device — gates
+// ANSI color so piped output stays clean.
+func writerIsTerminal(out io.Writer) bool {
+	f, ok := out.(*os.File)
+	if !ok {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+// colorGitState colorizes the state line of the Git block — clean is
+// green, uncommitted amber, unpushed/behind red.
+func colorGitState(l string) string {
+	switch {
+	case strings.HasPrefix(l, "clean"):
+		return "\x1b[32m" + l + "\x1b[0m"
+	case strings.Contains(l, "uncommitted"):
+		return "\x1b[33m" + l + "\x1b[0m"
+	case strings.Contains(l, "unpushed") || strings.Contains(l, "behind") || strings.Contains(l, "not on any remote"):
+		return "\x1b[31m" + l + "\x1b[0m"
+	}
+	return l
+}
+
 func gitStatusLines(root string) []string {
 	if _, err := gitOut(root, "rev-parse", "--git-dir"); err != nil {
 		return nil
@@ -835,9 +861,13 @@ func statusReport(out, errOut io.Writer) error {
 		fmt.Fprintf(out, "Role: %s\n", source)
 	}
 	if lines := gitStatusLines(st.Root); len(lines) > 0 {
-		fmt.Fprintf(out, "Git: %s\n", lines[0])
-		for _, l := range lines[1:] {
-			fmt.Fprintf(out, "     %s\n", l)
+		tty := writerIsTerminal(out)
+		fmt.Fprintln(out, "=== Git ===")
+		for i, l := range lines {
+			if i == 1 && tty {
+				l = colorGitState(l)
+			}
+			fmt.Fprintf(out, "  %s\n", l)
 		}
 	}
 	{
