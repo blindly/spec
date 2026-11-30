@@ -68,12 +68,27 @@ func TestDetectContent(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "node_modules", "junk", "x.html"), []byte(""), 0o644)
 
 	got := strings.Join(detectContent(dir), ",")
-	for _, want := range []string{"1 .orbit", "1 .html", "1 .ipynb"} {
+	for _, want := range []string{"1 .html", "1 .ipynb"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
 		}
 	}
 	if strings.Contains(got, "2 .html") {
 		t.Fatal("vendored node_modules html counted")
+	}
+}
+
+func TestOrbitManifest(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "app.orbit"), []byte(""), 0o644)
+	os.WriteFile(filepath.Join(dir, "budget.orbit"), []byte(""), 0o644)
+
+	got := detectManifests(dir)
+	if len(got) != 1 || got[0].eco != "orbit" {
+		t.Fatalf("want the orbit manifest, got %v", got)
+	}
+	if !strings.Contains(got[0].detail, "app.orbit") ||
+		!strings.Contains(got[0].detail, "budget.orbit") {
+		t.Fatalf("pages not listed: %q", got[0].detail)
 	}
 }

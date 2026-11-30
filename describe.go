@@ -81,6 +81,13 @@ func detectManifests(root string) []manifest {
 		}
 		out = append(out, manifest{"package.json", "js", detail})
 	}
+	if pages, _ := filepath.Glob(filepath.Join(root, "*.orbit")); len(pages) > 0 {
+		var names []string
+		for _, p := range pages {
+			names = append(names, filepath.Base(p))
+		}
+		out = append(out, manifest{"*.orbit", "orbit", fmt.Sprintf("%d page(s): %s", len(names), strings.Join(names, ", "))})
+	}
 	if fileExists(filepath.Join(root, "pyproject.toml")) {
 		detail := "python"
 		if data, err := os.ReadFile(filepath.Join(root, "pyproject.toml")); err == nil {
@@ -293,7 +300,6 @@ func firstLine(path string) string {
 // detectContent counts notable content file types — the signal for
 // repos with no manifest (static sites, orbit apps, notebooks).
 var contentExts = []struct{ ext, label string }{
-	{".orbit", ".orbit"},
 	{".html", ".html"},
 	{".ipynb", ".ipynb"},
 	{".sql", ".sql"},
