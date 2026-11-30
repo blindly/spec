@@ -25,6 +25,7 @@ func cmdDescribe(out, errOut io.Writer) error {
 	if archived := firstLine(filepath.Join(root, "ARCHIVED.md")); archived != "" {
 		fmt.Fprintf(out, "ARCHIVED: %s\n\n", archived)
 	}
+	describeVersion(root, out)
 
 	var stack []string
 	for _, m := range detectManifests(root) {
@@ -408,4 +409,26 @@ func pyprojectToolNames(root string) []string {
 		}
 	}
 	return out
+}
+
+// describeVersion translates the VERSION stamp — <major>.<yy>.<mm>-
+// build-<ddhhmm> — into the timestamp it encodes ("last updated").
+// Non-conforming or missing VERSION files are quiet: raw content if
+// unparsable, nothing at all if absent.
+func describeVersion(root string, out io.Writer) {
+	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return
+	}
+	raw := strings.TrimSpace(string(data))
+	m := versionRe.FindStringSubmatch(raw)
+	if m == nil || m[2] == "" || m[4] == "" || len(m[4]) != 6 {
+		fmt.Fprintf(out, "VERSION: %s\n\n", raw)
+		return
+	}
+	yy, mm := atoi(m[2]), atoi(m[3])
+	ds := m[4]
+	day, hour, min := atoi(ds[:2]), atoi(ds[2:4]), atoi(ds[4:6])
+	fmt.Fprintf(out, "VERSION: %s (last updated %d-%02d-%02d %02d:%02d)\n\n",
+		raw, 2000+yy, mm, day, hour, min)
 }

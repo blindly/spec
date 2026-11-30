@@ -40,6 +40,10 @@ spec-managed.
 - **Tools** — Dockerfile/compose/Makefile/Taskfile/Procfile/hosting
   configs/github-actions/devcontainer.
 - `ARCHIVED.md` first line surfaces as an `ARCHIVED:` banner.
+- **VERSION** — the spec stamp `<major>.<yy>.<mm>-build-<ddhhmm>`
+  translates to the timestamp it encodes:
+  `VERSION: 1.26.11-build-301350 (last updated 2026-11-30 13:50)`.
+  Non-conforming files print raw; absent is quiet.
 
 ## Rationale
 
@@ -58,3 +62,4 @@ audit, migrate fixes it.
 - [x] content files counted, vendored dirs skipped
 - [x] `.orbit` pages appear as a Stack manifest with page names
 - [x] python pm inferred from lockfiles/tool sections; [tool.*] reported
+- [x] VERSION stamp translated to its timestamp

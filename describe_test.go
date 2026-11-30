@@ -3,6 +3,7 @@ package main
 // FEAT-049: spec describe detects manifests, pm, frameworks, tools.
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,5 +112,30 @@ testpaths = ["tests"]
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in %v", want, got)
 		}
+	}
+}
+
+func TestDescribeVersion(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+
+	os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.26.11-build-301350\n"), 0o644)
+	describeVersion(dir, &out)
+	if !strings.Contains(out.String(), "last updated 2026-11-30 13:50") {
+		t.Fatalf("stamp not translated: %q", out.String())
+	}
+
+	out.Reset()
+	os.WriteFile(filepath.Join(dir, "VERSION"), []byte("2.0\n"), 0o644)
+	describeVersion(dir, &out)
+	if !strings.Contains(out.String(), "VERSION: 2.0") {
+		t.Fatalf("non-conforming should print raw: %q", out.String())
+	}
+
+	out.Reset()
+	os.Remove(filepath.Join(dir, "VERSION"))
+	describeVersion(dir, &out)
+	if out.String() != "" {
+		t.Fatalf("absent VERSION should be quiet: %q", out.String())
 	}
 }
