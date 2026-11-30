@@ -56,7 +56,7 @@ Addresses: REQ-011
   for features — sorted by status order then id; nothing else but the
   repo header
 - [x] `In flight: none` when the queue is empty
-- [x] `spec status` shows a `=== Git ===` block — branch · remote URL
+- [x] `spec status` shows a `Git:` block — branch · remote URL
   headline, the state line ANSI-colored on a TTY (clean green,
   uncommitted amber, unpushed/behind red),
   then state (`clean`/`N uncommitted files (+a -d)` · `up to date with

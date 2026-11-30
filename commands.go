@@ -861,13 +861,12 @@ func statusReport(out, errOut io.Writer) error {
 		fmt.Fprintf(out, "Role: %s\n", source)
 	}
 	if lines := gitStatusLines(st.Root); len(lines) > 0 {
-		tty := writerIsTerminal(out)
-		fmt.Fprintln(out, "=== Git ===")
-		for i, l := range lines {
-			if i == 1 && tty {
+		fmt.Fprintf(out, "Git: %s\n", lines[0])
+		for i, l := range lines[1:] {
+			if i == 0 && writerIsTerminal(out) {
 				l = colorGitState(l)
 			}
-			fmt.Fprintf(out, "  %s\n", l)
+			fmt.Fprintf(out, "     %s\n", l)
 		}
 	}
 	{
