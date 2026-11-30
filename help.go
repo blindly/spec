@@ -248,6 +248,7 @@ spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
                 # --print outputs prompts · --no-verify skips verify
 spec verify     # run verify: commands from .spec/config.yml
+spec build      # run build: commands (plain argv, no shell)
 spec graph      # dependency graph (--mermaid)
 spec trace      # REQ → feature coverage
 spec <cmd> --help / spec help <cmd>   # one command's usage block
@@ -346,6 +347,8 @@ var commandDocs = []commandDoc{
   spec skill check|sync [--force]       Verify / regenerate installs — links to the source
                                        (--global: user dirs; --quiet: problems only)`},
 	{"verify", `  spec verify                        Run configured verification commands`},
+	{"build", `  spec build                         Run configured build: commands (plain argv,
+                                       no shell — the canonical "build this repo")`},
 	{"precheck", `  spec precheck                      Run configured pre_commit checks (what the
                                        pre-commit hook and spec commit run)`},
 	{"config", `  spec config                        Show effective configuration

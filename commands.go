@@ -1058,6 +1058,21 @@ func cmdPrecheck(out, errOut io.Writer) error {
 	return runChecks(st.Root, cfg, cfg.PreCommit, out, errOut)
 }
 
+// cmdBuild runs the build: command list — the canonical "how do I
+// build this repo" entrypoint, standalone like spec verify/precheck.
+func cmdBuild(out, errOut io.Writer) error {
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	if len(cfg.Build) == 0 {
+		fmt.Fprintln(out, "No build commands configured (set `build: [cmd, ...]` in config).")
+		return nil
+	}
+	return runChecks(st.Root, cfg, cfg.Build, out, errOut)
+}
+
 // runChecks runs every command in root; all run even if one fails.
 // Commands are split with splitArgs and all are parsed before any runs,
 // so a quoting error runs nothing.
