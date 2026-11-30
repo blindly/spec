@@ -82,7 +82,8 @@ var completionTable = map[string]cmdComp{
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
 	"status": {}, "ps": {}, "check": {}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {},
-	"migrate": {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}}, "idea": {}, "search": {},
+	"migrate": {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
+	"describe": {}, "idea": {}, "search": {},
 	"accept":  {args: []string{"spec-id"}},
 	"commit":  {flags: []string{"-m", "--exempt", "--agent", "--no-agent", "--no-check", "--verify"}},
 	"release": {flags: []string{"--major"}},

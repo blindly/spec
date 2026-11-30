@@ -1,0 +1,47 @@
+---
+covers: [describe.go, describe_test.go, main.go, help.go, completion.go, README.md]
+id: FEAT-049
+type: feature
+status: implemented
+depends_on: [FEAT-048]
+title: spec describe — detected project stack
+---
+
+## Summary
+
+`spec describe` reports what the repo *is*: manifests, package manager,
+frameworks, tooling. Ports `inv status`'s project-type detection and
+adds the framework layer it never had. Runs on cwd — a repo needn't be
+spec-managed.
+
+## Behavior
+
+- **Stack** — every detected manifest (a repo can be go + js + python):
+  `go.mod` → module path; `package.json` → name + `type`; `pyproject.toml`
+  → project name + detected python frameworks (django/flask/fastapi/
+  uvicorn); plus rust/php/java/ruby/elixir/deno manifest presence.
+- **JS section** — `pm` (packageManager pin, else inferred from lockfile:
+  bun/pnpm/yarn/npm), `health` (npm blocked? lockfile fresh/stale?
+  node_modules flavor — reusing `readPnpmHealth`), `needs` (issues from
+  `pnpmAudit` + `→ spec migrate pnpm` hint), `fw` (frameworks).
+- **Frameworks** — package.json dep names ∪ config-file globs: sveltekit,
+  svelte, astro, next, nuxt, remix, vite, react, vue, angular, solid,
+  qwik, tailwind, playwright, vitest, biome, express, hono.
+- **Tools** — Dockerfile/compose/Makefile/Taskfile/Procfile/hosting
+  configs/github-actions/devcontainer.
+- `ARCHIVED.md` first line surfaces as an `ARCHIVED:` banner.
+
+## Rationale
+
+Detection is descriptive, not prescriptive — it reports what's on disk
+so humans and agents see the stack (and which migrations apply) without
+guessing. The migrate integration is deliberate: describe surfaces the
+audit, migrate fixes it.
+
+## Acceptance criteria
+
+- [x] multi-manifest repos report every detected ecosystem
+- [x] js pm prefers the packageManager pin over lockfile inference
+- [x] frameworks detected from both deps and config files
+- [x] pm health + "needs → spec migrate pnpm" shown for js repos
+- [x] non-spec repos work (cwd, not mustStore)

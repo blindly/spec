@@ -253,6 +253,7 @@ spec deploy     # run deploy: pipeline — stops on first failure
 spec migrate [name] [--dry-run] [--no-verify]
                 # named convention migrations (pnpm, yarn-berry);
                 # bare audits all, named applies fixes
+spec describe   # detected stack: manifests, package manager, frameworks, tools
 spec graph      # dependency graph (--mermaid)
 spec trace      # REQ → feature coverage
 spec <cmd> --help / spec help <cmd>   # one command's usage block
@@ -355,6 +356,9 @@ var commandDocs = []commandDoc{
                                        no shell — the canonical "build this repo")`},
 	{"deploy", `  spec deploy                        Run the deploy: pipeline — steps are dependent,
                                        stops on the first failure`},
+	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…),
+                                       package manager + health, frameworks (svelte/
+                                       astro/next/…), tooling files`},
 	{"migrate", `  spec migrate [name] [--dry-run]    Convention migrations — bare audits each known
                                        migration against this repo; named applies it
                                        (--dry-run previews, --no-verify skips the

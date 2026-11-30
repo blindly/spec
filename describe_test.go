@@ -1,0 +1,60 @@
+package main
+
+// FEAT-049: spec describe detects manifests, pm, frameworks, tools.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDetectManifests(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/foo\n\ngo 1.22\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"w","type":"module"}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "pyproject.toml"), []byte("[project]\nname = \"api\"\ndependencies = [\"fastapi\"]\n"), 0o644)
+
+	got := detectManifests(dir)
+	joined := make([]string, len(got))
+	for i, m := range got {
+		joined[i] = m.eco + ":" + m.detail
+	}
+	s := strings.Join(joined, "|")
+	for _, want := range []string{"go:example.com/foo", "js:w · type module", "python:api · fastapi"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("missing %q in %v", want, joined)
+		}
+	}
+}
+
+func TestJSFrameworks(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{
+		"dependencies": {"@sveltejs/kit": "^2", "react": "^18"},
+		"devDependencies": {"tailwindcss": "^3"}
+	}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "astro.config.mjs"), []byte(""), 0o644)
+
+	fw := jsFrameworks(dir)
+	joined := strings.Join(fw, ",")
+	// dep-driven (sveltekit, react, tailwind) + config-driven (astro)
+	for _, want := range []string{"sveltekit", "react", "tailwind", "astro"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %v", want, fw)
+		}
+	}
+	// sveltekit implies svelte dep transitively but svelte itself must
+	// not appear unless listed — sveltekit's deps include svelte though.
+}
+
+func TestInferPM(t *testing.T) {
+	dir := t.TempDir()
+	if got := inferPM(dir); !strings.Contains(got, "unknown") {
+		t.Fatalf("no lockfile → unknown, got %q", got)
+	}
+	os.WriteFile(filepath.Join(dir, "bun.lock"), []byte(""), 0o644)
+	if got := inferPM(dir); got != "bun (bun.lock)" {
+		t.Fatalf("got %q", got)
+	}
+}

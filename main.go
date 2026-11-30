@@ -37,6 +37,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"build":    func(a []string, o, e io.Writer) error { return cmdBuild(o, e) },
 	"deploy":   func(a []string, o, e io.Writer) error { return cmdDeploy(o, e) },
 	"migrate":  func(a []string, o, e io.Writer) error { return cmdMigrate(o, e, a) },
+	"describe": func(a []string, o, e io.Writer) error { return cmdDescribe(o, e) },
 	"update": func(a []string, o, e io.Writer) error {
 		tag := ""
 		verbose := false
