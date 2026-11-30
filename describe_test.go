@@ -92,3 +92,24 @@ func TestOrbitManifest(t *testing.T) {
 		t.Fatalf("pages not listed: %q", got[0].detail)
 	}
 }
+
+func TestPyprojectTools(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "pyproject.toml"), []byte(`[project]
+name = "x"
+[tool.uv]
+dev-dependencies = ["pytest"]
+[tool.ruff]
+line-length = 100
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+`), 0o644)
+
+	got := pyprojectToolNames(dir)
+	joined := strings.Join(got, ",")
+	for _, want := range []string{"uv", "ruff", "pytest"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %v", want, got)
+		}
+	}
+}

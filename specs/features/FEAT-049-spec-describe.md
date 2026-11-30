@@ -29,6 +29,10 @@ spec-managed.
   qwik, tailwind, playwright, vitest, biome, express, hono.
 - **Stack: orbit** — `*.orbit` files are a first-class manifest (orbit
   app repos are orbit-only): `orbit  2 page(s): app.orbit, budget.orbit`.
+- **Python section** — `pm` (uv.lock→uv, poetry.lock→poetry,
+  Pipfile→pipenv, else [tool.uv]/[tool.poetry] sections, default pip),
+  `venv` (.venv present), `tools` ([tool.*] sections — first dotted
+  segment, known set: uv/poetry/hatch/ruff/black/mypy/pytest/…).
 - **Content** — counts of manifest-less file types: `.html`, `.ipynb`,
   `.sql`, `.graphql` (walks the repo, skipping vendored dirs —
   node_modules, .git, dist, vendor, …). The stack signal for repos with
@@ -53,3 +57,4 @@ audit, migrate fixes it.
 - [x] non-spec repos work (cwd, not mustStore)
 - [x] content files counted, vendored dirs skipped
 - [x] `.orbit` pages appear as a Stack manifest with page names
+- [x] python pm inferred from lockfiles/tool sections; [tool.*] reported

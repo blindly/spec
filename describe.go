@@ -46,6 +46,9 @@ func cmdDescribe(out, errOut io.Writer) error {
 	if fileExists(filepath.Join(root, "package.json")) {
 		describeJS(root, out)
 	}
+	if fileExists(filepath.Join(root, "pyproject.toml")) {
+		describePython(root, out)
+	}
 
 	if tools := detectTools(root); len(tools) > 0 {
 		fmt.Fprintf(out, "\nTools: %s\n", strings.Join(tools, ", "))
@@ -340,6 +343,68 @@ func detectContent(root string) []string {
 	for _, c := range contentExts {
 		if n := counts[c.label]; n > 0 {
 			out = append(out, fmt.Sprintf("%d %s", n, c.label))
+		}
+	}
+	return out
+}
+
+// describePython reports the python package manager, venv state, and
+// the [tool.*] sections pyproject declares — the python counterpart
+// to describeJS.
+func describePython(root string, out io.Writer) {
+	pm := "pip"
+	for _, lock := range []struct{ file, pm string }{
+		{"uv.lock", "uv"}, {"poetry.lock", "poetry"},
+		{"Pipfile.lock", "pipenv"}, {"Pipfile", "pipenv"},
+	} {
+		if fileExists(filepath.Join(root, lock.file)) {
+			pm = lock.pm + " (" + lock.file + ")"
+			break
+		}
+	}
+	if pm == "pip" {
+		if tools := pyprojectTools(root); tools["uv"] {
+			pm = "uv ([tool.uv])"
+		} else if tools["poetry"] {
+			pm = "poetry ([tool.poetry])"
+		}
+	}
+	fmt.Fprintf(out, "  %-8s %s\n", "pm", pm)
+
+	if dirExists(filepath.Join(root, ".venv")) {
+		fmt.Fprintf(out, "  %-8s %s\n", "venv", ".venv present")
+	}
+	if tools := pyprojectToolNames(root); len(tools) > 0 {
+		fmt.Fprintf(out, "  %-8s %s\n", "tools", strings.Join(tools, ", "))
+	}
+}
+
+// pyprojectTools returns the [tool.X] section names present.
+var pyprojectToolRe = regexp.MustCompile(`(?m)^\[tool\.([\w.-]+)`)
+
+func pyprojectTools(root string) map[string]bool {
+	data, err := os.ReadFile(filepath.Join(root, "pyproject.toml"))
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, m := range pyprojectToolRe.FindAllSubmatch(data, -1) {
+		name := strings.ToLower(string(m[1]))
+		if i := strings.Index(name, "."); i >= 0 {
+			name = name[:i] // [tool.pytest.ini_options] → pytest
+		}
+		out[name] = true
+	}
+	return out
+}
+
+func pyprojectToolNames(root string) []string {
+	all := pyprojectTools(root)
+	var out []string
+	// Report the recognizable tools in a stable order, not raw sections.
+	for _, name := range []string{"uv", "poetry", "hatch", "setuptools", "ruff", "black", "isort", "mypy", "pyright", "pytest", "coverage", "bandit", "pylint"} {
+		if all[name] {
+			out = append(out, name)
 		}
 	}
 	return out
