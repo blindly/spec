@@ -66,8 +66,12 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   - **Agent** — first of the known agent names found on PATH
     (claude, devin, gemini, codex, aider, opencode, amp, cline, vibe) →
     `agent: <name>`.
-  - **Release** — a VERSION file → `release: true` (version stamping is
-    already automatic; release is the second opt-in).
+  - **Release** — `release: true` only when a VERSION file coexists with
+    actual release machinery: a `release*` workflow, workflow content
+    with GOOS/GOARCH cross-compile or goreleaser/gh-release steps, a
+    `.goreleaser.yml`, or a Makefile `release:` target. VERSION alone is
+    not evidence — libraries stamp it too; release is for binaries that
+    tag.
   - Spec-managed repos always get `spec validate` and `spec check`
     appended to the `verify:` suggestion.
 - Runs on cwd without a store (like `spec describe`) so it works before
@@ -95,7 +99,8 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
       scripts, ruff/pytest)
 - [x] set keys report as already configured; `--apply` writes only missing
       keys and is idempotent
-- [x] a VERSION file → `release: true` suggestion; known agent binary on
-      PATH → `agent:` suggestion
+- [x] a VERSION file + release machinery (release workflow, GOOS/GOARCH
+      CI, goreleaser, Makefile release target) → `release: true`;
+      VERSION alone → nothing. Known agent binary on PATH → `agent:`
 - [x] works outside `.spec/` (suggest only); `--apply` outside → clear
       error naming `spec init`

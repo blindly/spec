@@ -81,9 +81,46 @@ func suggestConfig(root string) []suggestion {
 		}
 	}
 	if fileExists(filepath.Join(root, "VERSION")) {
-		out = append(out, suggestion{"release", "true", "VERSION file"})
+		if ev := releaseEvidence(root); ev != "" {
+			out = append(out, suggestion{"release", "true", "VERSION + " + ev})
+		}
 	}
 	return out
+}
+
+// releaseCiRe matches workflow content that ships binaries or releases —
+// cross-compile matrices, goreleaser, gh-release actions.
+var releaseCiRe = regexp.MustCompile(`GOOS|GOARCH|goreleaser|gh release|action-gh-release`)
+
+var makefileReleaseRe = regexp.MustCompile(`(?m)^release\s*:`)
+
+// releaseEvidence reports why a repo looks like it actually cuts
+// releases — release is reserved for binaries: a VERSION file alone is
+// not evidence (libraries stamp it too, only for the version stamp).
+func releaseEvidence(root string) string {
+	dir := filepath.Join(root, ".github", "workflows")
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			if strings.HasPrefix(e.Name(), "release") {
+				return e.Name()
+			}
+			if data, err := os.ReadFile(filepath.Join(dir, e.Name())); err == nil && releaseCiRe.Match(data) {
+				return e.Name()
+			}
+		}
+	}
+	for _, f := range []string{".goreleaser.yml", ".goreleaser.yaml"} {
+		if fileExists(filepath.Join(root, f)) {
+			return f
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "Makefile")); err == nil && makefileReleaseRe.Match(data) {
+		return "Makefile: release"
+	}
+	return ""
 }
 
 // ciSuggest mines .github/workflows/*.yml run: lines. Shell constructs
@@ -287,7 +324,10 @@ the config of the spec CLI. Suggestable keys:
   verify: [cmd, ...]      — the full check suite (spec verify, run after spec apply)
   pre_commit: [cmd, ...]  — fast checks only (spec commit, pre-commit hook)
   deploy: [cmd, ...]      — dependent pipeline steps (spec deploy)
-  release: true           — opt into spec release tagging (only with a VERSION file)
+  release: true           — opt into spec release tagging — only when the
+                            repo actually ships releases (a binary, release
+                            workflow, goreleaser); a VERSION file alone is
+                            not evidence
 
 Rules:
 - commands are argv-split, NOT shell-parsed — wrap anything needing a

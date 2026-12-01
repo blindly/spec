@@ -126,8 +126,23 @@ func TestSuggestConfigDeployAndRelease(t *testing.T) {
 	if s := findSug(got, "deploy"); s == nil || s.value != "[fly deploy]" {
 		t.Fatalf("deploy: %+v", s)
 	}
+	// a VERSION file alone is a stamp, not release machinery — no suggestion
+	if s := findSug(got, "release"); s != nil {
+		t.Fatalf("VERSION alone should not suggest release: %+v", s)
+	}
+
+	writeCI(t, dir, `name: Release
+jobs:
+  build:
+    steps:
+      - run: go build -o x-${{ matrix.goos }}-${{ matrix.goarch }} .
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+`)
+	got = suggestConfig(dir)
 	if s := findSug(got, "release"); s == nil || s.value != "true" {
-		t.Fatalf("release: %+v", s)
+		t.Fatalf("binary-shipping CI should suggest release: %+v", s)
 	}
 }
 
