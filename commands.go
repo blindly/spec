@@ -484,8 +484,10 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 				fmt.Fprintf(out, "%-22s %-11s %s\n", k.name, k.scope, k.doc)
 			}
 			return nil
+		case "suggest":
+			return cmdConfigSuggest(out, args[1:])
 		default:
-			return fmt.Errorf("usage: spec config [init|edit|keys] [global|repo]")
+			return fmt.Errorf("usage: spec config [init|edit|keys|suggest] [global|repo]")
 		}
 	}
 	st, err := mustStore()

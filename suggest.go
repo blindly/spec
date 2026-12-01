@@ -1,0 +1,349 @@
+package main
+
+// spec config suggest — inspect the repo and propose .spec/config.yml
+// entries (build, verify, pre_commit, deploy, agent, release) with the
+// evidence each came from. Reuses describe.go's detection machinery so
+// the two commands can't disagree about what the stack is.
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// suggestion is one candidate config key, its rendered yaml value, and
+// the evidence that produced it.
+type suggestion struct {
+	key    string
+	value  string
+	reason string
+}
+
+// ciCommandShapes maps a workflow run: line to a config bucket. The whole
+// run line becomes the suggested command — CI already expresses the repo's
+// real build/test/lint invocations better than defaults can.
+var ciCommandShapes = []struct {
+	bucket  string
+	pattern *regexp.Regexp
+}{
+	{"pre_commit", regexp.MustCompile(`gofmt|go vet|golangci|cargo fmt|cargo clippy|ruff|biome|eslint|prettier|flake8|mypy|shellcheck|tsc --noEmit`)},
+	{"build", regexp.MustCompile(`go build|cargo build|npm run build|pnpm (run )?build|yarn build|bun run build|make build|uv build|poetry build`)},
+	{"verify", regexp.MustCompile(`go test|cargo test|npm test|pnpm (run )?test|yarn test|bun run test|pytest|vitest|make test`)},
+	{"deploy", regexp.MustCompile(`fly deploy|netlify deploy|vercel --prod|wrangler deploy|make deploy`)},
+}
+
+var ciRunRe = regexp.MustCompile(`(?m)^\s*-?\s*run:\s+(.+?)\s*$`)
+
+// suggestConfig returns the candidate config entries for root, strongest
+// evidence first: CI workflow steps, then manifest/ecosystem defaults,
+// Makefile targets, hosting configs, and agent binaries on PATH.
+func suggestConfig(root string) []suggestion {
+	buckets := map[string][]string{}
+	reasons := map[string][]string{}
+	add := func(bucket, cmd, reason string) {
+		for _, c := range buckets[bucket] {
+			if c == cmd {
+				return
+			}
+		}
+		buckets[bucket] = append(buckets[bucket], cmd)
+		for _, r := range reasons[bucket] {
+			if r == reason {
+				return
+			}
+		}
+		reasons[bucket] = append(reasons[bucket], reason)
+	}
+
+	ciSuggest(root, add)
+	manifestSuggest(root, buckets, add)
+	makefileSuggest(root, buckets, add)
+	deploySuggest(root, add)
+	if dirExists(filepath.Join(root, configDir)) {
+		add("verify", "spec validate", ".spec/")
+		add("verify", "spec check", ".spec/")
+	}
+
+	var out []suggestion
+	for _, key := range []string{"build", "verify", "pre_commit", "deploy"} {
+		if cmds := buckets[key]; len(cmds) > 0 {
+			out = append(out, suggestion{key, "[" + strings.Join(cmds, ", ") + "]", strings.Join(reasons[key], ", ")})
+		}
+	}
+	for _, name := range []string{"claude", "devin", "gemini", "codex", "aider", "opencode", "amp", "cline", "vibe"} {
+		if _, err := exec.LookPath(name); err == nil {
+			out = append(out, suggestion{"agent", name, name + " on PATH"})
+			break
+		}
+	}
+	if fileExists(filepath.Join(root, "VERSION")) {
+		out = append(out, suggestion{"release", "true", "VERSION file"})
+	}
+	return out
+}
+
+// ciSuggest mines .github/workflows/*.yml run: lines. Shell constructs
+// ($(), |, quotes) get wrapped in sh -c — config commands are argv-split,
+// not shell-parsed.
+func ciSuggest(root string, add func(bucket, cmd, reason string)) {
+	dir := filepath.Join(root, ".github", "workflows")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || (!strings.HasSuffix(e.Name(), ".yml") && !strings.HasSuffix(e.Name(), ".yaml")) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		for _, m := range ciRunRe.FindAllSubmatch(data, -1) {
+			line := strings.TrimSpace(string(m[1]))
+			if line == "" || line == "|" || line == ">" || strings.Contains(line, "${{") || strings.HasPrefix(line, "#") {
+				continue // multiline blocks and expression-dependent steps skipped
+			}
+			for _, shape := range ciCommandShapes {
+				if shape.pattern.MatchString(line) {
+					add(shape.bucket, asArgv(line), e.Name())
+					break
+				}
+			}
+		}
+	}
+}
+
+// asArgv makes a CI run line safe as a config command: plain argv when
+// it's shell-free, sh -c '...' when it needs a real shell.
+func asArgv(line string) string {
+	if strings.ContainsAny(line, "$|>&;'`\"{}") {
+		return "sh -c '" + strings.ReplaceAll(line, "'", `'"'"'`) + "'"
+	}
+	return line
+}
+
+// manifestSuggest fills buckets CI didn't cover, using ecosystem
+// defaults derived from the manifests describe.go detects.
+func manifestSuggest(root string, buckets map[string][]string, add func(bucket, cmd, reason string)) {
+	empty := func(b string) bool { return len(buckets[b]) == 0 }
+
+	if data, err := os.ReadFile(filepath.Join(root, "go.mod")); err == nil {
+		name := filepath.Base(root)
+		if m := regexp.MustCompile(`(?m)^module\s+(\S+)`).FindSubmatch(data); m != nil {
+			name = filepath.Base(string(m[1]))
+		}
+		if empty("build") {
+			add("build", "go build -o "+name+" .", "go.mod")
+		}
+		if empty("verify") {
+			add("verify", "go test ./...", "go.mod")
+		}
+		if empty("pre_commit") {
+			add("pre_commit", `sh -c 'test -z "$(gofmt -l .)"'`, "go.mod")
+			add("pre_commit", "go vet ./...", "go.mod")
+		}
+	}
+	if pkg, err := readPkg(root); err == nil {
+		pm := "npm"
+		if h, err := readPnpmHealth(root); err == nil && h.pm != "" {
+			pm = strings.SplitN(h.pm, "@", 2)[0]
+		} else if inferred := inferPM(root); !strings.HasPrefix(inferred, "unknown") {
+			pm = strings.SplitN(inferred, " ", 2)[0]
+		}
+		run := func(script string) string {
+			if pm == "npm" || pm == "bun" {
+				return pm + " run " + script
+			}
+			return pm + " " + script
+		}
+		for script := range pkg.scripts() {
+			switch {
+			case script == "build" && empty("build"):
+				add("build", run(script), "package.json scripts")
+			case script == "test" && empty("verify"):
+				add("verify", run(script), "package.json scripts")
+			case (script == "lint" || script == "check" || script == "format" || script == "typecheck") && empty("pre_commit"):
+				add("pre_commit", run(script), "package.json scripts")
+			}
+		}
+	}
+	if fileExists(filepath.Join(root, "pyproject.toml")) {
+		tools := pyprojectTools(root)
+		prefix := ""
+		if tools["uv"] || fileExists(filepath.Join(root, "uv.lock")) {
+			prefix = "uv run "
+		} else if tools["poetry"] || fileExists(filepath.Join(root, "poetry.lock")) {
+			prefix = "poetry run "
+		}
+		if tools["pytest"] && empty("verify") {
+			add("verify", prefix+"pytest", "pyproject.toml [tool.pytest]")
+		}
+		if empty("pre_commit") {
+			if tools["ruff"] {
+				add("pre_commit", prefix+"ruff check", "pyproject.toml [tool.ruff]")
+			}
+			if tools["black"] {
+				add("pre_commit", prefix+"black --check .", "pyproject.toml [tool.black]")
+			}
+			if tools["mypy"] {
+				add("pre_commit", prefix+"mypy .", "pyproject.toml [tool.mypy]")
+			}
+		}
+	}
+	if fileExists(filepath.Join(root, "Cargo.toml")) {
+		if empty("build") {
+			add("build", "cargo build", "Cargo.toml")
+		}
+		if empty("verify") {
+			add("verify", "cargo test", "Cargo.toml")
+		}
+		if empty("pre_commit") {
+			add("pre_commit", "cargo fmt --check", "Cargo.toml")
+			add("pre_commit", "cargo clippy", "Cargo.toml")
+		}
+	}
+}
+
+var makefileTargets = map[string]string{
+	"build": "build", "test": "verify",
+	"lint": "pre_commit", "check": "pre_commit", "fmt": "pre_commit",
+	"vet": "pre_commit", "format": "pre_commit", "deploy": "deploy",
+}
+
+// makefileSuggest fills still-empty buckets from conventional Makefile
+// target names.
+func makefileSuggest(root string, buckets map[string][]string, add func(bucket, cmd, reason string)) {
+	data, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		return
+	}
+	targetRe := regexp.MustCompile(`(?m)^([A-Za-z][\w-]*)\s*:(?:\s|$)`)
+	for _, m := range targetRe.FindAllSubmatch(data, -1) {
+		name := string(m[1])
+		if bucket, ok := makefileTargets[name]; ok && len(buckets[bucket]) == 0 {
+			add(bucket, "make "+name, "Makefile: "+name)
+		}
+	}
+}
+
+// deploySuggest maps hosting configs to their deploy command.
+func deploySuggest(root string, add func(bucket, cmd, reason string)) {
+	for _, d := range []struct{ file, cmd string }{
+		{"fly.toml", "fly deploy"},
+		{"netlify.toml", "netlify deploy --prod"},
+		{"vercel.json", "vercel --prod"},
+		{"wrangler.toml", "wrangler deploy"},
+	} {
+		if fileExists(filepath.Join(root, d.file)) {
+			add("deploy", d.cmd, d.file)
+		}
+	}
+}
+
+// configuredValue reports the effective value for a key suggest produces,
+// so already-set keys are reported instead of re-suggested.
+func configuredValue(cfg Config, key string) string {
+	list := func(xs []string) string {
+		if len(xs) == 0 {
+			return ""
+		}
+		return "[" + strings.Join(xs, ", ") + "]"
+	}
+	switch key {
+	case "build":
+		return list(cfg.Build)
+	case "verify":
+		return list(cfg.Verify)
+	case "pre_commit":
+		return list(cfg.PreCommit)
+	case "deploy":
+		return list(cfg.Deploy)
+	case "agent":
+		return cfg.Agent
+	case "release":
+		if cfg.Release {
+			return "true"
+		}
+	}
+	return ""
+}
+
+func cmdConfigSuggest(out io.Writer, args []string) error {
+	apply := false
+	for _, a := range args {
+		if a == "--apply" {
+			apply = true
+		} else {
+			return fmt.Errorf("usage: spec config suggest [--apply]")
+		}
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(root)
+
+	var fresh, set []suggestion
+	for _, s := range suggestConfig(root) {
+		if configuredValue(cfg, s.key) != "" {
+			set = append(set, s)
+		} else {
+			fresh = append(fresh, s)
+		}
+	}
+
+	if len(fresh) == 0 && len(set) == 0 {
+		fmt.Fprintln(out, "No suggestions — no recognizable stack signals.")
+		return nil
+	}
+	if len(fresh) > 0 {
+		fmt.Fprintln(out, "Suggested:")
+		for _, s := range fresh {
+			fmt.Fprintf(out, "  %-36s # %s\n", s.key+": "+s.value, s.reason)
+		}
+	}
+	if len(set) > 0 {
+		fmt.Fprintln(out, "\nAlready configured:")
+		for _, s := range set {
+			fmt.Fprintf(out, "  %-36s (effective: %s)\n", s.key+":", configuredValue(cfg, s.key))
+		}
+	}
+	if !apply || len(fresh) == 0 {
+		if !apply && len(fresh) > 0 {
+			fmt.Fprintln(out, "\nApply: spec config suggest --apply")
+		}
+		return nil
+	}
+
+	specDir := filepath.Join(root, configDir)
+	if !dirExists(specDir) {
+		return fmt.Errorf("no %s/ here — run spec init first", configDir)
+	}
+	path := filepath.Join(specDir, "config.yml")
+	var b strings.Builder
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		b.WriteString("version: 1\n")
+	}
+	b.WriteString("\n# suggested by spec config suggest\n")
+	for _, s := range fresh {
+		fmt.Fprintf(&b, "%s: %s\n", s.key, s.value)
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(b.String()); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "\nAppended %d key(s) to %s\n", len(fresh), path)
+	return nil
+}

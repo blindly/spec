@@ -18,6 +18,7 @@ go build -o spec .
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived |
 | `spec promote <IDEA-id> [project\|feature\|adr] [--force]` | Turn an idea into a spec (defaults to its suggested type); the idea's notes go into the first section, `depends_on` references are updated, and the idea file is deleted |
+| `spec demote <SPEC-id>...` | Return a draft/proposed/accepted spec to the inbox as a refined idea (`demoted_from:` stamped, dependents' `depends_on` rewritten; a promoted spec's original IDEA id is restored if free). Implemented and deprecated/rejected specs refuse |
 | `spec discard <IDEA-id>…` | Mark ideas discarded (kept, hidden in the inbox) |
 | `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) and discarded ideas to `specs/archive/<type dir>/`, stamped `archived:`. Implemented specs are living documentation and need `--force`. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
 | `spec unarchive <id>…` | Move archived specs back |
@@ -64,6 +65,7 @@ go build -o spec .
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |
+| `spec config suggest [--apply]` | Detect the repo's stack (CI workflows, manifests, Makefile, hosting configs, agent CLIs) and propose `build`/`verify`/`pre_commit`/`deploy`/`agent`/`release` entries with evidence; `--apply` appends missing keys to `.spec/config.yml` |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080) |
 | `spec <command> --help` / `spec help <command>` | Print one command's usage block (same text as the main help) |

@@ -1,0 +1,86 @@
+---
+covers: [suggest.go, suggest_test.go, commands.go, help.go, completion.go, README.md]
+created: 2026-12-01
+id: FEAT-051
+status: accepted
+title: spec config suggest — repo-detected config entries
+type: feature
+---
+
+# spec config suggest — repo-detected config entries
+
+## Summary
+
+`spec config suggest [--apply]` inspects the repo — manifests, CI
+workflows, lockfiles, Makefile targets, agent CLIs on PATH — and prints
+candidate `.spec/config.yml` entries (`build`, `verify`, `pre_commit`,
+`deploy`, `agent`, `release`) each with its evidence. Keys already set in
+the effective config are reported as configured, not re-suggested.
+`--apply` appends only the missing keys to `.spec/config.yml`.
+
+## Motivation
+
+Filling in config today means knowing both the key names and the repo's
+conventions — a human/agent has to read `ci.yml`, the README, and the
+manifests by hand. The information is already on disk; suggest automates
+that reading, and reuses describe.go's detection machinery so the two
+commands can't disagree about what the stack is.
+
+## Requirements
+
+Addresses: REQ-020 (repo inspection → suggested config entries).
+
+## Design
+
+- New `suggest` case in `cmdConfig`'s subcommand switch; core logic in
+  `suggest.go` as `suggestConfig(root string) []suggestion` where
+  `suggestion{key, value, reason string}` — pure detection, testable
+  without config side effects.
+- Runs on cwd without a store (like `spec describe`) so it works before
+  `spec init`; `--apply` requires `.spec/` and refuses otherwise.
+- Detection sources, strongest first:
+  - **CI workflows** — `.github/workflows/*.yml` `run:` lines matched
+    against known command shapes (`go build|test|vet`, `gofmt`, `cargo
+    build|test`, `npm|pnpm|yarn test|build`, `pytest`, `ruff`, `tsc`,
+    `make <target>`). Bucketed: build-ish → `build:`, test-ish →
+    `verify:`, lint/format-ish → `pre_commit:`.
+  - **Manifests** (fallback when no CI hit, and for gaps) — go.mod →
+    `go build -o <module basename> .` + `go test ./...` + gofmt/vet
+    pre_commit; package.json → pm from `readPnpmHealth`/`inferPM`, scripts
+    map build→build, test→verify, lint→pre_commit; pyproject.toml →
+    `ruff check`/`pytest`/`uv`/`poetry` from `[tool.*]` + lockfiles;
+    Cargo.toml → `cargo build`/`cargo test`.
+  - **Makefile** — a `build`/`test`/`lint` target → `make <target>` for
+    the matching bucket.
+  - **Deploy** — fly.toml → `fly deploy`; netlify.toml → `netlify deploy
+    --prod`; vercel.json → `vercel --prod`; wrangler.toml → `wrangler
+    deploy`; compose/production manifests are left to the user.
+  - **Agent** — first of the known agent names found on PATH
+    (claude, devin, gemini, codex, aider, opencode, amp, cline, vibe) →
+    `agent: <name>`.
+  - **Release** — a VERSION file → `release: true` (version stamping is
+    already automatic; release is the second opt-in).
+  - Spec-managed repos always get `spec validate` and `spec check`
+    appended to the `verify:` suggestion.
+- Output lists each suggestion as `key: value   # reason` (e.g.
+  `# .github/workflows/ci.yml: go build -o spec .`), then an
+  `Already configured:` section listing effective values.
+- `--apply` appends a `# suggested by spec config suggest` block
+  containing only unset keys — never rewrites existing lines, idempotent
+  on re-run.
+- No shell needed beyond argv commands; multi-word commands with quoting
+  (`sh -c 'test -z "$(gofmt -l .)"'`) are emitted exactly as config.yml
+  expects.
+
+## Acceptance Criteria
+
+- [x] go repo with a ci.yml running `go build -o spec .` / gofmt / vet /
+      tests → build, pre_commit, verify suggestions cite those steps
+- [x] manifests without CI → ecosystem-default suggestions (cargo, npm
+      scripts, ruff/pytest)
+- [x] set keys report as already configured; `--apply` writes only missing
+      keys and is idempotent
+- [x] a VERSION file → `release: true` suggestion; known agent binary on
+      PATH → `agent:` suggestion
+- [x] works outside `.spec/` (suggest only); `--apply` outside → clear
+      error naming `spec init`

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+	"time"
 )
 
 // Ideas are untyped inbox entries (type idea, specs/inbox/, IDEA-xxx) with
@@ -433,5 +434,137 @@ func cmdPromote(out io.Writer, args []string) error {
 		return err
 	}
 	reportPromote(out, pos[0], ns)
+	return nil
+}
+
+// specNotes extracts a spec's content for carrying into a demoted idea —
+// the inverse of ideaNotes: the title heading drops and remaining
+// headings demote one level so they nest under the idea's "## Notes".
+func specNotes(body string) string {
+	var out []string
+	titleSeen := false
+	for _, line := range strings.Split(body, "\n") {
+		t := strings.TrimSpace(line)
+		switch {
+		case !titleSeen && strings.HasPrefix(t, "# "):
+			titleSeen = true
+			continue
+		case strings.HasPrefix(t, "#"):
+			line = "#" + line
+		}
+		out = append(out, line)
+	}
+	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// demoteSpec turns a not-yet-real spec back into an inbox idea — the
+// inverse of promoteIdea. Implemented specs refuse outright: they
+// document code that exists (if the status is wrong, fix it). Done
+// statuses (deprecated/rejected) refuse too — their path is spec archive.
+// When the spec was itself promoted, its original IDEA id is restored if
+// it's still free.
+func demoteSpec(st Store, id string) (Spec, error) {
+	s := st.Get(id)
+	if s == nil {
+		return Spec{}, fmt.Errorf("no spec with id %s", id)
+	}
+	if s.IsIdea() {
+		return Spec{}, fmt.Errorf("%s is an idea — already in the inbox", id)
+	}
+	if s.Archived {
+		return Spec{}, fmt.Errorf("%s is archived — run spec unarchive %s first", id, id)
+	}
+	if !specTypes[s.Type()] {
+		return Spec{}, fmt.Errorf("can't demote %s (type %q — want project|feature|adr)", id, s.Type())
+	}
+	switch {
+	case s.Status() == "implemented":
+		return Spec{}, fmt.Errorf("%s is implemented — it documents code that exists; "+
+			"if it was marked implemented in error, fix the status (spec edit %s)", id, id)
+	default:
+		done := false
+		for _, d := range loadConfig(st.Root).DoneStatuses {
+			done = done || s.Status() == d
+		}
+		if done {
+			return Spec{}, fmt.Errorf("%s is %s — archive it instead: spec archive %s", id, s.Status(), id)
+		}
+	}
+
+	ideaID := st.nextID("idea")
+	if from := metaGet(s.Meta, "promoted_from", ""); strings.HasPrefix(from, "IDEA-") && st.Get(from) == nil {
+		ideaID = from
+	}
+	meta := map[string][]string{
+		"id":           {ideaID},
+		"title":        {s.Title()},
+		"type":         {"idea"},
+		"status":       {ideaRefined},
+		"created":      {time.Now().Format("2006-01-02")},
+		"demoted_from": {s.ID()},
+	}
+	if deps := s.Field("depends_on"); len(deps) > 0 {
+		meta["depends_on"] = deps
+	}
+	body := templateFor("idea", s.Title())
+	if notes := specNotes(s.Body); notes != "" {
+		body = fillFirstSection(body, notes)
+	}
+	dir := filepath.Join(st.specPath(), typeDir("idea"))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return Spec{}, err
+	}
+	path := filepath.Join(dir, ideaID+"-"+slugify(s.Title())+".md")
+	if err := writeFileAtomic(path, []byte(dumpFrontmatter(meta, body)), 0o644); err != nil {
+		return Spec{}, err
+	}
+	ns := Spec{Path: path, Meta: meta, Body: body}
+
+	for _, o := range st.Specs() {
+		if o.ID() == s.ID() || o.ID() == ns.ID() {
+			continue
+		}
+		deps, changed := o.Field("depends_on"), false
+		for i, d := range deps {
+			if d == s.ID() {
+				deps[i], changed = ns.ID(), true
+			}
+		}
+		if changed {
+			if err := writeFileAtomic(o.Path, []byte(dumpFrontmatter(o.Meta, o.Body)), 0o644); err != nil {
+				return ns, fmt.Errorf("created %s, but updating depends_on in %s failed: %w", ns.ID(), o.ID(), err)
+			}
+		}
+	}
+	if err := os.Remove(s.Path); err != nil {
+		return ns, fmt.Errorf("created %s, but deleting %s failed: %w", ns.ID(), s.ID(), err)
+	}
+	return ns, nil
+}
+
+func cmdDemote(out io.Writer, args []string) error {
+	var pos []string
+	for _, a := range args {
+		switch {
+		case strings.HasPrefix(a, "--"):
+			return fmt.Errorf("unknown flag %s", a)
+		default:
+			pos = append(pos, a)
+		}
+	}
+	if len(pos) < 1 {
+		return fmt.Errorf("usage: spec demote <SPEC-id>...")
+	}
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	for _, id := range pos {
+		ns, err := demoteSpec(st, id)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Demoted %s → %s (idea)\nCreated %s\n", id, ns.ID(), ns.Path)
+	}
 	return nil
 }

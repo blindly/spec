@@ -47,7 +47,10 @@ Without an agent, refine only guesses the type from keywords, labelled
 "heuristic". ` + "`spec promote`" + ` with no type uses the suggestion.
 
 Promoting deletes the idea file — the new spec records ` + "`promoted_from`" + `,
-and git keeps the history. Ideas are never applied. Refined ideas also show
+and git keeps the history. ` + "`spec demote`" + ` reverses it: a
+draft/proposed/accepted spec goes back to the inbox as a refined idea
+(implemented and deprecated/rejected specs refuse — they're documentation
+or archive-bound). Ideas are never applied. Refined ideas also show
 on the board, in a first **ready** column with a promote button: they're
 the candidates for what to work on next. New and discarded ideas stay in the
 inbox, which is the one place to add ideas (the new spec form is for
@@ -220,6 +223,7 @@ spec role       # show the effective development role (edit|refine|adopt to chan
 spec persona    # shared persona library (~/.config/spec/personas/): new|edit|refine <name>, use <name|none>, view [name]
 spec idea <title>                 # capture an idea (type decided later)
 spec promote <IDEA-id> [type]     # idea → project|feature|adr (default: suggested type)
+spec demote <SPEC-id>...          # not-yet-real spec → back to the inbox as an idea
 spec discard <IDEA-id>
 spec archive <id>...              # deprecated/rejected specs, discarded ideas → specs/archive/
 spec unarchive <id>...
@@ -274,6 +278,9 @@ var commandDocs = []commandDoc{
 	{"init", `  spec init                          Initialize repository`},
 	{"idea", `  spec idea <title>                  Capture an untyped idea in the inbox (not sure of the type yet)`},
 	{"promote", `  spec promote <id> [type] [--force] Turn an idea into a project|feature|adr spec (deletes the idea)`},
+	{"demote", `  spec demote <id>...                 Return a draft/proposed/accepted spec to the inbox as an
+                                       idea (implemented/done specs refuse — they're documentation
+                                       or archive-bound)`},
 	{"discard", `  spec discard <id>...               Mark ideas as discarded`},
 	{"archive", `  spec archive <id>... [--force]     Move no-longer-valid specs (deprecated/rejected) and discarded ideas to specs/archive/`},
 	{"unarchive", `  spec unarchive <id>...             Move archived specs back`},
@@ -369,7 +376,10 @@ var commandDocs = []commandDoc{
 	{"config", `  spec config                        Show effective configuration
   spec config init [global|repo] [--force]   Write config template (--force regenerates)
   spec config edit [global|repo]     Open config file in $EDITOR (or editor: key)
-  spec config keys                   List all supported config keys (scope + description)`},
+  spec config keys                   List all supported config keys (scope + description)
+  spec config suggest [--apply]      Detect the repo's stack (CI, manifests, Makefile)
+                                       and propose config entries; --apply appends
+                                       missing keys to .spec/config.yml`},
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
                                        the post-update skill sync reports problems only

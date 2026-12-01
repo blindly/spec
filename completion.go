@@ -68,9 +68,9 @@ var completionTable = map[string]cmdComp{
 	},
 	"role": {subs: []string{"edit", "refine", "adopt"}},
 	"config": {
-		subs:     []string{"init", "edit", "keys"},
+		subs:     []string{"init", "edit", "keys", "suggest"},
 		subArgs:  map[string][]string{"init": {"config-scope"}, "edit": {"config-scope"}},
-		subFlags: map[string][]string{"init": {"--force"}},
+		subFlags: map[string][]string{"init": {"--force"}, "suggest": {"--apply"}},
 	},
 	"remind": {
 		subs:     []string{"list", "add", "done", "remove"},
@@ -84,6 +84,7 @@ var completionTable = map[string]cmdComp{
 	"status": {}, "ps": {}, "check": {}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
 	"migrate":  {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},
+	"demote":  {args: []string{"spec-id"}},
 	"accept":  {args: []string{"spec-id"}},
 	"commit":  {flags: []string{"-m", "--exempt", "--agent", "--no-agent", "--no-check", "--verify"}},
 	"release": {flags: []string{"--major"}},

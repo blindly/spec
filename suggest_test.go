@@ -1,0 +1,198 @@
+package main
+
+// FEAT-051: spec config suggest detects stack signals and proposes config.
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func findSug(sugs []suggestion, key string) *suggestion {
+	for i := range sugs {
+		if sugs[i].key == key {
+			return &sugs[i]
+		}
+	}
+	return nil
+}
+
+// quietPATH points PATH at an empty dir so no agent binary is found —
+// agent detection would otherwise depend on the test machine.
+func quietPATH(t *testing.T) string {
+	t.Helper()
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	return bin
+}
+
+func writeCI(t *testing.T, dir, body string) {
+	t.Helper()
+	wf := filepath.Join(dir, ".github", "workflows")
+	if err := os.MkdirAll(wf, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wf, "ci.yml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSuggestConfigFromCI(t *testing.T) {
+	dir := t.TempDir()
+	quietPATH(t)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/wk/thing\n\ngo 1.22\n"), 0o644)
+	writeCI(t, dir, `name: CI
+jobs:
+  test:
+    steps:
+      - run: go build -o thing .
+      - run: go test ./...
+      - run: test -z "$(gofmt -l .)"
+`)
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "build"); s == nil || s.value != "[go build -o thing .]" || !strings.Contains(s.reason, "ci.yml") {
+		t.Fatalf("build: %+v", s)
+	}
+	if s := findSug(got, "verify"); s == nil || s.value != "[go test ./...]" {
+		t.Fatalf("verify: %+v", s)
+	}
+	// shell constructs get wrapped so the config command survives argv-split
+	if s := findSug(got, "pre_commit"); s == nil || !strings.Contains(s.value, `sh -c 'test -z "$(gofmt -l .)"'`) {
+		t.Fatalf("pre_commit: %+v", s)
+	}
+}
+
+func TestSuggestConfigManifestDefaults(t *testing.T) {
+	dir := t.TempDir()
+	quietPATH(t)
+	os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte("[package]\nname = \"x\"\n"), 0o644)
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "build"); s == nil || s.value != "[cargo build]" {
+		t.Fatalf("build: %+v", s)
+	}
+	if s := findSug(got, "verify"); s == nil || s.value != "[cargo test]" {
+		t.Fatalf("verify: %+v", s)
+	}
+	if s := findSug(got, "pre_commit"); s == nil || !strings.Contains(s.value, "cargo fmt --check") {
+		t.Fatalf("pre_commit: %+v", s)
+	}
+}
+
+func TestSuggestConfigNpmAndPython(t *testing.T) {
+	dir := t.TempDir()
+	quietPATH(t)
+	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{
+		"packageManager": "pnpm@9.1.0",
+		"scripts": {"build": "vite build", "test": "vitest", "lint": "eslint ."}
+	}`), 0o644)
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "build"); s == nil || s.value != "[pnpm build]" {
+		t.Fatalf("build: %+v", s)
+	}
+	if s := findSug(got, "verify"); s == nil || s.value != "[pnpm test]" {
+		t.Fatalf("verify: %+v", s)
+	}
+	if s := findSug(got, "pre_commit"); s == nil || s.value != "[pnpm lint]" {
+		t.Fatalf("pre_commit: %+v", s)
+	}
+
+	dir2 := t.TempDir()
+	os.WriteFile(filepath.Join(dir2, "pyproject.toml"), []byte("[project]\nname = \"x\"\n[tool.pytest.ini_options]\n[tool.ruff]\n"), 0o644)
+	os.WriteFile(filepath.Join(dir2, "uv.lock"), []byte(""), 0o644)
+	got = suggestConfig(dir2)
+	if s := findSug(got, "verify"); s == nil || s.value != "[uv run pytest]" {
+		t.Fatalf("verify: %+v", s)
+	}
+	if s := findSug(got, "pre_commit"); s == nil || !strings.Contains(s.value, "uv run ruff check") {
+		t.Fatalf("pre_commit: %+v", s)
+	}
+}
+
+func TestSuggestConfigDeployAndRelease(t *testing.T) {
+	dir := t.TempDir()
+	quietPATH(t)
+	os.WriteFile(filepath.Join(dir, "fly.toml"), []byte("app = \"x\"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.0.0\n"), 0o644)
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "deploy"); s == nil || s.value != "[fly deploy]" {
+		t.Fatalf("deploy: %+v", s)
+	}
+	if s := findSug(got, "release"); s == nil || s.value != "true" {
+		t.Fatalf("release: %+v", s)
+	}
+}
+
+func TestSuggestConfigAgentOnPath(t *testing.T) {
+	dir := t.TempDir()
+	bin := quietPATH(t)
+	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755)
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "agent"); s == nil || s.value != "claude" {
+		t.Fatalf("agent: %+v", s)
+	}
+}
+
+func TestSuggestApply(t *testing.T) {
+	quietPATH(t)
+	st := setupRepo(t)
+	os.WriteFile(filepath.Join(st.Root, "go.mod"), []byte("module github.com/wk/x\n"), 0o644)
+	writeCI(t, st.Root, "jobs:\n  t:\n    steps:\n      - run: go test ./...\n")
+	// pre-set build so apply only writes the missing keys
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("version: 1\nbuild: [custom]\n"), 0o644)
+
+	var out bytes.Buffer
+	if err := cmdConfigSuggest(&out, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
+	cfg := string(data)
+	if !strings.Contains(cfg, "verify: [go test ./..., spec validate, spec check]") {
+		t.Fatalf("verify not appended:\n%s", cfg)
+	}
+	if strings.Count(cfg, "build:") != 1 {
+		t.Fatalf("already-set build should not be appended:\n%s", cfg)
+	}
+	if !strings.Contains(cfg, "pre_commit:") {
+		t.Fatalf("go.mod defaults should fill the gap CI left:\n%s", cfg)
+	}
+
+	out.Reset()
+	if err := cmdConfigSuggest(&out, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	data2, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
+	if len(data2) != len(data) {
+		t.Fatal("second --apply should append nothing")
+	}
+	if !strings.Contains(out.String(), "Already configured") {
+		t.Fatalf("re-run should report configured: %s", out.String())
+	}
+}
+
+func TestSuggestApplyNeedsSpecDir(t *testing.T) {
+	quietPATH(t)
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
+	old, _ := os.Getwd()
+	os.Chdir(dir)
+	t.Cleanup(func() { os.Chdir(old) })
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
+
+	var out bytes.Buffer
+	if err := cmdConfigSuggest(&out, nil); err != nil {
+		t.Fatalf("suggest should work without .spec/: %v", err)
+	}
+	if !strings.Contains(out.String(), "go build") {
+		t.Fatalf("suggestions: %s", out.String())
+	}
+	if err := cmdConfigSuggest(&out, []string{"--apply"}); err == nil || !strings.Contains(err.Error(), "spec init") {
+		t.Fatalf("--apply without .spec/ should refuse naming spec init: %v", err)
+	}
+}

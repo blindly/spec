@@ -116,6 +116,10 @@ and implement specs. A local web UI provides browsing and editing.
   `spec completion <shell>` prints a script completing commands,
   subcommands, flags, and the dynamic arguments a command takes (spec
   ids, skill and persona names).
+- REQ-020: The tool can inspect a repository — manifests, CI workflows,
+  lockfiles, tooling configs — and suggest `.spec/config.yml` entries
+  (build, verify, pre_commit, deploy, agent), so a repo's spec config is
+  bootstrapped from evidence on disk rather than written from memory.
 
 ## Architecture
 
