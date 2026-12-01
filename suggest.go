@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // suggestion is one candidate config key, its rendered yaml value, and
@@ -374,6 +375,82 @@ func suggestionsFromAgent(output, name string) []suggestion {
 	return out
 }
 
+// suggestCacheTTL is how long an apply may reuse the previous scan —
+// long enough to review the output, short enough that a stale repo
+// doesn't get stale config.
+const suggestCacheTTL = 30 * time.Minute
+
+const suggestCacheFile = "suggest.cache"
+
+func suggestCachePath(root string) string {
+	return filepath.Join(root, configDir, suggestCacheFile)
+}
+
+// ensureIgnored adds an anchored /path entry to .gitignore when absent —
+// generated files must never dirty the committed tree. Best-effort:
+// an unwritable .gitignore doesn't block the cache write.
+func ensureIgnored(root, rel string) {
+	entry := "/" + filepath.ToSlash(rel)
+	path := filepath.Join(root, ".gitignore")
+	data, _ := os.ReadFile(path)
+	for _, l := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(l) == entry {
+			return
+		}
+	}
+	sep := "\n"
+	if len(data) == 0 || strings.HasSuffix(string(data), "\n") {
+		sep = ""
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	fmt.Fprintf(f, "%s%s\n", sep, entry)
+	f.Close()
+}
+
+// writeSuggestCache persists the scan so a following --apply doesn't
+// rescan the repo (an agent pass is expensive). The cache lives in
+// .spec/ where it's inspectable, gitignored like secrets.yml.
+func writeSuggestCache(root string, sugs []suggestion) {
+	var b strings.Builder
+	for _, s := range sugs {
+		fmt.Fprintf(&b, "%s: %s    # %s\n", s.key, s.value, s.reason)
+	}
+	if err := os.WriteFile(suggestCachePath(root), []byte(b.String()), 0o600); err == nil {
+		ensureIgnored(root, configDir+"/"+suggestCacheFile)
+	}
+}
+
+// readSuggestCache returns the previous scan's suggestions, or nil when
+// the cache is missing or older than suggestCacheTTL.
+func readSuggestCache(root string) []suggestion {
+	path := suggestCachePath(root)
+	fi, err := os.Stat(path)
+	if err != nil || time.Since(fi.ModTime()) > suggestCacheTTL {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []suggestion
+	for _, line := range strings.Split(string(data), "\n") {
+		m := sugLineRe.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil || !suggestKeys[m[1]] {
+			continue
+		}
+		val, reason := m[2], ""
+		if i := strings.Index(val, " # "); i >= 0 {
+			reason = strings.TrimSpace(val[i+3:])
+			val = strings.TrimSpace(val[:i])
+		}
+		out = append(out, suggestion{m[1], val, reason})
+	}
+	return out
+}
+
 func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	apply := false
 	for _, a := range args {
@@ -383,37 +460,47 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 			return fmt.Errorf("usage: spec config suggest [--apply]")
 		}
 	}
-	root, err := os.Getwd()
+	st, err := mustStore()
 	if err != nil {
 		return err
 	}
+	root := st.Root
 	cfg := loadConfig(root)
 
-	// Agent-first: a configured agent reads the codebase — what regexes
-	// can't see (layout, codegen steps, tool config files). Detection is
-	// the offline fallback, like draft's heuristic path.
 	var sugs []suggestion
-	if ag, aerr := resolveAgent(cfg); aerr != nil {
-		fmt.Fprintln(errOut, "warning:", aerr, "— falling back to detection")
-		sugs = suggestConfig(root)
-	} else if ag == nil {
-		sugs = suggestConfig(root)
-	} else {
-		fmt.Fprintf(out, "Inspecting repo via %s…\n", ag.name)
-		output, err := ag.run(suggestPrompt, root, cfg.AgentTimeout)
-		switch {
-		case err != nil:
-			fmt.Fprintln(errOut, "warning:", err, "— falling back to detection")
-		default:
-			sugs = suggestionsFromAgent(output, ag.name)
+	if apply {
+		if cached := readSuggestCache(root); cached != nil {
+			sugs = cached
+			fmt.Fprintln(out, "Applying the previous scan's suggestions (run spec config suggest to rescan).")
 		}
-		if len(sugs) == 0 {
-			if err == nil {
-				fmt.Fprintln(errOut, "warning: agent returned no usable config lines — falling back to detection")
-				dumpAgentOutput(errOut, output)
-			}
+	}
+	if sugs == nil {
+		// Agent-first: a configured agent reads the codebase — what
+		// regexes can't see (layout, codegen steps, tool config files).
+		// Detection is the offline fallback, like draft's heuristic path.
+		if ag, aerr := resolveAgent(cfg); aerr != nil {
+			fmt.Fprintln(errOut, "warning:", aerr, "— falling back to detection")
 			sugs = suggestConfig(root)
+		} else if ag == nil {
+			sugs = suggestConfig(root)
+		} else {
+			fmt.Fprintf(out, "Inspecting repo via %s…\n", ag.name)
+			output, err := ag.run(suggestPrompt, root, cfg.AgentTimeout)
+			switch {
+			case err != nil:
+				fmt.Fprintln(errOut, "warning:", err, "— falling back to detection")
+			default:
+				sugs = suggestionsFromAgent(output, ag.name)
+			}
+			if len(sugs) == 0 {
+				if err == nil {
+					fmt.Fprintln(errOut, "warning: agent returned no usable config lines — falling back to detection")
+					dumpAgentOutput(errOut, output)
+				}
+				sugs = suggestConfig(root)
+			}
 		}
+		writeSuggestCache(root, sugs)
 	}
 
 	var fresh, set []suggestion
@@ -443,16 +530,12 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	}
 	if !apply || len(fresh) == 0 {
 		if !apply && len(fresh) > 0 {
-			fmt.Fprintln(out, "\nApply: spec config suggest --apply")
+			fmt.Fprintln(out, "\nApply: spec config suggest --apply (reuses this scan)")
 		}
 		return nil
 	}
 
-	specDir := filepath.Join(root, configDir)
-	if !dirExists(specDir) {
-		return fmt.Errorf("no %s/ here — run spec init first", configDir)
-	}
-	path := filepath.Join(specDir, "config.yml")
+	path := filepath.Join(root, configDir, "config.yml")
 	var b strings.Builder
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		b.WriteString("version: 1\n")
@@ -472,6 +555,7 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
+	os.Remove(suggestCachePath(root)) // consumed — next apply rescans
 	fmt.Fprintf(out, "\nAppended %d key(s) to %s\n", len(fresh), path)
 	return nil
 }

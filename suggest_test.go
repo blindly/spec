@@ -277,7 +277,44 @@ func TestSuggestAgentFallsBack(t *testing.T) {
 	}
 }
 
-func TestSuggestApplyNeedsSpecDir(t *testing.T) {
+func TestSuggestApplyReusesCache(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	count := filepath.Join(st.Root, "count")
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\necho x >> "+count+"\necho 'verify: [make test]    # Makefile'\n"), 0o755)
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
+		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := cmdConfigSuggest(&out, &errs, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(count)
+	if n := strings.Count(string(data), "x"); n != 1 {
+		t.Fatalf("agent ran %d times — --apply should reuse the cached scan", n)
+	}
+	if !strings.Contains(out.String(), "previous scan") {
+		t.Fatalf("should note the cache was used: %s", out.String())
+	}
+	cfgdata, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
+	if !strings.Contains(string(cfgdata), "verify: [make test]") {
+		t.Fatalf("cached suggestion not applied:\n%s", cfgdata)
+	}
+	// the cache is consumed on apply — a later apply rescans
+	if _, err := os.Stat(suggestCachePath(st.Root)); !os.IsNotExist(err) {
+		t.Fatal("cache should be deleted after apply")
+	}
+}
+
+func TestSuggestNeedsSpecDir(t *testing.T) {
 	quietPATH(t)
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
@@ -286,14 +323,10 @@ func TestSuggestApplyNeedsSpecDir(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(old) })
 	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
 
-	var out bytes.Buffer
-	if err := cmdConfigSuggest(&out, io.Discard, nil); err != nil {
-		t.Fatalf("suggest should work without .spec/: %v", err)
-	}
-	if !strings.Contains(out.String(), "go build") {
-		t.Fatalf("suggestions: %s", out.String())
-	}
-	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err == nil || !strings.Contains(err.Error(), "spec init") {
-		t.Fatalf("--apply without .spec/ should refuse naming spec init: %v", err)
+	for _, args := range [][]string{nil, {"--apply"}} {
+		err := cmdConfigSuggest(io.Discard, io.Discard, args)
+		if err == nil || !strings.Contains(err.Error(), "spec init") {
+			t.Fatalf("args %v: outside a spec repo should refuse naming spec init: %v", args, err)
+		}
 	}
 }

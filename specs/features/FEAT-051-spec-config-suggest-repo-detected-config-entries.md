@@ -19,7 +19,8 @@ failure/unparseable output) it falls back to deterministic detection —
 manifests, CI workflows, lockfiles, Makefile targets, agent CLIs on PATH.
 Keys already set in the effective config are reported as configured, not
 re-suggested. `--apply` appends only the missing keys to
-`.spec/config.yml`.
+`.spec/config.yml`, reusing the cached scan (`.spec/suggest.cache`,
+deleted on apply) rather than re-running the agent.
 
 ## Motivation
 
@@ -74,15 +75,20 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
     tag.
   - Spec-managed repos always get `spec validate` and `spec check`
     appended to the `verify:` suggestion.
-- Runs on cwd without a store (like `spec describe`) so it works before
-  `spec init`; `--apply` requires `.spec/` and refuses otherwise. A
-  globally configured agent still drives the agent path outside `.spec/`.
 - Output lists each suggestion as `key: value   # reason` (e.g.
   `# .github/workflows/ci.yml: go build -o spec .`), then an
   `Already configured:` section listing effective values.
 - `--apply` appends a `# suggested by spec config suggest` block
   containing only unset keys — never rewrites existing lines, idempotent
-  on re-run.
+  on re-run. Each scan is cached at `.spec/suggest.cache` (30-minute
+  TTL): `--apply` reuses the previous scan instead of re-running the
+  agent — a scan is expensive and the review-then-apply flow shouldn't
+  pay for it twice. A successful apply deletes the cache; while it
+  exists it's gitignored via an anchored `/.spec/suggest.cache` entry
+  (same treatment as secrets.yml).
+- Requires a spec-managed repo (`mustStore`) — suggest configures
+  `.spec/config.yml`, so running outside one is meaningless and fails
+  naming `spec init`.
 - No shell needed beyond argv commands; multi-word commands with quoting
   (`sh -c 'test -z "$(gofmt -l .)"'`) are emitted exactly as config.yml
   expects.
@@ -98,9 +104,10 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
 - [x] manifests without CI → ecosystem-default suggestions (cargo, npm
       scripts, ruff/pytest)
 - [x] set keys report as already configured; `--apply` writes only missing
-      keys and is idempotent
+      keys and is idempotent; `--apply` after a scan reuses the cached
+      result (agent runs once)
 - [x] a VERSION file + release machinery (release workflow, GOOS/GOARCH
       CI, goreleaser, Makefile release target) → `release: true`;
       VERSION alone → nothing. Known agent binary on PATH → `agent:`
-- [x] works outside `.spec/` (suggest only); `--apply` outside → clear
-      error naming `spec init`
+- [x] outside `.spec/` → error naming `spec init` (suggest configures a
+      spec-managed repo)
