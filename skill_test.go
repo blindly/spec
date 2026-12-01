@@ -1337,7 +1337,7 @@ func TestSkillGlobalSyncPrunes(t *testing.T) {
 	setupRepo(t)
 	home := t.TempDir()
 	setHome(t, home)
-	writeGlobalConfig(t, "skills: [kept]\nskill_global_targets: [" + filepath.Join(home, "skills") + "]\n")
+	writeGlobalConfig(t, "skills: [kept]\nskill_global_targets: ["+filepath.Join(home, "skills")+"]\n")
 	writeLibrarySkill(t, "kept", simpleSkill("kept", "K"))
 	writeLibrarySkill(t, "gone", simpleSkill("gone", "G"))
 
@@ -1445,7 +1445,6 @@ func TestSkillCodexTargets(t *testing.T) {
 		t.Fatalf("agent: codex → global targets %v", got)
 	}
 }
-
 
 // FEAT-045: a skill_agents entry with no known dir warns, doesn't fail.
 func TestSkillAgentsUnknownWarns(t *testing.T) {

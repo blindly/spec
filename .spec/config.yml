@@ -19,6 +19,13 @@ version: 1
 # Verification — run by spec verify and after spec apply (no shell; quotes group args)
 verify: [go test ./..., go vet ./..., spec validate, spec check]
 
+# Build — run by spec build (same argv format; produces ./spec)
+build: [go build -o spec .]
+
+# Pre-commit — fast checks run by spec commit and the pre-commit hook
+# (mirrors CI's cheap gates; the full suite stays in verify:)
+pre_commit: [sh -c 'test -z "$(gofmt -l .)"', go vet ./...]
+
 # Editor for spec edit / spec config edit (falls back to $EDITOR, then vi)
 # editor: vim
 skills: [go-conventions]
