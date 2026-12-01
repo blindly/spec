@@ -21,6 +21,20 @@ func cmdPush(out, errOut io.Writer) error {
 		return fmt.Errorf("detached HEAD — nothing to push")
 	}
 	cfg := loadConfig(st.Root)
+	// Already on the remote (per the tracking ref) → honest no-op rather
+	// than a misleading "pushed". Only applies to parseable git-push
+	// commands — custom push_commands may have side effects we run.
+	remote := gateRemote(cfg.PushCommand)
+	if remote != "" {
+		if _, err := gitOut(st.Root, "show-ref", "--verify", "--quiet",
+			"refs/remotes/"+remote+"/"+branch); err == nil {
+			if _, err := gitOut(st.Root, "merge-base", "--is-ancestor",
+				"HEAD", remote+"/"+branch); err == nil {
+				fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
+				return nil
+			}
+		}
+	}
 	if os.Getenv("SPEC_SKIP") == "1" {
 		fmt.Fprintln(errOut, "note: SPEC_SKIP=1 — coverage check bypassed")
 	} else {
@@ -29,7 +43,6 @@ func cmdPush(out, errOut io.Writer) error {
 		// remote comes from push_command when it's a parseable `git push
 		// <remote> ...`; anything else falls back to --not --remotes
 		// (a safe superset — everything unpushed anywhere is checked).
-		remote := gateRemote(cfg.PushCommand)
 		var rangeSpec string
 		if remote != "" {
 			if _, err := gitOut(st.Root, "show-ref", "--verify", "--quiet",

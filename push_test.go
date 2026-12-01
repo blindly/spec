@@ -60,6 +60,15 @@ func TestSpecPush(t *testing.T) {
 		t.Fatalf("want pushed confirmation:\n%s", out.String())
 	}
 
+	// second push with nothing new → honest no-op, not "pushed"
+	out.Reset()
+	if err := cmdPush(&out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "already up to date") {
+		t.Fatalf("no-op push must say so:\n%s", out.String())
+	}
+
 	// non-feat: prefix attests — pushes even when uncovered
 	writeFile(t, st, "baz.go", "package x\n")
 	commit("fix: regression")
