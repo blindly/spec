@@ -368,6 +368,10 @@ func suggestionsFromAgent(output, name string) []suggestion {
 		case "build", "verify", "pre_commit", "deploy":
 			if !strings.HasPrefix(val, "[") {
 				val = "[" + val + "]"
+			} else if items := parseList(val); items != nil {
+				// normalize: strip item quotes so the applied config
+				// reads cleanly (and matches detection output)
+				val = "[" + strings.Join(items, ", ") + "]"
 			}
 		}
 		out = append(out, suggestion{m[1], val, reason})

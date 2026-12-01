@@ -126,16 +126,39 @@ func unquote(v string) string {
 }
 
 // parseList parses a "[a, b, c]" config list value; nil when not a list.
+// Items may be single- or double-quoted (agents and YAML users write
+// ["cmd -flag", …]): commas inside quotes don't split, and one pair of
+// matching surrounding quotes is stripped.
 func parseList(v string) []string {
 	if !strings.HasPrefix(v, "[") || !strings.HasSuffix(v, "]") {
 		return nil
 	}
 	var list []string
-	for _, item := range strings.Split(v[1:len(v)-1], ",") {
-		if item = strings.TrimSpace(item); item != "" {
+	var cur strings.Builder
+	var quote rune
+	flush := func() {
+		if item := unquote(strings.TrimSpace(cur.String())); item != "" {
 			list = append(list, item)
 		}
+		cur.Reset()
 	}
+	for _, r := range v[1 : len(v)-1] {
+		switch {
+		case quote != 0:
+			cur.WriteRune(r)
+			if r == quote {
+				quote = 0
+			}
+		case r == '\'' || r == '"':
+			quote = r
+			cur.WriteRune(r)
+		case r == ',':
+			flush()
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	flush()
 	return list
 }
 

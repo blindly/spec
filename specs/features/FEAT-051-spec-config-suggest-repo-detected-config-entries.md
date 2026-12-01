@@ -42,9 +42,11 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   gets `suggestPrompt` (read the repo; emit only `key: value  # evidence`
   lines) run in the repo root. `suggestionsFromAgent` parses the lines:
   allowlisted keys only (build/verify/pre_commit/deploy/agent/release),
-  first wins on dupes, scalars for list keys wrapped in `[v]`, trailing
-  ` # …` becomes the reason. Agent error or zero parsed lines → warn to
-  stderr and fall back, exactly like draft's heuristic path.
+  first wins on dupes, scalars for list keys wrapped in `[v]`, list
+  values normalized through `parseList` (item quotes stripped — agents
+  write `["npm run build", …]`), trailing ` # …` becomes the reason.
+  Agent error or zero parsed lines → warn to stderr and fall back,
+  exactly like draft's heuristic path.
 - **Detection fallback** — `suggestConfig(root string) []suggestion`
   where `suggestion{key, value, reason string}` — pure, testable without
   config side effects. Sources, strongest first:

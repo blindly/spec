@@ -98,3 +98,18 @@ func TestVerifyQuotedArgsAndBadQuote(t *testing.T) {
 		t.Fatal("a verify command ran despite a quoting error")
 	}
 }
+
+func TestParseListQuoted(t *testing.T) {
+	cases := map[string][]string{
+		"[a, b, c]":                   {"a", "b", "c"},
+		`["spec validate", "go vet"]`: {"spec validate", "go vet"},
+		`['x y', z]`:                  {"x y", "z"},
+		`["a,b", c]`:                  {"a,b", "c"}, // commas inside quotes don't split
+		`[sh -c 'test -z "$(gofmt -l .)"', go vet ./...]`: {`sh -c 'test -z "$(gofmt -l .)"'`, "go vet ./..."},
+	}
+	for in, want := range cases {
+		if got := parseList(in); !reflect.DeepEqual(got, want) {
+			t.Fatalf("parseList(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
