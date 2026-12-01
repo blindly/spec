@@ -377,8 +377,9 @@ var commandDocs = []commandDoc{
   spec config init [global|repo] [--force]   Write config template (--force regenerates)
   spec config edit [global|repo]     Open config file in $EDITOR (or editor: key)
   spec config keys                   List all supported config keys (scope + description)
-  spec config suggest [--apply]      Detect the repo's stack (CI, manifests, Makefile)
-                                       and propose config entries; --apply appends
+  spec config suggest [--apply]      Propose config entries — a configured agent
+                                       inspects the repo; otherwise detection (CI,
+                                       manifests, Makefile); --apply appends
                                        missing keys to .spec/config.yml`},
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);

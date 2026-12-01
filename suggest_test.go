@@ -4,8 +4,10 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,12 +21,13 @@ func findSug(sugs []suggestion, key string) *suggestion {
 	return nil
 }
 
-// quietPATH points PATH at an empty dir so no agent binary is found —
-// agent detection would otherwise depend on the test machine.
+// quietPATH points PATH at an empty dir plus system bins (for sh — fake
+// agents run via agent_cmd) so agent detection finds nothing
+// machine-dependent.
 func quietPATH(t *testing.T) string {
 	t.Helper()
 	bin := t.TempDir()
-	t.Setenv("PATH", bin)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/bin:/usr/bin")
 	return bin
 }
 
@@ -148,7 +151,7 @@ func TestSuggestApply(t *testing.T) {
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("version: 1\nbuild: [custom]\n"), 0o644)
 
 	var out bytes.Buffer
-	if err := cmdConfigSuggest(&out, []string{"--apply"}); err != nil {
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
@@ -164,7 +167,7 @@ func TestSuggestApply(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := cmdConfigSuggest(&out, []string{"--apply"}); err != nil {
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
 		t.Fatal(err)
 	}
 	data2, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
@@ -173,6 +176,89 @@ func TestSuggestApply(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Already configured") {
 		t.Fatalf("re-run should report configured: %s", out.String())
+	}
+}
+
+func TestSuggestionsFromAgent(t *testing.T) {
+	out := suggestionsFromAgent(`
+Here are suggestions:
+build: go build -o x .    # go.mod
+verify: [go test ./..., spec validate]    # ci.yml + .spec/
+pre_commit: [ruff check]
+deploy: [fly deploy]
+release: true
+build: duplicate
+editor: vim
+not a config line
+`, "claude")
+
+	if len(out) != 5 {
+		t.Fatalf("want 5 suggestions (dup + unknown key dropped), got %v", out)
+	}
+	if out[0].key != "build" || out[0].value != "[go build -o x .]" {
+		t.Fatalf("scalar should wrap in list: %v", out[0])
+	}
+	if out[0].reason != "go.mod" {
+		t.Fatalf("trailing # should become reason: %v", out[0])
+	}
+	if out[1].value != "[go test ./..., spec validate]" {
+		t.Fatalf("list value kept: %v", out[1])
+	}
+	if out[4].key != "release" || out[4].value != "true" {
+		t.Fatalf("release: %v", out[4])
+	}
+}
+
+func TestSuggestAgentFirst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte(`#!/bin/sh
+echo "build: [make build]    # Makefile build target"
+echo "verify: [make test]    # Makefile test target"
+echo "release: true    # VERSION file"
+`), 0o755)
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
+		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
+	os.WriteFile(filepath.Join(st.Root, "go.mod"), []byte("module x\n"), 0o644)
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	if !strings.Contains(s, "Inspecting repo via") || !strings.Contains(s, "build: [make build]") {
+		t.Fatalf("agent suggestions should win over go.mod defaults:\n%s", s)
+	}
+	if strings.Contains(s, "go build") {
+		t.Fatalf("detection should not run when the agent answers:\n%s", s)
+	}
+}
+
+func TestSuggestAgentFallsBack(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\necho 'no config lines here'\n"), 0o755)
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
+		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
+	os.WriteFile(filepath.Join(st.Root, "go.mod"), []byte("module x\n"), 0o644)
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errs.String(), "falling back to detection") {
+		t.Fatalf("should warn about fallback: %s", errs.String())
+	}
+	if !strings.Contains(out.String(), "go build") {
+		t.Fatalf("detection should supply go defaults:\n%s", out.String())
 	}
 }
 
@@ -186,13 +272,13 @@ func TestSuggestApplyNeedsSpecDir(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
 
 	var out bytes.Buffer
-	if err := cmdConfigSuggest(&out, nil); err != nil {
+	if err := cmdConfigSuggest(&out, io.Discard, nil); err != nil {
 		t.Fatalf("suggest should work without .spec/: %v", err)
 	}
 	if !strings.Contains(out.String(), "go build") {
 		t.Fatalf("suggestions: %s", out.String())
 	}
-	if err := cmdConfigSuggest(&out, []string{"--apply"}); err == nil || !strings.Contains(err.Error(), "spec init") {
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err == nil || !strings.Contains(err.Error(), "spec init") {
 		t.Fatalf("--apply without .spec/ should refuse naming spec init: %v", err)
 	}
 }

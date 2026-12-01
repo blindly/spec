@@ -11,12 +11,15 @@ type: feature
 
 ## Summary
 
-`spec config suggest [--apply]` inspects the repo — manifests, CI
-workflows, lockfiles, Makefile targets, agent CLIs on PATH — and prints
-candidate `.spec/config.yml` entries (`build`, `verify`, `pre_commit`,
-`deploy`, `agent`, `release`) each with its evidence. Keys already set in
-the effective config are reported as configured, not re-suggested.
-`--apply` appends only the missing keys to `.spec/config.yml`.
+`spec config suggest [--apply]` proposes `.spec/config.yml` entries
+(`build`, `verify`, `pre_commit`, `deploy`, `agent`, `release`) each with
+its evidence. Agent-first: a configured agent inspects the codebase and
+emits `key: value  # evidence` lines; without an agent (or on agent
+failure/unparseable output) it falls back to deterministic detection —
+manifests, CI workflows, lockfiles, Makefile targets, agent CLIs on PATH.
+Keys already set in the effective config are reported as configured, not
+re-suggested. `--apply` appends only the missing keys to
+`.spec/config.yml`.
 
 ## Motivation
 
@@ -33,12 +36,17 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
 ## Design
 
 - New `suggest` case in `cmdConfig`'s subcommand switch; core logic in
-  `suggest.go` as `suggestConfig(root string) []suggestion` where
-  `suggestion{key, value, reason string}` — pure detection, testable
-  without config side effects.
-- Runs on cwd without a store (like `spec describe`) so it works before
-  `spec init`; `--apply` requires `.spec/` and refuses otherwise.
-- Detection sources, strongest first:
+  `suggest.go`.
+- **Agent-first**: `resolveAgent` like draft/refine — a configured agent
+  gets `suggestPrompt` (read the repo; emit only `key: value  # evidence`
+  lines) run in the repo root. `suggestionsFromAgent` parses the lines:
+  allowlisted keys only (build/verify/pre_commit/deploy/agent/release),
+  first wins on dupes, scalars for list keys wrapped in `[v]`, trailing
+  ` # …` becomes the reason. Agent error or zero parsed lines → warn to
+  stderr and fall back, exactly like draft's heuristic path.
+- **Detection fallback** — `suggestConfig(root string) []suggestion`
+  where `suggestion{key, value, reason string}` — pure, testable without
+  config side effects. Sources, strongest first:
   - **CI workflows** — `.github/workflows/*.yml` `run:` lines matched
     against known command shapes (`go build|test|vet`, `gofmt`, `cargo
     build|test`, `npm|pnpm|yarn test|build`, `pytest`, `ruff`, `tsc`,
@@ -62,6 +70,9 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
     already automatic; release is the second opt-in).
   - Spec-managed repos always get `spec validate` and `spec check`
     appended to the `verify:` suggestion.
+- Runs on cwd without a store (like `spec describe`) so it works before
+  `spec init`; `--apply` requires `.spec/` and refuses otherwise. A
+  globally configured agent still drives the agent path outside `.spec/`.
 - Output lists each suggestion as `key: value   # reason` (e.g.
   `# .github/workflows/ci.yml: go build -o spec .`), then an
   `Already configured:` section listing effective values.
@@ -74,6 +85,10 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
 
 ## Acceptance Criteria
 
+- [x] configured agent → its `key: value` lines win (scalar values wrap
+      in `[v]`; unknown keys and dupes dropped); detection does not run
+- [x] agent error or unparseable output → stderr warning + detection
+      fallback
 - [x] go repo with a ci.yml running `go build -o spec .` / gofmt / vet /
       tests → build, pre_commit, verify suggestions cite those steps
 - [x] manifests without CI → ecosystem-default suggestions (cargo, npm

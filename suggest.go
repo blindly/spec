@@ -273,7 +273,68 @@ func configuredValue(cfg Config, key string) string {
 	return ""
 }
 
-func cmdConfigSuggest(out io.Writer, args []string) error {
+// suggestKeys are the config keys suggest may emit — list keys get
+// scalar agent values wrapped in [v].
+var suggestKeys = map[string]bool{
+	"build": true, "verify": true, "pre_commit": true,
+	"deploy": true, "agent": true, "release": true,
+}
+
+const suggestPrompt = `Inspect this repository and suggest entries for its .spec/config.yml —
+the config of the spec CLI. Suggestable keys:
+
+  build: [cmd, ...]       — produce artifacts (spec build)
+  verify: [cmd, ...]      — the full check suite (spec verify, run after spec apply)
+  pre_commit: [cmd, ...]  — fast checks only (spec commit, pre-commit hook)
+  deploy: [cmd, ...]      — dependent pipeline steps (spec deploy)
+  release: true           — opt into spec release tagging (only with a VERSION file)
+
+Rules:
+- commands are argv-split, NOT shell-parsed — wrap anything needing a
+  shell (pipes, $(), redirection) as sh -c '...'
+- read the actual repo: CI workflows, manifests, scripts, tool configs,
+  layout — do not guess
+- pre_commit stays cheap (lint/format/static); the full test suite goes
+  in verify
+- if the repo is spec-managed (has .spec/), include spec validate and
+  spec check in verify
+- omit keys with no evidence
+
+Output ONLY lines in this exact format — no prose, no fences:
+key: value    # evidence
+`
+
+var sugLineRe = regexp.MustCompile(`^([a-z_]+):\s*(.+?)\s*$`)
+
+// suggestionsFromAgent parses the agent's "key: value  # evidence" lines
+// into suggestions. Unknown keys and duplicates are dropped; scalars for
+// list keys are wrapped in [v].
+func suggestionsFromAgent(output, name string) []suggestion {
+	var out []suggestion
+	seen := map[string]bool{}
+	for _, line := range strings.Split(output, "\n") {
+		m := sugLineRe.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil || !suggestKeys[m[1]] || seen[m[1]] {
+			continue
+		}
+		seen[m[1]] = true
+		val, reason := m[2], "agent: "+name
+		if i := strings.Index(val, " # "); i >= 0 {
+			reason = strings.TrimSpace(val[i+3:])
+			val = strings.TrimSpace(val[:i])
+		}
+		switch m[1] {
+		case "build", "verify", "pre_commit", "deploy":
+			if !strings.HasPrefix(val, "[") {
+				val = "[" + val + "]"
+			}
+		}
+		out = append(out, suggestion{m[1], val, reason})
+	}
+	return out
+}
+
+func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	apply := false
 	for _, a := range args {
 		if a == "--apply" {
@@ -288,8 +349,35 @@ func cmdConfigSuggest(out io.Writer, args []string) error {
 	}
 	cfg := loadConfig(root)
 
+	// Agent-first: a configured agent reads the codebase — what regexes
+	// can't see (layout, codegen steps, tool config files). Detection is
+	// the offline fallback, like draft's heuristic path.
+	var sugs []suggestion
+	if ag, aerr := resolveAgent(cfg); aerr != nil {
+		fmt.Fprintln(errOut, "warning:", aerr, "— falling back to detection")
+		sugs = suggestConfig(root)
+	} else if ag == nil {
+		sugs = suggestConfig(root)
+	} else {
+		fmt.Fprintf(out, "Inspecting repo via %s…\n", ag.name)
+		output, err := ag.run(suggestPrompt, root, cfg.AgentTimeout)
+		switch {
+		case err != nil:
+			fmt.Fprintln(errOut, "warning:", err, "— falling back to detection")
+		default:
+			sugs = suggestionsFromAgent(output, ag.name)
+		}
+		if len(sugs) == 0 {
+			if err == nil {
+				fmt.Fprintln(errOut, "warning: agent returned no usable config lines — falling back to detection")
+				dumpAgentOutput(errOut, output)
+			}
+			sugs = suggestConfig(root)
+		}
+	}
+
 	var fresh, set []suggestion
-	for _, s := range suggestConfig(root) {
+	for _, s := range sugs {
 		if configuredValue(cfg, s.key) != "" {
 			set = append(set, s)
 		} else {

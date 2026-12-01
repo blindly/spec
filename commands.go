@@ -485,7 +485,7 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			}
 			return nil
 		case "suggest":
-			return cmdConfigSuggest(out, args[1:])
+			return cmdConfigSuggest(out, errOut, args[1:])
 		default:
 			return fmt.Errorf("usage: spec config [init|edit|keys|suggest] [global|repo]")
 		}
