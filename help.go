@@ -356,7 +356,8 @@ var commandDocs = []commandDoc{
                                        no shell — the canonical "build this repo")`},
 	{"deploy", `  spec deploy                        Run the deploy: pipeline — steps are dependent,
                                        stops on the first failure`},
-	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…),
+	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…,
+                                       incl. one level deep as Subprojects),
                                        package manager + health, frameworks (svelte/
                                        astro/next/…), tooling files`},
 	{"migrate", `  spec migrate [name] [--dry-run]    Convention migrations — bare audits each known

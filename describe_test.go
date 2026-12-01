@@ -115,6 +115,30 @@ testpaths = ["tests"]
 	}
 }
 
+func TestDetectSubManifests(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "api"), 0o755)
+	os.WriteFile(filepath.Join(dir, "api", "go.mod"), []byte("module example.com/api\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "ml"), 0o755)
+	os.WriteFile(filepath.Join(dir, "ml", "pyproject.toml"), []byte("[project]\nname = \"trainer\"\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "docs"), 0o755) // no manifest — absent
+	os.MkdirAll(filepath.Join(dir, "node_modules", "junk"), 0o755)
+	os.WriteFile(filepath.Join(dir, "node_modules", "junk", "package.json"), []byte(`{"name":"x"}`), 0o644)
+	os.MkdirAll(filepath.Join(dir, ".hidden"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".hidden", "go.mod"), []byte("module x\n"), 0o644)
+
+	got := detectSubManifests(dir)
+	if len(got) != 2 {
+		t.Fatalf("want api + ml only, got %v", got)
+	}
+	if got[0].name != "api" || got[0].stacks[0] != "go: example.com/api" {
+		t.Fatalf("api: %v", got[0])
+	}
+	if got[1].name != "ml" || got[1].stacks[0] != "python: trainer" {
+		t.Fatalf("ml: %v", got[1])
+	}
+}
+
 func TestDescribeVersion(t *testing.T) {
 	dir := t.TempDir()
 	var out bytes.Buffer

@@ -40,6 +40,13 @@ func cmdDescribe(out, errOut io.Writer) error {
 		}
 	}
 
+	if subs := detectSubManifests(root); len(subs) > 0 {
+		fmt.Fprintln(out, "\nSubprojects:")
+		for _, s := range subs {
+			fmt.Fprintf(out, "  %-14s %s\n", s.name+"/", strings.Join(s.stacks, ", "))
+		}
+	}
+
 	if content := detectContent(root); len(content) > 0 {
 		fmt.Fprintf(out, "\nContent: %s\n", strings.Join(content, ", "))
 	}
@@ -119,6 +126,45 @@ func detectManifests(root string) []manifest {
 		if fileExists(filepath.Join(root, m.file)) {
 			out = append(out, m)
 		}
+	}
+	return out
+}
+
+// subManifest is one immediate subdirectory holding manifests.
+type subManifest struct {
+	name   string
+	stacks []string // "go: example.com/api", "python: api · fastapi", "rust"
+}
+
+// detectSubManifests scans one level deep — the `ls */pyproject.toml`
+// signal — for sibling-project dirs and monorepo packages whose stack
+// the root manifest doesn't describe. Hidden and vendored dirs skipped.
+func detectSubManifests(root string) []subManifest {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var out []subManifest
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || contentSkipDirs[e.Name()] {
+			continue
+		}
+		ms := detectManifests(filepath.Join(root, e.Name()))
+		if len(ms) == 0 {
+			continue
+		}
+		var stacks []string
+		for _, m := range ms {
+			switch {
+			case m.detail == "" || m.detail == m.eco:
+				stacks = append(stacks, m.eco)
+			case strings.HasPrefix(m.detail, m.eco):
+				stacks = append(stacks, m.detail)
+			default:
+				stacks = append(stacks, m.eco+": "+m.detail)
+			}
+		}
+		out = append(out, subManifest{e.Name(), stacks})
 	}
 	return out
 }
