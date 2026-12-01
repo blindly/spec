@@ -106,7 +106,7 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 		}
 	}
 	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
-	push, err := pushArgv(cfg.PushCommand, branch)
+	push, err := pushArgv(cfg.PushCommand, branch, false)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	if out2, err := gitOut(st.Root, "tag", tag); err != nil {
 		return fmt.Errorf("git tag: %s", out2)
 	}
-	pushTag, err := pushArgv(cfg.PushCommand, tag)
+	pushTag, err := pushArgv(cfg.PushCommand, tag, false)
 	if err != nil {
 		return err
 	}

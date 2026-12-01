@@ -320,7 +320,7 @@ var commandDocs = []commandDoc{
                                        VERSION when the repo has one
                                        (version_stamp: false opts out); push_on_commit:
                                        true pushes after committing (via spec push)`},
-	{"push", `  spec push                          Push the current branch to origin — runs the
+	{"push", `  spec push [--force]                Push the current branch to origin — runs the
                                        spec-coverage gate in-process first (same rule
                                        as the pre-push hook; SPEC_SKIP=1 bypasses;
                                        push_command: config redirects the push)`},

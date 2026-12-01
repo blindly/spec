@@ -11,7 +11,15 @@ import (
 // cmdPush pushes the current branch after running the spec-coverage
 // check in-process (FEAT-042) — the same rule the pre-push hook enforces,
 // but native: no .git/hooks, no bash.
-func cmdPush(out, errOut io.Writer) error {
+func cmdPush(out, errOut io.Writer, args []string) error {
+	force := false
+	for _, a := range args {
+		if a == "--force" || a == "-f" {
+			force = true
+		} else {
+			return fmt.Errorf("unexpected argument %q", a)
+		}
+	}
 	st, err := mustStore()
 	if err != nil {
 		return err
@@ -57,7 +65,7 @@ func cmdPush(out, errOut io.Writer) error {
 			return err
 		}
 	}
-	argv, err := pushArgv(cfg.PushCommand, branch)
+	argv, err := pushArgv(cfg.PushCommand, branch, force)
 	if err != nil {
 		return err
 	}
@@ -87,10 +95,14 @@ func gateRemote(pushCommand string) string {
 // `spec push` and release's branch push, the tag for release's tag push)
 // — same substitution contract as tasks.py's TASKS_PUSH_COMMAND. Absent
 // config means `git push origin <ref>`.
-func pushArgv(pushCommand, ref string) ([]string, error) {
+func pushArgv(pushCommand, ref string, force bool) ([]string, error) {
 	tpl := strings.TrimSpace(pushCommand)
 	if tpl == "" {
-		return []string{"git", "push", "origin", ref}, nil
+		argv := []string{"git", "push", "origin", ref}
+		if force {
+			argv = append([]string{"git", "push", "--force-with-lease"}, argv[2:]...)
+		}
+		return argv, nil
 	}
 	argv, err := splitArgs(tpl)
 	if err != nil {
@@ -99,12 +111,28 @@ func pushArgv(pushCommand, ref string) ([]string, error) {
 	if len(argv) == 0 {
 		return nil, fmt.Errorf("push_command is empty")
 	}
-	for i, a := range argv {
+	hasForceTpl := false
+	var out []string
+	for _, a := range argv {
+		if strings.Contains(a, "{force}") {
+			hasForceTpl = true
+			if !force {
+				continue // drop the whole token — {force} must stand alone
+			}
+			a = strings.ReplaceAll(a, "{force}", "--force-with-lease")
+		}
 		a = strings.ReplaceAll(a, "{branch}", ref)
 		a = strings.ReplaceAll(a, "{ref}", ref)
-		argv[i] = a
+		out = append(out, a)
 	}
-	return argv, nil
+	if force && !hasForceTpl {
+		if len(out) >= 2 && out[0] == "git" && out[1] == "push" {
+			out = append([]string{out[0], out[1], "--force-with-lease"}, out[2:]...)
+		} else {
+			return nil, fmt.Errorf("--force needs {force} in push_command — can't inject into a custom command")
+		}
+	}
+	return out, nil
 }
 
 // runArgv executes a push command, printing its output on failure.

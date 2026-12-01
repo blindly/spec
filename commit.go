@@ -115,7 +115,7 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 	// gated push `spec push` performs (push_command honored, gate refusal
 	// leaves the commit in place).
 	if cfg.PushOnCommit {
-		return cmdPush(out, errOut)
+		return cmdPush(out, errOut, nil)
 	}
 	return nil
 }
