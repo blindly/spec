@@ -1,5 +1,5 @@
 ---
-covers: [commit.go, commit_test.go, agent.go, help.go, README.md]
+covers: [commit.go, commit_agent_test.go, agent.go, help.go, README.md]
 created: 2026-11-23
 depends_on: [FEAT-037, FEAT-036, FEAT-014]
 id: FEAT-038

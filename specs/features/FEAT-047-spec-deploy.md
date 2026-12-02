@@ -1,5 +1,5 @@
 ---
-covers: [config.go, commands.go, main.go, help.go, completion.go, commit_test.go]
+covers: [config.go, commands.go, main.go, help.go, completion.go, deploy_test.go]
 depends_on: FEAT-046
 id: FEAT-047
 status: implemented

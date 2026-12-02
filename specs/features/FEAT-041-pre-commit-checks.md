@@ -1,5 +1,5 @@
 ---
-covers: [config.go, commit.go, prepush.go, hooks.go, commands.go, main.go, help.go, completion.go]
+covers: [config.go, commit.go, prepush.go, hooks.go, commands.go, main.go, help.go, completion.go, precheck_test.go]
 created: 2026-11-25
 depends_on: [FEAT-037, FEAT-036]
 id: FEAT-041
