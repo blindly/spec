@@ -88,7 +88,9 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    default — `--agent` is the explicit form, `commit_agent: false` or
    `--no-agent` falls back to the offline summary. `feat:` — and
    anything unlabeled — means the push needs a `specs/` change.
-   `SPEC_SKIP=1 git push` is the last-resort bypass, not a routine one.
+   `SPEC_SKIP=1 git push` bypasses the hook, and `spec push --force` is
+   the one-shot `spec push` bypass — neither is a routine alternative to
+   attestation.
 9. **Releases are stamped, not numbered.** A `VERSION` file at the repo
    root opts the repo in: `spec commit` refreshes the
    `<major>.<yy>.<mm>-build-<ddhhmm>` stamp on every commit, and

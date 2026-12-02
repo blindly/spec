@@ -25,12 +25,17 @@ shell requirement, identical semantics on Windows.
   every new commit attests spec-neutrality via a `Spec-Exempt:` trailer
   or a non-`feat:` conventional-commit prefix (merges exempt — content
   vetted via parents). `SPEC_SKIP=1` bypasses, same as the hook.
+  `spec push --force` is also a one-shot bypass: the explicit force flag
+  skips the coverage gate as well as forcing the push. That escape is
+  `spec push`-only because git's pre-push hook protocol does not tell a
+  hook whether the user passed `--force`.
 - Push range: `origin/<branch>..HEAD` when the remote ref exists, else
   commits not on any remote (`HEAD --not --remotes`) — same rule the
   hook uses for new branches/tags.
 - On refusal, the error names the unattested commits and explains how to
-  fix (update a spec, re-commit with a trailer/prefix, or SPEC_SKIP) —
-  same guidance the hook prints.
+  fix (update a spec, re-commit with a trailer/prefix, use SPEC_SKIP,
+  or retry as `spec push --force`). The hook prints the same guidance
+  except for `--force`, which raw git hooks cannot detect.
 - On pass, `git push origin <current-branch>`; detached HEAD or no
   remote is a clear error. With the default push only, a tracking ref
   that already contains HEAD is an honest no-op (`already up to date`)
@@ -50,10 +55,10 @@ shell requirement, identical semantics on Windows.
 
 - [x] `spec push` pushes a spec-covered range without complaint
 - [x] An uncovered push whose commits all carry trailers or non-feat prefixes pushes
-- [x] An uncovered push with unattested commits refuses, naming them; `SPEC_SKIP=1` bypasses
+- [x] An uncovered push with unattested commits refuses, naming them; `SPEC_SKIP=1` bypasses, and `spec push --force` bypasses once with a visible note
 - [x] The check runs without any installed git hook (works in repos where hooks are absent or a POSIX shell is unavailable)
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref
 - [x] A default push where the tracking ref already contains HEAD reports `already up to date (<remote>/<branch>)` and skips gate+push — never a misleading "pushed"; configured `push_command`s always run because they may have side effects
-- [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}` — the gated path owns force so a rebase/amend never pushes you to raw `git push` (which skips the coverage gate). `spec release` never forces
+- [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}`. The flag doubles as the explicit one-shot coverage bypass so rebased or amended spec-neutral work does not require shell-specific environment-variable syntax; raw git hooks still enforce because their protocol cannot expose force. `spec release` never forces

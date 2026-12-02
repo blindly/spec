@@ -330,7 +330,8 @@ var commandDocs = []commandDoc{
 	{"push", `  spec push [--force]                Push the current branch to origin — runs the
                                        spec-coverage gate in-process first (same rule
                                        as the pre-push hook; SPEC_SKIP=1 bypasses;
-                                       push_command: config redirects the push)`},
+                                       --force forces and bypasses once;
+                                       push_command: config redirects)`},
 	{"release", `  spec release [--major N]           Stamp VERSION, commit it alone, push, and tag
                                        v<stamp> — requires release: true in the repo
                                        config; the tag triggers the release workflow`},

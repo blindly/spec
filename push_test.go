@@ -41,6 +41,24 @@ func TestSpecPush(t *testing.T) {
 		t.Fatalf("want the attestation guidance:\n%s", errs.String())
 	}
 
+	// --force is an explicit one-shot bypass in addition to forcing the push.
+	out.Reset()
+	errs.Reset()
+	if err := cmdPush(&out, &errs, []string{"--force"}); err != nil {
+		t.Fatalf("--force should bypass the gate and push: %v\n%s", err, errs.String())
+	}
+	if !strings.Contains(errs.String(), "--force") ||
+		!strings.Contains(errs.String(), "coverage check bypassed") {
+		t.Fatalf("force bypass should be visible:\n%s", errs.String())
+	}
+
+	// The force bypass is one-shot: the next uncovered unattested push refuses.
+	writeFile(t, st, "foo2.go", "package x\n")
+	commit("code only again")
+	if err := cmdPush(&out, &errs, nil); err == nil {
+		t.Fatal("force bypass must not stick to later pushes")
+	}
+
 	// SPEC_SKIP bypasses — same contract as the hook
 	t.Setenv("SPEC_SKIP", "1")
 	out.Reset()

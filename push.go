@@ -48,7 +48,9 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 		fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
 		return nil
 	}
-	if os.Getenv("SPEC_SKIP") == "1" {
+	if force {
+		fmt.Fprintln(errOut, "note: --force — coverage check bypassed")
+	} else if os.Getenv("SPEC_SKIP") == "1" {
 		fmt.Fprintln(errOut, "note: SPEC_SKIP=1 — coverage check bypassed")
 	} else {
 		// push range: <remote>/<branch>..HEAD when that ref exists, else
@@ -161,7 +163,8 @@ func runArgv(root string, argv []string, errOut io.Writer) error {
 // specCoverageGate refuses a push range that changes files outside
 // specs/ and .spec/ without a spec change, unless every new commit
 // attests spec-neutrality (Spec-Exempt trailer or non-feat: prefix).
-// SPEC_SKIP=1 bypasses — same contract as the pre-push hook.
+// Callers bypass it for SPEC_SKIP=1 — same contract as the pre-push
+// hook — or for spec push's explicit --force one-shot escape.
 func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
 	changed := outputLines(mustGit(root, append([]string{"log", "--format=", "--name-only"}, strings.Fields(rangeSpec)...)...))
 	outside, covered := coveragePathFlags(changed)
@@ -180,7 +183,7 @@ func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
 	}
 	fmt.Fprintln(errOut, "           add or amend a spec under specs/ (see: spec new feature),")
 	fmt.Fprintln(errOut, "           re-commit a defect fix with a Spec-Exempt: trailer or")
-	fmt.Fprintln(errOut, "           non-feat: prefix, or SPEC_SKIP=1 spec push")
+	fmt.Fprintln(errOut, "           non-feat: prefix, SPEC_SKIP=1 spec push, or spec push --force")
 	return fmt.Errorf("push blocked — %d unattested commit(s)", len(unmarked))
 }
 

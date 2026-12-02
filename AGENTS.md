@@ -24,7 +24,8 @@ This repository uses spec for spec-driven development.
   `Spec-Exempt: <reason>` trailer (--exempt) attests spec-neutral work;
   --agent asks the configured agent to write the message and pick the
   attestation (a configured agent is the default;
-  commit_agent: false or --no-agent overrides); `SPEC_SKIP=1 git push` is the last-resort bypass.
+  commit_agent: false or --no-agent overrides); `SPEC_SKIP=1 git push` bypasses
+  the hook, and `spec push --force` is the one-shot spec push bypass.
 - A VERSION file opts the repo into release versioning: `spec commit`
   refreshes the stamp, and `spec release` stamps a VERSION-only commit,
   pushes, and tags `v<stamp>` — only where repo config sets
