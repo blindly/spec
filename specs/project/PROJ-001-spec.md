@@ -120,6 +120,10 @@ and implement specs. A local web UI provides browsing and editing.
   lockfiles, tooling configs — and suggest `.spec/config.yml` entries
   (build, verify, pre_commit, deploy, agent), so a repo's spec config is
   bootstrapped from evidence on disk rather than written from memory.
+- REQ-021: Git hooks have repo-owned sources under `.spec/hooks/`. Repo hook
+  files can replace spec's built-in managed hooks or add additional git hooks;
+  `spec sync` materializes the resolved hooks as generated output without
+  clobbering foreign hooks, and status/check report stale or missing installs.
 
 ## Architecture
 

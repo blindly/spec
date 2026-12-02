@@ -40,8 +40,11 @@ func TestPrePushHookInstall(t *testing.T) {
 			}
 		}
 	}
-	// unmanaged hook left alone, noted
+	// unmanaged hook left alone, noted. Removing the manifest simulates a
+	// pre-existing foreign hook: once spec has installed a hook, local edits
+	// to that generated copy are refreshable output rather than ownership.
 	hook := filepath.Join(st.Root, ".git", "hooks", "pre-push")
+	_ = os.Remove(filepath.Join(st.Root, ".git", "hooks", specHookManifestFile))
 	custom := "#!/bin/sh\n# user's own hook\n"
 	os.WriteFile(hook, []byte(custom), 0o755)
 	buf.Reset()
@@ -137,6 +140,7 @@ func TestPrePushHookReporting(t *testing.T) {
 	if got := specHooksSummary(st.Root); !strings.Contains(got, "pre-push: outdated") {
 		t.Fatalf("stale hook reports %q", got)
 	}
+	_ = os.Remove(filepath.Join(hooksDir, specHookManifestFile))
 	os.WriteFile(hook, []byte("#!/bin/sh\n# mine\n"), 0o755)
 	if got := specHooksSummary(st.Root); !strings.Contains(got, "pre-push: unmanaged") {
 		t.Fatalf("unmanaged hook reports %q", got)

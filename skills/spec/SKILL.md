@@ -160,9 +160,12 @@ environments.
 - All commands must run inside a spec-managed tree (`.spec/` is found by
   walking up from cwd — `spec init` creates it).
 - `spec sync` regenerates repo integration state: skill installs,
-  generated pointers/ignores, and managed git hooks. Use `spec sync
-  --global` for user-level skill installs. `spec skill sync` remains the
-  compatibility spelling.
+  generated pointers/ignores, and resolved git hooks. Hooks layer embedded
+  defaults with repo-owned sources in `.spec/hooks/`: a same-named file
+  replaces a default wholesale, and other valid hook names add repo hooks.
+  Installed hooks are copied snapshots, never live links into the working
+  tree. Use `spec sync --global` for user-level skill installs.
+  `spec skill sync` remains the compatibility spelling.
 - `spec sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.

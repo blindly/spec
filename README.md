@@ -39,7 +39,7 @@ go build -o spec .
 | `spec apply [--print\|--yes\|--no-verify\|--no-review\|--force] [id…]` | Run the configured agent to implement specs. Named ids may be accepted or proposed; with no ids, all accepted specs after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s) |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps` prints just the `In flight:` queue of specs not yet done |
-| `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and managed git hooks; `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
+| `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
 | `spec commit [-m msg] [--exempt R] [--agent\|--no-agent] [--no-check] [--verify]` | Stage all and commit, conventional-commit style; an uncovered commit needs attestation — a non-`feat:` subject or a `Spec-Exempt:` trailer (`--exempt` adds it) — or it warns the push will fail; `--agent` asks the configured agent to write the message and pick the attestation from the staged diff (a configured agent is the default; `commit_agent: false` or `--no-agent` overrides); runs the repo's `pre_commit:` checks first (`--no-check` skips; `--verify` also runs the `verify:` list); refreshes `VERSION` when the repo has one (`version_stamp: false` opts out) |
 | `spec push` | Push the current branch to `origin` after running the spec-coverage gate in-process — same rule as the `pre-push` hook, but native (no hook or bash needed); the spec-managed hook duplicate is skipped in the child push so a stale trampoline cannot block it; `SPEC_SKIP=1` bypasses; `--force` both force-pushes and bypasses the gate once; `push_command:` in config redirects the push (`{ref}`/`{branch}` placeholders) — also used by `spec release` |
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |
@@ -56,7 +56,7 @@ go build -o spec .
 | `spec skill adopt\|push <name>` | `adopt` forks a managed skill into `.spec/skills/`; `push` publishes a repo skill to the library (`--force` overwrites a differing shared copy) |
 | `spec skill new\|edit\|view\|refine <name>` | Manage skills — `--library` targets the library file, `--local` forks to `.spec/skills/` first (refine is repo-blind for shared skills, repo-aware for repo skills); `new --no-edit` scaffolds without opening `$EDITOR` (also skipped when stdin isn't a terminal) |
 | `spec skill import <name\|path\|url> [name] [--library]` | Copy a skill dir from the usual agent skill dirs, an explicit path, a spec repo root (`.spec/skills/`), or a git URL into `.spec/skills/` (or the library) |
-| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes installs spec provably made that are no longer resolved (library links, library-identical dirs). Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the spec hooks (`pre-commit` check runner, `pre-push` enforcement, advisory `commit-msg` nudge) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed spec skill — are NOT also installed into every repo; harnesses merge both scopes) |
+| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes installs spec provably made that are no longer resolved (library links, library-identical dirs). Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and advisory `commit-msg` nudge, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed spec skill — are NOT also installed into every repo; harnesses merge both scopes) |
 | `SPEC_TRACE=1 spec …` | Print every git command spec runs, with its duration, to stderr — for diagnosing slow drift checks or `/system` loads on a given machine |
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
 | `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
@@ -145,6 +145,28 @@ confirmation (`--yes` accepts all), and existing keys are preserved.
 The web UI's project badge uses the public `project_name` fact if set
 (`spec fact set project_name "My Project"`), else the project spec's title,
 else the git remote's repo name, else the folder name.
+
+## Hooks
+
+Spec installs three built-in git hooks: `pre-commit` runs `pre_commit:`
+checks, `commit-msg` warns early about spec-less commits, and `pre-push`
+enforces spec coverage. Repo-owned hook sources live in `.spec/hooks/` and
+are committed like other repo files. A same-named file such as
+`.spec/hooks/pre-push` replaces the built-in hook wholesale — invoke
+`spec hook pre-push` in that replacement if coverage should remain, or
+`spec precheck` in a custom `pre-commit`. Replacement inherits none of the
+built-in behavior, including `SPEC_SKIP` handling. Any other valid git hook
+name adds a repo hook (`post-checkout`, `prepare-commit-msg`, …).
+
+`spec sync` copies the resolved source into git's hooks directory as an
+executable snapshot. It deliberately does not symlink or execute
+`.spec/hooks/` live, so checking out a branch cannot silently change hook
+behavior; after pulling hook changes, run `spec sync` to activate them.
+Pointing `core.hooksPath` directly at `.spec/hooks` is unsupported: spec
+will not use the source directory as its own generated install target.
+Foreign pre-existing hooks are never overwritten. `spec status` and
+`spec check` report missing, outdated, unmanaged, ignored, or unknown hook
+entries.
 
 ## Testing
 

@@ -1,5 +1,5 @@
 ---
-covers: [prepush.go, prepush_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md]
+covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md]
 created: 2026-11-23
 id: FEAT-036
 status: implemented
@@ -29,12 +29,15 @@ Addresses: REQ-014
 
 ## Design
 
-- **Spec-managed, not committed.** The hooks are embedded in the
-  binary (`prepush.go`) and written to `.git/hooks/` by
-  `ensureSpecHooks`, called from `syncSkills` — so `spec init`,
-  `spec skill sync`, and `spec update` all install or refresh them.
-  Nothing lives under version control; the clone's hooks are
-  regenerated output like the skill installs.
+- **Spec-managed defaults, repo-overridable sources.** The built-in
+  hooks are embedded in the binary (`prepush.go`) and written to
+  `.git/hooks/` by `ensureSpecHooks`, called from `syncSkills` — so
+  `spec init`, `spec sync`, `spec skill sync`, and `spec update` all
+  install or refresh them. Installed hooks remain generated output, but
+  FEAT-054 adds committed repo sources under `.spec/hooks/`: a same-named
+  source replaces the embedded default wholesale, and other valid hook
+  names extend the managed set. A replacement `pre-push` must invoke
+  `spec hook pre-push` itself if this coverage rule should remain active.
 - **Portable trampolines.** Installed hooks use only POSIX `sh` — no
   bash, grep, or bash-specific syntax — because Git for Windows runs
   hooks through its bundled POSIX shell. The `pre-push` and
@@ -95,10 +98,10 @@ Addresses: REQ-014
   `specs/`/`.spec/` with no `specs/` path staged and no `Spec-Exempt:`
   trailer in the message: the early nudge that a bare blocking hook
   can't give without false positives. Enforcement stays at pre-push.
-- **Observable.** `spec status`/`spec ps` print
-  `Spec hooks: <name>: installed|outdated|missing|foreign` for each
-  managed hook (non-git repos omit the line), and `spec check` WARNs
-  on any unenforced state — missing, outdated, or foreign hooks all
+- **Observable.** `spec status` prints
+  `Spec hooks: <name>: installed|outdated|missing|unmanaged` for each
+  resolved hook (non-git repos omit the line), and `spec check` WARNs
+  on any unenforced state — missing, outdated, or unmanaged hooks all
   mean the rule isn't active.
 
 ## Acceptance Criteria
@@ -118,7 +121,7 @@ Addresses: REQ-014
 - [x] The `commit-msg` hook warns on spec-less code commits without a
   trailer, exits 0 always, and stays quiet for covered or exempt
   commits
-- [x] `spec status`/`ps` report each hook's state; `spec check` WARNs
+- [x] `spec status` reports each hook's state; `spec check` WARNs
   when the rule isn't enforced (missing, outdated, or foreign)
 - [x] `AGENTS.md` template and README document the behavior
 - [x] Tests cover install semantics and live enforcement via real

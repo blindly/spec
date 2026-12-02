@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -14,8 +13,8 @@ import (
 // unmanaged and is never clobbered.
 const specHookMarker = "# managed by spec"
 
-// prePushHook is the embedded hook installed into .git/hooks/pre-push
-// (FEAT-036). It fails a push that changes files outside specs/ and
+// prePushHook is the embedded default installed as .git/hooks/pre-push
+// (FEAT-036) when no repo-owned .spec/hooks/pre-push override exists (FEAT-054). It fails a push that changes files outside specs/ and
 // .spec/ without a spec change in the same push — behavior ships with
 // its spec. SPEC_SKIP=1 is the escape hatch for spec-neutral fixes.
 const prePushHook = `#!/bin/sh
@@ -39,7 +38,7 @@ command -v spec >/dev/null 2>&1 || {
 exec spec hook pre-push
 `
 
-// commitMsgHook is the advisory companion to pre-push (FEAT-036): it
+// commitMsgHook is the embedded advisory companion to pre-push (FEAT-036): it
 // warns when a commit changes files outside specs/ and .spec/ without a
 // specs/ change or a 'Spec-Exempt:' trailer — the early nudge; pre-push
 // stays the enforcement point. It never blocks (always exits 0).
@@ -56,7 +55,7 @@ spec hook commit-msg "$1"
 exit 0
 `
 
-// preCommitHook gates plain `git commit` on the repo's pre_commit:
+// preCommitHook is the embedded default that gates plain `git commit` on the repo's pre_commit:
 // checks (FEAT-041) — the hook `spec commit` already runs for its own
 // path. It execs `spec precheck` rather than duplicating config parsing.
 // A missing spec binary warns and passes: the enforced path is `spec
@@ -88,7 +87,7 @@ esac
 exec spec precheck
 `
 
-// specHookScripts is every hook spec manages, in install order.
+// specHookScripts is every built-in hook spec manages by default, in install order.
 var specHookScripts = []struct{ name, script string }{
 	{"pre-commit", preCommitHook},
 	{"commit-msg", commitMsgHook},
@@ -241,78 +240,4 @@ func gitHooksDir(root string) (string, bool) {
 		dir = filepath.Join(root, dir)
 	}
 	return dir, true
-}
-
-// hookFileState reports one hook's state: "installed", "outdated",
-// "missing", or "unmanaged".
-func hookFileState(dir, name, want string) string {
-	data, err := os.ReadFile(filepath.Join(dir, name))
-	switch {
-	case os.IsNotExist(err):
-		return "missing"
-	case err != nil:
-		return ""
-	case !bytes.Contains(data, []byte(specHookMarker)):
-		return "unmanaged"
-	case !bytes.Equal(data, []byte(want)):
-		return "outdated"
-	default:
-		return "installed"
-	}
-}
-
-// specHooksSummary reports all managed hooks for `spec status`:
-// "pre-push: installed, commit-msg: missing" — "" outside git repos.
-func specHooksSummary(root string) string {
-	dir, ok := gitHooksDir(root)
-	if !ok {
-		return ""
-	}
-	var parts []string
-	fix := false
-	for _, h := range specHookScripts {
-		s := hookFileState(dir, h.name, h.script)
-		if s == "unmanaged" {
-			s = "unmanaged"
-		}
-		if s != "installed" {
-			fix = true
-		}
-		parts = append(parts, h.name+": "+s)
-	}
-	line := strings.Join(parts, ", ")
-	if fix {
-		line += " — 'spec sync' installs/refreshes"
-	}
-	return line
-}
-
-// ensureSpecHooks installs the managed hooks (.git/hooks/pre-push and
-// commit-msg) so every spec-managed repo gets spec-coverage enforcement
-// and the advisory nudge. Foreign hooks are left alone with a note;
-// stale managed hooks refresh. Silent no-op where git or a repo is absent.
-func ensureSpecHooks(root string, out io.Writer) {
-	hooksDir, ok := gitHooksDir(root)
-	if !ok {
-		return
-	}
-	for _, h := range specHookScripts {
-		hookPath := filepath.Join(hooksDir, h.name)
-		data, err := os.ReadFile(hookPath)
-		switch {
-		case err == nil && !bytes.Contains(data, []byte(specHookMarker)):
-			fmt.Fprintf(out, "note: %s is an unmanaged %s hook — left alone\n", hookPath, h.name)
-			continue
-		case err == nil && bytes.Equal(data, []byte(h.script)):
-			continue // current
-		case err != nil && !os.IsNotExist(err):
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(hookPath), 0o755); err != nil {
-			continue
-		}
-		if err := os.WriteFile(hookPath, []byte(h.script), 0o755); err == nil {
-			fmt.Fprintf(out, "installed %s\n", hookPath)
-		}
-	}
 }

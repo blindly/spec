@@ -1,0 +1,93 @@
+---
+created: 2026-12-02
+id: FEAT-054
+status: implemented
+title: Repo-owned hooks in .spec/hooks
+type: feature
+depends_on: [FEAT-036, FEAT-053]
+covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go]
+---
+
+# Repo-owned hooks in .spec/hooks
+
+## Summary
+
+`.spec/hooks/` is the canonical repo-owned namespace for git hook sources.
+A repo can add hooks beyond spec's built-in `pre-commit`, `commit-msg`, and
+`pre-push` trampolines, or replace one of those defaults with a repo-specific
+implementation. `spec sync` materializes the resolved set into the git hooks
+directory as generated output while continuing to protect foreign hooks.
+
+## Motivation
+
+The built-in hooks were embedded in the binary and existed only under
+`.git/hooks/`. That made the default behavior hard to inspect and gave repos no
+spec-native place to add their own hooks. Skills already have a clear layering
+model: built-in or library defaults plus repo-owned sources under `.spec/skills/`.
+Hooks need the same repo-owned layer, adjusted for git's execution model and
+for the higher risk of automatically executing code from a checkout.
+
+## Requirements
+
+Addresses: REQ-014, REQ-021
+
+## Design
+
+- **Canonical source location.** Repo-owned hook source files live at
+  `.spec/hooks/<git-hook-name>` and are committed like other repo files. Valid names are lowercase git-hook-style names using letters, digits,
+  and hyphens. Unknown but well-formed names install anyway for forward
+  compatibility; `spec check` warns that git may not invoke them. Dotfiles,
+  files with extensions, directories, and other non-hook-shaped entries are
+  ignored with a sync/check warning.
+- **Resolution and override.** Resolution starts with spec's embedded defaults
+  for `pre-commit`, `commit-msg`, and `pre-push`. A same-named file in
+  `.spec/hooks/` replaces the embedded default wholesale, like a repo fork of a
+  skill. Replacement is deliberate and inherits none of the built-in behavior
+  (including `SPEC_SKIP` handling): a custom `pre-push` that still wants spec
+  coverage must invoke `spec hook pre-push` itself, and a custom `pre-commit`
+  that still wants configured checks must invoke `spec precheck`.
+- **Additional hooks.** Any other hook-shaped file in `.spec/hooks/` joins the
+  managed set, so repos can create hooks such as `post-checkout`, `post-merge`,
+  or `prepare-commit-msg` without fighting spec's ownership marker.
+- **Generated snapshot, not live execution.** `spec sync` copies the resolved
+  payload into `.git/hooks/<name>` (or the worktree-aware hooks directory
+  reported by git) and marks ownership in local generated metadata. It never
+  symlinks to or executes `.spec/hooks/` in place: hook content must not change
+  merely because a branch was checked out. Pulling a hook update therefore
+  leaves the installed hook stale until an explicit `spec sync`, and
+  `spec status`/`spec check` surface that state. If `core.hooksPath` points
+  directly at `.spec/hooks`, sync refuses to use the source directory as its
+  own install target and status/check warn instead.
+- **Non-destructive ownership.** Existing foreign hooks are still never
+  clobbered. Spec records a hash of each hook payload it installs in local
+  metadata under the git hooks directory; legacy embedded hook trampolines are
+  also recognized by their `# managed by spec` marker. A managed hook refreshes
+  when its source changes. When a custom hook leaves the resolved set, spec
+  removes only the byte-identical generated copy it installed; a modified copy
+  is left behind and treated as foreign. Removing a same-named repo override
+  restores the embedded default on the next sync.
+- **Observability.** `spec status` includes every resolved hook, marking repo
+  sources; `spec check` warns for missing, outdated, or unmanaged hooks and for
+  ignored/unknown `.spec/hooks/` entries. It also warns when a repo replacement
+  for one of the built-ins drops the corresponding spec entry point (`spec
+  hook pre-push`, `spec hook commit-msg`, or `spec precheck`). `spec skill
+  sync` remains the compatibility path and uses the same implementation.
+
+## Acceptance Criteria
+
+- [x] A repo file `.spec/hooks/post-checkout` is copied to the git hooks dir by
+  `spec sync`, executable, and byte-identical to the source payload
+- [x] A repo file `.spec/hooks/pre-push` replaces the embedded pre-push
+  payload; deleting it and syncing restores the embedded default
+- [x] A foreign pre-existing hook is not overwritten when a same-named repo
+  hook appears; sync/status/check report it as unmanaged
+- [x] Changing a repo hook source makes the installed hook outdated until
+  `spec sync`; sync refreshes the generated copy
+- [x] Deleting a custom-only hook source removes the byte-identical generated
+  hook but leaves a locally modified copy in place
+- [x] Invalid hook filenames are ignored with a warning, and unknown
+  well-formed hook names produce a check warning but still install
+- [x] A `core.hooksPath` pointing at `.spec/hooks` is reported and not used
+  as spec's generated install target
+- [x] Existing built-in hook behavior, status/check reporting, and the
+  `spec skill sync` compatibility spelling remain covered by tests

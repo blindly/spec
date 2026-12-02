@@ -1,5 +1,5 @@
 ---
-covers: [config.go, commit.go, prepush.go, commands.go, main.go, help.go, completion.go]
+covers: [config.go, commit.go, prepush.go, hooks.go, commands.go, main.go, help.go, completion.go]
 created: 2026-11-25
 depends_on: [FEAT-037, FEAT-036]
 id: FEAT-041
@@ -35,8 +35,11 @@ can additionally run on demand with `--verify`.
   If the `spec` binary isn't on PATH it warns and passes (fail open):
   the enforced path is `spec commit`; a missing binary must not brick
   commits.
-- Foreign pre-commit hooks are never clobbered — same marker contract as
-  the other managed hooks.
+- Foreign pre-commit hooks are never clobbered — same ownership contract
+  as the other managed hooks. A committed `.spec/hooks/pre-commit` source
+  (FEAT-054) is the supported repo override and replaces the embedded
+  trampoline wholesale; it must invoke `spec precheck` itself if these
+  checks should remain active.
 - Distinction from `verify:` is deliberate: `pre_commit` is fast checks
   worth paying per commit; `verify` is the heavyweight suite (tests) run
   by `spec verify`, post-apply, or `spec commit --verify`.

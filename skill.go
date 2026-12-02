@@ -924,7 +924,7 @@ func runRepoSync(st Store, cfg Config, targets []string, force, quiet bool, out 
 }
 
 // cmdSync is the canonical generated-integration sync: repo skills,
-// generated pointers/ignore entries, and managed git hooks by default;
+// generated pointers/ignore entries, and the resolved git hooks by default;
 // user-level skill state with --global. `spec skill sync` remains the
 // compatibility spelling and deliberately uses the same implementation.
 func cmdSync(out, errOut io.Writer, args []string) error {

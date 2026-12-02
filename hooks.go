@@ -1,0 +1,295 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// specHookManifestFile is local generated metadata proving which hooks spec
+// installed. It lives inside the hooks dir, never in the working tree.
+const specHookManifestFile = ".spec-hooks.json"
+
+type specHookManifestEntry struct {
+	SHA256 string `json:"sha256"`
+	Source string `json:"source,omitempty"`
+}
+
+type specHookManifest struct {
+	Hooks map[string]specHookManifestEntry `json:"hooks"`
+}
+
+type resolvedSpecHook struct {
+	name       string
+	payload    []byte
+	sourceKind string // built-in or repo
+}
+
+func specHookPayloadHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf("%x", sum)
+}
+
+func loadSpecHookManifest(hooksDir string) specHookManifest {
+	m := specHookManifest{Hooks: map[string]specHookManifestEntry{}}
+	data, err := os.ReadFile(filepath.Join(hooksDir, specHookManifestFile))
+	if err != nil || !json.Valid(data) {
+		return m
+	}
+	_ = json.Unmarshal(data, &m)
+	if m.Hooks == nil {
+		m.Hooks = map[string]specHookManifestEntry{}
+	}
+	return m
+}
+
+func writeSpecHookManifest(hooksDir string, m specHookManifest) error {
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(hooksDir, specHookManifestFile), append(data, '\n'), 0o644)
+}
+
+func validSpecHookName(name string) bool {
+	if name == "" || strings.HasPrefix(name, ".") || strings.Contains(name, ".") {
+		return false
+	}
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// specHookDirIsSource reports whether git's hooks dir is the repo source dir
+// itself. That configuration would make generated install output and source
+// the same files, so spec refuses to manage it: snapshots are deliberate.
+func specHookDirIsSource(root, hooksDir string) bool {
+	clean := func(path string) string {
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		return filepath.Clean(path)
+	}
+	return clean(hooksDir) == clean(filepath.Join(root, configDir, "hooks"))
+}
+
+// knownGitHookNames is documentary, not a gate: well-formed unknown names
+// still install so a newer git can use them, but check warns about typos.
+var knownGitHookNames = stringSet([]string{
+	"applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit",
+	"pre-merge-commit", "prepare-commit-msg", "commit-msg", "post-commit",
+	"pre-rebase", "post-checkout", "post-merge", "pre-push", "pre-receive",
+	"update", "proc-receive", "post-receive", "post-update",
+	"reference-transaction", "receive-report", "push-to-checkout", "pre-auto-gc", "post-rewrite",
+	"sendemail-validate", "fsmonitor-watchman", "p4-changelist",
+	"p4-prepare-changelist", "p4-post-changelist", "p4-pre-submit",
+	"post-index-change",
+})
+
+// resolveSpecHooks applies the hook layering model: embedded defaults first,
+// then repo-owned files in .spec/hooks replace or extend them. The returned
+// order is stable: built-ins in their traditional order, then additional repo
+// hooks alphabetically.
+func resolveSpecHooks(root string) ([]resolvedSpecHook, []string) {
+	hooks := make([]resolvedSpecHook, 0, len(specHookScripts))
+	index := map[string]int{}
+	for _, h := range specHookScripts {
+		index[h.name] = len(hooks)
+		hooks = append(hooks, resolvedSpecHook{
+			name: h.name, payload: []byte(h.script), sourceKind: "built-in",
+		})
+	}
+	dir := filepath.Join(root, configDir, "hooks")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return hooks, nil
+	}
+	var ignored []string
+	var custom []string
+	files := map[string][]byte{}
+	for _, e := range entries {
+		name := e.Name()
+		if !validSpecHookName(name) || e.IsDir() {
+			ignored = append(ignored, name)
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			ignored = append(ignored, name)
+			continue
+		}
+		files[name] = data
+		if _, ok := index[name]; !ok {
+			custom = append(custom, name)
+		}
+	}
+	sort.Strings(custom)
+	for _, name := range custom {
+		index[name] = len(hooks)
+		hooks = append(hooks, resolvedSpecHook{name: name, sourceKind: "repo"})
+	}
+	for i := range hooks {
+		if data, ok := files[hooks[i].name]; ok {
+			hooks[i].payload = data
+			hooks[i].sourceKind = "repo"
+		}
+	}
+	sort.Strings(ignored)
+	return hooks, ignored
+}
+
+func hookOwned(data, want []byte, entries map[string]specHookManifestEntry, name string) bool {
+	if _, ok := entries[name]; ok {
+		return true
+	}
+	// Legacy trampolines predate the manifest but carry the marker. An exact
+	// payload match is also safe to adopt: replacing it with itself changes nothing.
+	return bytes.Contains(data, []byte(specHookMarker)) || bytes.Equal(data, want)
+}
+
+// hookFileState reports one hook's state: "installed", "outdated",
+// "missing", or "unmanaged". entries prove ownership for repo hooks whose
+// payload need not contain the legacy marker.
+func hookFileState(dir, name string, want []byte, entries map[string]specHookManifestEntry) string {
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	switch {
+	case os.IsNotExist(err):
+		return "missing"
+	case err != nil:
+		return ""
+	case !hookOwned(data, want, entries, name):
+		return "unmanaged"
+	case !bytes.Equal(data, want):
+		return "outdated"
+	default:
+		return "installed"
+	}
+}
+
+// specHooksSummary reports all resolved hooks for `spec status`:
+// "pre-push: installed, post-checkout: missing (repo)" — "" outside git repos.
+func specHooksSummary(root string) string {
+	dir, ok := gitHooksDir(root)
+	if !ok {
+		return ""
+	}
+	if specHookDirIsSource(root, dir) {
+		return "hooks dir is .spec/hooks — generated hook installs disabled"
+	}
+	hooks, ignored := resolveSpecHooks(root)
+	manifest := loadSpecHookManifest(dir)
+	var parts []string
+	fix := false
+	for _, h := range hooks {
+		s := hookFileState(dir, h.name, h.payload, manifest.Hooks)
+		if s != "installed" {
+			fix = true
+		}
+		label := h.name + ": " + s
+		if h.sourceKind == "repo" {
+			label += " (repo)"
+		}
+		parts = append(parts, label)
+	}
+	for _, name := range ignored {
+		parts = append(parts, name+": ignored")
+		fix = true
+	}
+	line := strings.Join(parts, ", ")
+	if fix {
+		line += " — 'spec sync' installs/refreshes"
+	}
+	return line
+}
+
+// ensureSpecHooks materializes the resolved hook set into git's hooks dir.
+// Repo sources are copied, never linked or executed in place, so a checkout
+// cannot silently change hook behavior; sync is the explicit activation step.
+// Foreign hooks are left alone, while hooks spec provably installed refresh.
+func ensureSpecHooks(root string, out io.Writer) {
+	hooksDir, ok := gitHooksDir(root)
+	if !ok {
+		return
+	}
+	if specHookDirIsSource(root, hooksDir) {
+		fmt.Fprintln(out, "note: git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
+		return
+	}
+	hooks, ignored := resolveSpecHooks(root)
+	for _, name := range ignored {
+		fmt.Fprintf(out, "note: .spec/hooks/%s ignored — not a git hook filename\n", name)
+	}
+	manifest := loadSpecHookManifest(hooksDir)
+	changedManifest := false
+	resolved := map[string]bool{}
+	for _, h := range hooks {
+		resolved[h.name] = true
+		hookPath := filepath.Join(hooksDir, h.name)
+		data, err := os.ReadFile(hookPath)
+		if err == nil && !hookOwned(data, h.payload, manifest.Hooks, h.name) {
+			fmt.Fprintf(out, "note: %s is an unmanaged %s hook — left alone\n", hookPath, h.name)
+			continue
+		}
+		if err != nil && !os.IsNotExist(err) {
+			continue
+		}
+		if err == nil && bytes.Equal(data, h.payload) {
+			entry, ok := manifest.Hooks[h.name]
+			if !ok || entry.SHA256 != specHookPayloadHash(h.payload) || entry.Source != h.sourceKind {
+				manifest.Hooks[h.name] = specHookManifestEntry{SHA256: specHookPayloadHash(h.payload), Source: h.sourceKind}
+				changedManifest = true
+			}
+			continue // current
+		}
+		if err := os.MkdirAll(filepath.Dir(hookPath), 0o755); err != nil {
+			continue
+		}
+		if err := writeFileAtomic(hookPath, h.payload, 0o755); err == nil {
+			manifest.Hooks[h.name] = specHookManifestEntry{SHA256: specHookPayloadHash(h.payload), Source: h.sourceKind}
+			changedManifest = true
+			fmt.Fprintf(out, "installed %s\n", hookPath)
+		}
+	}
+	// A removed custom hook leaves the resolved set. Remove only the exact
+	// generated copy spec installed; local modifications become foreign files.
+	for name, entry := range manifest.Hooks {
+		if resolved[name] {
+			continue
+		}
+		hookPath := filepath.Join(hooksDir, name)
+		data, err := os.ReadFile(hookPath)
+		switch {
+		case os.IsNotExist(err):
+			delete(manifest.Hooks, name)
+			changedManifest = true
+		case err == nil && specHookPayloadHash(data) == entry.SHA256:
+			if err := os.Remove(hookPath); err == nil {
+				fmt.Fprintf(out, "removed %s\n", hookPath)
+			}
+			delete(manifest.Hooks, name)
+			changedManifest = true
+		case err == nil:
+			fmt.Fprintf(out, "note: %s was spec-managed but differs from the installed copy — left alone\n", hookPath)
+			delete(manifest.Hooks, name)
+			changedManifest = true
+		}
+	}
+	if changedManifest {
+		if err := writeSpecHookManifest(hooksDir, manifest); err != nil {
+			fmt.Fprintf(out, "note: could not record spec hook ownership metadata: %v\n", err)
+		}
+	}
+}

@@ -247,6 +247,8 @@ spec skill import [<name|path|url> [<name>]]  # pull a skill into .spec/skills/ 
                                 # local dirs; repo root or git URL picks a .spec/skills
                                 # entry; --library: into the library; in-repo sources are moved)
 spec skill check|sync [--force]   # verify / regenerate installs — links to the source (--global: user dirs)
+spec sync [--force]               # canonical repo integration sync: skills, pointers/ignores,
+                                # and resolved hooks (.spec/hooks additions/overrides; --global: user skills)
 spec apply <id> # run the configured agent to implement a spec
 spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
@@ -315,8 +317,9 @@ var commandDocs = []commandDoc{
                                        one for this repo; view cats one (default: active) to stdout`},
 	{"status", `  spec status                        Summarize repository spec state`},
 	{"sync", `  spec sync [--global] [--force] [--quiet]   Regenerate spec-managed integration state:
-                                       repo skills, generated pointers/ignores, and git hooks
-                                       (default), or user-level skill installs (--global);
+                                       repo skills, generated pointers/ignores, and resolved
+                                       git hooks (.spec/hooks additions/overrides plus
+                                       built-in defaults), or user-level installs (--global);
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
 	{"commit", `  spec commit [-m msg] [--exempt R] [--agent|--no-agent] [--no-check] [--verify]

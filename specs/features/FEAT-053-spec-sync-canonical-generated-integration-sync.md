@@ -1,5 +1,5 @@
 ---
-covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go]
+covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go, hooks.go, hooks_test.go]
 created: 2026-12-02
 id: FEAT-053
 status: implemented
@@ -23,8 +23,9 @@ when the whole repo integration state is meant.
 Repo sync grew inside `spec skill sync`, so a command whose name promises
 skill maintenance also installs and refreshes git hooks. That is confusing
 when hook problems surface: users are told to run a skill command to repair
-git integration. The hooks cannot be committed because they live under
-`.git/hooks/`, so they do need a regeneration entry point — but that entry
+git integration. The installed hooks cannot be committed because they live
+under `.git/hooks/` (FEAT-054 later added committed repo hook sources under
+`.spec/hooks/`), so they do need a regeneration entry point — but that entry
 point should be named for the broader generated-integration sync it performs.
 
 ## Requirements
@@ -36,7 +37,8 @@ Addresses: REQ-014, REQ-017
 - Add top-level `spec sync [--force] [--quiet]` for repository-scope
   generated state. It runs the same repo sync machinery as `spec skill
   sync`: skill installs plus the repo housekeeping that sync already owns
-  (`.gitignore` entries, agent pointer files, and managed git hooks).
+  (`.gitignore` entries, agent pointer files, and the resolved managed
+  git hooks).
 - `spec sync --global` is the canonical user-level spelling for the global
   skill sync currently exposed as `spec skill sync --global`; it refreshes
   the managed `spec` skill library copy and user-level installs.
@@ -54,7 +56,8 @@ Addresses: REQ-014, REQ-017
 ## Acceptance Criteria
 
 - [x] `spec sync` regenerates repo skill installs and installs/refreshes
-  all three managed git hooks in a git repository
+  the resolved managed git hooks in a git repository (the three built-in
+  defaults plus any `.spec/hooks/` additions/overrides)
 - [x] `spec sync --force` and `--quiet` preserve the existing repo sync
   flag semantics
 - [x] `spec sync --global` performs the same user-level sync as

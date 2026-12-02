@@ -114,6 +114,11 @@ This repository uses spec for spec-driven development.
   attestation (a configured agent is the default;
   commit_agent: false or --no-agent overrides); SPEC_SKIP=1 git push bypasses
   the hook, and spec push --force is the one-shot spec push bypass.
+- Repo-owned git hooks live in .spec/hooks/<name>: a same-named file
+  replaces spec's default hook wholesale (invoke spec hook pre-push or
+  spec precheck in the replacement if that behavior should stay), and other
+  valid hook names add repo hooks. spec sync copies them into git's hooks
+  dir as snapshots; it does not execute them live from the working tree.
 - Run spec sync to regenerate spec-managed skill installs and git hooks
   when status/check report them stale or missing (spec skill sync remains
   the compatibility spelling).

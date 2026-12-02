@@ -66,8 +66,9 @@ Fork protection (FEAT-033/034) later made plain `sync` *report* a
 differing copy as `stale` rather than overwrite it, requiring
 `--force` — except the managed `spec` skill: its global library copy and
 generated installs are binary-owned update output, so sync overwrites
-them unconditionally, same as the managed git hooks. Repo customization
-belongs in an explicit `.spec/skills/spec` fork.
+them unconditionally, same as the built-in managed git hooks. Repo skill
+customization belongs in an explicit `.spec/skills/spec` fork (just as hook
+customization lives in `.spec/hooks/`).
 
 ## Acceptance Criteria
 
