@@ -13,7 +13,7 @@ title: spec deploy — run the deploy: pipeline
 command list (after `verify:`, `pre_commit:`, `build:`) — as the
 canonical "how do I deploy this repo" entrypoint.
 
-## Behavior
+## Design
 
 - `deploy: [cmd, ...]` — global+repo scope, repo overrides; plain argv
   per entry (splitArgs, no shell), `agent_timeout` per command.
@@ -32,7 +32,7 @@ steps after a failed one risks partial deployment. The check lists'
 run-all-report-all semantics are wrong here, hence a separate
 `runPipeline` helper rather than reusing `runChecks`.
 
-## Acceptance criteria
+## Acceptance Criteria
 
 - [x] `deploy:` parses as a global+repo list key (`spec config keys`)
 - [x] `spec deploy` runs steps in order, stops on first failure

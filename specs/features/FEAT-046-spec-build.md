@@ -13,7 +13,7 @@ title: spec build — run the build: command list
 like `verify:` and `pre_commit:` — and is the canonical "how do I build
 this repo" entrypoint.
 
-## Behavior
+## Design
 
 - `build: [cmd, ...]` — global+repo scope, repo overrides global; plain
   argv per entry (splitArgs — quoting supported, no shell), same
@@ -34,7 +34,7 @@ build is "produce artifacts" — and gives agents a discoverable build
 entrypoint via `spec config keys`/`spec build` instead of guessing
 per-repo build commands.
 
-## Acceptance criteria
+## Acceptance Criteria
 
 - [x] `build:` parses as a global+repo list key (`spec config keys`)
 - [x] `spec build` reports PASS/FAIL per command, non-zero on failure

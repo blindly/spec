@@ -14,7 +14,7 @@ convention migrations — the audit+fix counterpart to `spec check`'s
 detection. Runs on cwd, not `.spec/` — migrations must work in repos
 that aren't spec-managed yet.
 
-## Behavior
+## Design
 
 - `spec migrate` — audits every known migration against this repo:
   `N issue(s) — …`, `clean`, or `n/a (reason)`.
@@ -36,7 +36,7 @@ that aren't spec-managed yet.
 - **`yarn-berry`** (port of `inv yarn-migrate`): yarn 1.x detected →
   corepack enable → `yarn set version berry` → `yarn install`.
 
-## Acceptance criteria
+## Acceptance Criteria
 
 - [x] bare `spec migrate` audits all registered migrations
 - [x] `spec migrate pnpm --dry-run` prints the plan, changes nothing
