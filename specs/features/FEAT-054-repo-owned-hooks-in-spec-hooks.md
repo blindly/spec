@@ -66,6 +66,10 @@ Addresses: REQ-014, REQ-021
   removes only the byte-identical generated copy it installed; a modified copy
   is left behind and treated as foreign. Removing a same-named repo override
   restores the embedded default on the next sync.
+- **Agent-facing documentation.** The embedded `spec` skill explains the
+  three built-in hooks, the `.spec/hooks/` override and extension model,
+  the wholesale-replacement semantics, and the need to run `spec sync`
+  after editing or pulling hook sources.
 - **Observability.** `spec status` includes every resolved hook, marking repo
   sources; `spec check` warns for missing, outdated, or unmanaged hooks and for
   ignored/unknown `.spec/hooks/` entries. It also warns when a repo replacement
@@ -91,3 +95,5 @@ Addresses: REQ-014, REQ-021
   as spec's generated install target
 - [x] Existing built-in hook behavior, status/check reporting, and the
   `spec skill sync` compatibility spelling remain covered by tests
+- [x] The embedded `spec` skill documents what the built-in hooks do and
+  how repos override or extend them with `.spec/hooks/`

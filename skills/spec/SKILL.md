@@ -91,7 +91,23 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    `SPEC_SKIP=1 git push` bypasses the hook, and `spec push --force` is
    the one-shot `spec push` bypass — neither is a routine alternative to
    attestation.
-9. **Releases are stamped, not numbered.** A `VERSION` file at the repo
+9. **Hooks are generated, repo-overridable integration.** Spec manages
+   three built-in git hooks: `pre-commit` runs the repo's cheap
+   `pre_commit:` checks through `spec precheck`; `commit-msg` warns early
+   about spec-less or unattested commits but never blocks; and `pre-push`
+   enforces the spec-coverage gate. Repo-owned hook sources live in
+   `.spec/hooks/<git-hook-name>` and are committed. A same-named file
+   replaces the corresponding built-in hook wholesale — it inherits none
+   of the built-in behavior, not even `SPEC_SKIP`, so a replacement
+   `pre-push` must invoke `spec hook pre-push` itself if coverage should
+   remain, a replacement `commit-msg` must pass its message-file argument
+   to `spec hook commit-msg "$1"`, and a replacement `pre-commit` must
+   invoke `spec precheck`. Other valid
+   hook names add repo hooks (for example `post-checkout` or
+   `prepare-commit-msg`). Installed hooks are copied snapshots in git's
+   hooks dir, not live links into `.spec/hooks/`; after editing or pulling
+   hook sources, run `spec sync` to activate them.
+10. **Releases are stamped, not numbered.** A `VERSION` file at the repo
    root opts the repo in: `spec commit` refreshes the
    `<major>.<yy>.<mm>-build-<ddhhmm>` stamp on every commit, and
    `spec release` (clean tree) stamps a VERSION-only `chore: bump`
@@ -161,11 +177,11 @@ environments.
   walking up from cwd — `spec init` creates it).
 - `spec sync` regenerates repo integration state: skill installs,
   generated pointers/ignores, and resolved git hooks. Hooks layer embedded
-  defaults with repo-owned sources in `.spec/hooks/`: a same-named file
-  replaces a default wholesale, and other valid hook names add repo hooks.
-  Installed hooks are copied snapshots, never live links into the working
-  tree. Use `spec sync --global` for user-level skill installs.
-  `spec skill sync` remains the compatibility spelling.
+  defaults with repo-owned sources in `.spec/hooks/` (see workflow item 9):
+  a same-named file replaces a default wholesale, and other valid hook
+  names add repo hooks. Installed hooks are copied snapshots, never live
+  links into the working tree. Use `spec sync --global` for user-level
+  skill installs. `spec skill sync` remains the compatibility spelling.
 - `spec sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.
