@@ -44,7 +44,16 @@ Addresses: REQ-014
   `commit-msg` trampolines delegate to hidden Go entrypoints (`spec
   hook pre-push` and `spec hook commit-msg`), so the real logic shares
   the same attestation code as `spec push` and is testable without a
-  shell. `pre-commit` delegates to the existing public `spec precheck`.
+  shell. The hidden-command trampolines probe that interface before
+  delegating: a binary too old for `spec hook` makes pre-push fail
+  closed with an explicit upgrade-or-`SPEC_SKIP` message rather than an
+  internal unknown-command error, while advisory commit-msg skips
+  quietly. `pre-commit` delegates to the existing public `spec precheck`.
+  During sync, an existing managed hook that does not delegate to `spec hook`
+  is treated as a potentially working legacy implementation: if the spec on
+  PATH predates the hidden command, sync leaves it in place and warns rather
+  than replacing it with a trampoline that cannot run. Already-delegating
+  trampolines still refresh so they gain the explicit compatibility failure.
 - **Self-maintaining, non-destructive.** A `# managed by spec` marker
   distinguishes ours from a user's: foreign hooks are left alone with
   a note; stale managed hooks refresh; a current one is untouched.
@@ -113,6 +122,7 @@ Addresses: REQ-014
 - [x] Pushes including a `specs/` change pass; spec-only pushes pass
 - [x] New-ref pushes are handled via `--not --remotes`
 - [x] `SPEC_SKIP=1` bypasses; foreign hooks are never clobbered
+- [x] Hook trampolines tolerate version skew explicitly: pre-push fails closed with upgrade/`SPEC_SKIP` guidance when the installed binary predates `spec hook`; advisory commit-msg still never blocks. Sync does not replace a non-delegating legacy managed hook with an incompatible trampoline; it warns and defers the refresh
   (noted instead); stale managed hooks refresh on sync
 - [x] Managed hooks are POSIX-sh trampolines with no bash dependency;
   pre-push/commit-msg logic runs in hidden Go entrypoints and is tested

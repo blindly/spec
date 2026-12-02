@@ -35,6 +35,16 @@ command -v spec >/dev/null 2>&1 || {
     echo "          install spec, or SPEC_SKIP=1 git push" >&2
     exit 1
 }
+# version-tolerant: fail closed with actionable guidance rather than an
+# internal unknown-command error when PATH has an older spec binary
+case "$(spec hook 2>&1)" in
+    *"usage: spec hook"*) ;;
+    *)
+        echo "pre-push: installed spec does not support 'spec hook'" >&2
+        echo "          upgrade spec, or SPEC_SKIP=1 git push" >&2
+        exit 1
+        ;;
+esac
 exec spec hook pre-push
 `
 
@@ -51,6 +61,12 @@ const commitMsgHook = `#!/bin/sh
 # non-feat: prefix. Enforcement is pre-push; this hook never blocks.
 
 command -v spec >/dev/null 2>&1 || exit 0
+# advisory only: an installed binary older than the hidden hook command
+# skips quietly rather than printing unknown-command noise on every commit
+case "$(spec hook 2>&1)" in
+    *"usage: spec hook"*) ;;
+    *) exit 0 ;;
+esac
 spec hook commit-msg "$1"
 exit 0
 `

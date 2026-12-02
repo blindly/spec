@@ -12,6 +12,65 @@ import (
 	"testing"
 )
 
+func fakeSpecWithoutHookCommand(t *testing.T) {
+	t.Helper()
+	bin := t.TempDir()
+	fake := "#!/bin/sh\necho 'spec: unknown command \"hook\"' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "spec"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// Hook trampolines may be newer than the spec binary on PATH. pre-push
+// fails closed, but with an actionable compatibility message rather than
+// leaking the binary's internal unknown-command error.
+func TestHookTrampolinesHandleSpecWithoutHookCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX hook scripts")
+	}
+	st := setupRepo(t)
+	gitInit(t, st)
+	hooksDir, ok := gitHooksDir(st.Root)
+	if !ok {
+		t.Fatal("no git hooks dir")
+	}
+	fakeSpecWithoutHookCommand(t)
+
+	prePush := filepath.Join(hooksDir, "pre-push")
+	if err := os.WriteFile(prePush, []byte(prePushHook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(prePush).CombinedOutput()
+	if err == nil {
+		t.Fatal("pre-push must fail closed without hook support")
+	}
+	if !strings.Contains(string(out), "does not support 'spec hook'") ||
+		!strings.Contains(string(out), "upgrade spec") ||
+		!strings.Contains(string(out), "SPEC_SKIP=1 git push") {
+		t.Fatalf("pre-push should give upgrade/bypass guidance:\n%s", out)
+	}
+	if strings.Contains(string(out), "unknown command") {
+		t.Fatalf("internal unknown-command error leaked:\n%s", out)
+	}
+
+	commitMsg := filepath.Join(hooksDir, "commit-msg")
+	if err := os.WriteFile(commitMsg, []byte(commitMsgHook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	msg := filepath.Join(st.Root, "msg")
+	if err := os.WriteFile(msg, []byte("feat: x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = exec.Command(commitMsg, msg).CombinedOutput()
+	if err != nil {
+		t.Fatalf("advisory commit-msg must never block: %v\n%s", err, out)
+	}
+	if len(out) != 0 {
+		t.Fatalf("advisory hook should skip quietly under version skew:\n%s", out)
+	}
+}
+
 // FEAT-036: the managed hooks install executable, refresh when stale,
 // and never clobber an unmanaged hook.
 func TestPrePushHookInstall(t *testing.T) {
@@ -59,6 +118,46 @@ func TestPrePushHookInstall(t *testing.T) {
 	data, _ = os.ReadFile(hook)
 	if string(data) != prePushHook {
 		t.Fatal("stale managed hook not refreshed")
+	}
+}
+
+// Sync must not recreate the bootstrap deadlock it is meant to repair:
+// replacing a working legacy self-contained hook with a trampoline that the
+// PATH binary cannot execute would break raw git pushes. Already-broken
+// delegating trampolines still refresh so they gain the clearer failure.
+func TestSyncPreservesLegacyHookWhenPathSpecLacksHookCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX hook scripts")
+	}
+	st := setupRepo(t)
+	gitInit(t, st)
+	hooksDir, ok := gitHooksDir(st.Root)
+	if !ok {
+		t.Fatal("no git hooks dir")
+	}
+	fakeSpecWithoutHookCommand(t)
+
+	legacy := specHookMarker + "\n# legacy self-contained hook\n"
+	prePush := filepath.Join(hooksDir, "pre-push")
+	if err := os.WriteFile(prePush, []byte(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	ensureSpecHooks(st.Root, &out)
+	if data, _ := os.ReadFile(prePush); string(data) != legacy {
+		t.Fatal("sync replaced a legacy hook despite incompatible PATH spec")
+	}
+	if !strings.Contains(out.String(), "predates 'spec hook'") {
+		t.Fatalf("sync should explain the deferred refresh:\n%s", out.String())
+	}
+
+	delegating := specHookMarker + "\nspec hook pre-push\n"
+	if err := os.WriteFile(prePush, []byte(delegating), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ensureSpecHooks(st.Root, io.Discard)
+	if data, _ := os.ReadFile(prePush); string(data) != prePushHook {
+		t.Fatal("sync should refresh an already-delegating trampoline with compatibility guidance")
 	}
 }
 

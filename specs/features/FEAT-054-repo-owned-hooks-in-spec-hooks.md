@@ -45,7 +45,12 @@ Addresses: REQ-014, REQ-021
   skill. Replacement is deliberate and inherits none of the built-in behavior
   (including `SPEC_SKIP` handling): a custom `pre-push` that still wants spec
   coverage must invoke `spec hook pre-push` itself, and a custom `pre-commit`
-  that still wants configured checks must invoke `spec precheck`.
+  that still wants configured checks must invoke `spec precheck`. The built-in
+  hidden-command trampolines probe for `spec hook` support first: pre-push
+  fails closed with upgrade/`SPEC_SKIP` guidance under version skew, while
+  advisory commit-msg skips quietly. Sync preserves a non-delegating legacy
+  managed hook rather than replacing it with a trampoline the PATH binary
+  cannot execute.
 - **Additional hooks.** Any other hook-shaped file in `.spec/hooks/` joins the
   managed set, so repos can create hooks such as `post-checkout`, `post-merge`,
   or `prepare-commit-msg` without fighting spec's ownership marker.

@@ -57,7 +57,9 @@ Addresses: REQ-014, REQ-017
 
 - [x] `spec sync` regenerates repo skill installs and installs/refreshes
   the resolved managed git hooks in a git repository (the three built-in
-  defaults plus any `.spec/hooks/` additions/overrides)
+  defaults plus any `.spec/hooks/` additions/overrides); refreshed hidden-command
+  trampolines include explicit version-skew handling for older spec binaries,
+  and sync defers replacement of non-delegating legacy hooks those binaries cannot run
 - [x] `spec sync --force` and `--quiet` preserve the existing repo sync
   flag semantics
 - [x] `spec sync --global` performs the same user-level sync as

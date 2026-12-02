@@ -34,7 +34,11 @@ can additionally run on demand with `--verify`.
   `spec precheck` — no bash dependency, so Git for Windows can run it.
   If the `spec` binary isn't on PATH it warns and passes (fail open):
   the enforced path is `spec commit`; a missing binary must not brick
-  commits.
+  commits. The hidden `spec hook` trampolines use the same explicit
+  version-tolerance model, but with their own failure policy: advisory
+  commit-msg skips while enforcing pre-push fails closed with guidance.
+  Hook sync also avoids replacing a non-delegating legacy managed hook when
+  the PATH binary cannot run the hidden-command trampoline.
 - Foreign pre-commit hooks are never clobbered — same ownership contract
   as the other managed hooks. A committed `.spec/hooks/pre-commit` source
   (FEAT-054) is the supported repo override and replaces the embedded

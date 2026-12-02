@@ -21,12 +21,7 @@ func installIncompatibleSpecHook(t *testing.T, st Store) {
 	if err := os.WriteFile(hook, []byte(prePushHook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	bin := t.TempDir()
-	fake := "#!/bin/sh\necho 'spec: unknown command \"hook\"' >&2\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(bin, "spec"), []byte(fake), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	fakeSpecWithoutHookCommand(t)
 }
 
 func addTestOrigin(t *testing.T, st Store) {

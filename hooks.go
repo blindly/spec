@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -215,6 +216,24 @@ func specHooksSummary(root string) string {
 	return line
 }
 
+// pathSpecHookSupport probes the spec binary hooks will resolve through
+// PATH. present=false means sync cannot know a future hook runtime will lack
+// spec; supported=false with present=true is the dangerous version-skew case.
+func pathSpecHookSupport() (present, supported bool) {
+	path, err := exec.LookPath("spec")
+	if err != nil {
+		return false, false
+	}
+	out, _ := exec.Command(path, "hook").CombinedOutput()
+	return true, bytes.Contains(out, []byte("usage: spec hook"))
+}
+
+// hookNeedsHiddenCommand reports whether a built-in payload delegates to the
+// hidden spec hook interface introduced after older releases.
+func hookNeedsHiddenCommand(name string) bool {
+	return name == "pre-push" || name == "commit-msg"
+}
+
 // ensureSpecHooks materializes the resolved hook set into git's hooks dir.
 // Repo sources are copied, never linked or executed in place, so a checkout
 // cannot silently change hook behavior; sync is the explicit activation step.
@@ -235,6 +254,7 @@ func ensureSpecHooks(root string, out io.Writer) {
 	manifest := loadSpecHookManifest(hooksDir)
 	changedManifest := false
 	resolved := map[string]bool{}
+	specPresent, specSupportsHook := pathSpecHookSupport()
 	for _, h := range hooks {
 		resolved[h.name] = true
 		hookPath := filepath.Join(hooksDir, h.name)
@@ -244,6 +264,15 @@ func ensureSpecHooks(root string, out io.Writer) {
 			continue
 		}
 		if err != nil && !os.IsNotExist(err) {
+			continue
+		}
+		// Do not replace a working legacy self-contained hook with a
+		// trampoline the spec binary on PATH cannot run. A hook already
+		// delegating to `spec hook` is not such a legacy hook: refreshing
+		// it at least upgrades the failure to explicit compatibility guidance.
+		if err == nil && hookNeedsHiddenCommand(h.name) && h.sourceKind == "built-in" &&
+			specPresent && !specSupportsHook && !bytes.Contains(data, []byte("spec hook "+h.name)) {
+			fmt.Fprintf(out, "note: %s left unchanged — spec on PATH predates 'spec hook'; upgrade spec before refreshing hooks\n", hookPath)
 			continue
 		}
 		if err == nil && bytes.Equal(data, h.payload) {
