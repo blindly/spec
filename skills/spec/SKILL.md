@@ -80,6 +80,8 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    in-process — no hook or bash needed. Repo config `push_on_commit: true`
    makes `spec commit` run that push automatically after each commit;
    `push_command:` redirects the target (`{ref}`/`{branch}` placeholders).
+   Push output streams through, and successful confirmations name the
+   source, target, and remote when the command is parseable.
    Always commit through `spec commit`; never use plain `git commit` in
    a spec-managed repo. Use conventional-commit subjects (`feat:`, `fix:`,
    `docs:`, `chore:`, …). The hook accepts a non-`feat:` prefix or a

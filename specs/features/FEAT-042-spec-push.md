@@ -55,6 +55,12 @@ shell requirement, identical semantics on Windows.
   shell, `{ref}`/`{branch}` expand to the ref being pushed. The gate
   reads the remote out of `git push <remote> ...` templates; anything
   else falls back to checking commits not on any remote.
+- Successful pushes are observable. The child command's stdout and stderr
+  stream through instead of being swallowed, so git's own `To ...` and
+  `source -> target` output is visible. The confirmation also names the
+  pushed source, target, and remote for parseable `git push <remote>`
+  commands (`master -> master (origin)`); opaque non-git `push_command`s
+  are identified as such and rely on their own streamed output for detail.
 
 ## Acceptance Criteria
 
@@ -65,5 +71,6 @@ shell requirement, identical semantics on Windows.
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref
+- [x] Successful pushes stream the child command's output and confirm source, target, and remote for parseable git pushes; opaque custom commands stream their output and are labeled `push_command`
 - [x] A default push where the tracking ref already contains HEAD reports `already up to date (<remote>/<branch>)` and skips gate+push — never a misleading "pushed"; configured `push_command`s always run because they may have side effects
 - [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}`. The flag doubles as the explicit one-shot coverage bypass so rebased or amended spec-neutral work does not require shell-specific environment-variable syntax; raw git hooks still enforce because their protocol cannot expose force. `spec release` never forces

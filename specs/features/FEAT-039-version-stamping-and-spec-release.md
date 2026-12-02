@@ -70,7 +70,9 @@ failed tag push says how to retry.
   `version_stamp: false` opts out); the stamp rides the same commit
 - [x] `spec release` produces a VERSION-only `chore: bump <stamp>`
   commit, runs the in-process coverage gate, pushes the branch, and
-  pushes `v<stamp>` without depending on spec-managed hook trampolines;
+  pushes `v<stamp>` without depending on spec-managed hook trampolines.
+  Branch and tag push output streams through, with confirmations naming
+  the pushed ref, target, and remote when the command is parseable;
   `--major` forces the major
 - [x] `release` fails visibly when `release: true` is unset
   (repo-only config key), on a dirty tree, a missing VERSION file, or

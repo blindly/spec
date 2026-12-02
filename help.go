@@ -338,7 +338,8 @@ var commandDocs = []commandDoc{
                                        spec-coverage gate in-process first (same rule
                                        as the pre-push hook; the managed hook duplicate
                                        is skipped; SPEC_SKIP=1 bypasses; --force forces
-                                       and bypasses once; push_command: redirects)`},
+                                       and bypasses once; push_command: redirects; output and
+                                       source -> target (remote) are shown)`},
 	{"release", `  spec release [--major N]           Coverage-gate the pending branch, stamp VERSION,
                                        commit it alone, push, and tag v<stamp> without
                                        depending on hook trampolines — requires

@@ -63,6 +63,30 @@ func TestSpecPushSkipsIncompatibleManagedHook(t *testing.T) {
 	}
 }
 
+// The push is an operation users need to trust: stream git's own output
+// (which reports the remote and source -> target mapping) and make the
+// confirmation name the same route.
+func TestSpecPushShowsOutputAndRoute(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "a.txt", "x")
+	commit("chore: baseline")
+	addTestOrigin(t, st)
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+
+	var out, errs bytes.Buffer
+	if err := cmdPush(&out, &errs, nil); err != nil {
+		t.Fatalf("push: %v\n%s", err, errs.String())
+	}
+	mapping := branch + " -> " + branch
+	if !strings.Contains(errs.String(), "To ") || !strings.Contains(errs.String(), mapping) {
+		t.Fatalf("git push output should stream through; want remote and %q:\n%s", mapping, errs.String())
+	}
+	if !strings.Contains(out.String(), "pushed "+mapping+" (origin)") {
+		t.Fatalf("confirmation should name source, target, and remote:\n%s", out.String())
+	}
+}
+
 // FEAT-042: spec push runs the coverage gate in-process before pushing.
 func TestSpecPush(t *testing.T) {
 	st := setupRepo(t)
@@ -274,13 +298,20 @@ func TestSpecPushCustomCommandRunsWhenOriginCurrent(t *testing.T) {
 
 	called := filepath.Join(st.Root, "push-command-called")
 	script := filepath.Join(st.Root, "capture-push.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+called+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+called+"\necho custom-push-visible\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeFile(t, st, ".spec/config.yml", "push_command: "+script+" {ref}\n")
 
-	if err := cmdPush(io.Discard, io.Discard, nil); err != nil {
+	var out bytes.Buffer
+	if err := cmdPush(&out, io.Discard, nil); err != nil {
 		t.Fatalf("custom push command: %v", err)
+	}
+	if !strings.Contains(out.String(), "custom-push-visible") {
+		t.Fatalf("custom command output should stream through:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "pushed "+branch+" via push_command") {
+		t.Fatalf("opaque custom command should be identified in confirmation:\n%s", out.String())
 	}
 	data, err := os.ReadFile(called)
 	if err != nil {
@@ -288,6 +319,60 @@ func TestSpecPushCustomCommandRunsWhenOriginCurrent(t *testing.T) {
 	}
 	if strings.TrimSpace(string(data)) != branch {
 		t.Fatalf("push command args = %q, want branch %q", data, branch)
+	}
+}
+
+// spec release uses the same first-party push machinery for both the
+// branch and tag; both outputs must stay visible.
+func TestSpecReleaseShowsPushOutputAndRoute(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "VERSION", "9.25.01-build-010000\n")
+	commit("chore: baseline")
+	addTestOrigin(t, st)
+	cfg, _ := os.ReadFile(filepath.Join(st.Root, ".spec", "config.yml"))
+	writeFile(t, st, ".spec/config.yml", string(cfg)+"\nrelease: true\n")
+	commit("chore: enable release")
+
+	var out, errs bytes.Buffer
+	if err := cmdRelease(&out, &errs, nil); err != nil {
+		t.Fatalf("release: %v\n%s", err, errs.String())
+	}
+	data, _ := os.ReadFile(filepath.Join(st.Root, "VERSION"))
+	stamp := strings.TrimSpace(string(data))
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+	if !strings.Contains(out.String(), "pushed "+branch+" -> "+branch+" (origin)") ||
+		!strings.Contains(out.String(), "pushed v"+stamp+" -> v"+stamp+" (origin)") {
+		t.Fatalf("release should confirm branch and tag routes:\n%s", out.String())
+	}
+	if strings.Count(errs.String(), "To ") < 2 {
+		t.Fatalf("release should stream branch and tag push output:\n%s", errs.String())
+	}
+}
+
+func TestPushRoute(t *testing.T) {
+	argv, err := pushArgv("", "master", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pushRoute(argv, "master", ""); got != "master -> master (origin)" {
+		t.Fatalf("default route = %q", got)
+	}
+
+	argv, err = pushArgv("git push backup {ref}:main", "master", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pushRoute(argv, "master", "git push backup {ref}:main"); got != "master -> main (backup)" {
+		t.Fatalf("refspec route = %q", got)
+	}
+
+	argv, err = pushArgv("./deploy.sh {ref}", "master", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pushRoute(argv, "master", "./deploy.sh {ref}"); got != "master via push_command" {
+		t.Fatalf("opaque route = %q", got)
 	}
 }
 

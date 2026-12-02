@@ -61,13 +61,14 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runPushArgv(st.Root, argv, errOut); err != nil {
+	if err := runPushArgv(st.Root, argv, out, errOut); err != nil {
 		return err
 	}
+	route := pushRoute(argv, branch, cfg.PushCommand)
 	if upToDate && !force {
-		fmt.Fprintf(out, "already up to date (%s/%s); ran push_command\n", remote, branch)
+		fmt.Fprintf(out, "already up to date (%s/%s); ran push_command (%s)\n", remote, branch, route)
 	} else {
-		fmt.Fprintf(out, "pushed %s\n", branch)
+		fmt.Fprintf(out, "pushed %s\n", route)
 	}
 	return nil
 }
@@ -149,12 +150,43 @@ func pushCoverageRange(root, pushCommand, branch string) string {
 	return "HEAD --not --remotes"
 }
 
+// pushRoute describes the pushed source and, when the configured command
+// is a parseable `git push <remote> ...`, its target and remote. Custom
+// non-git commands are opaque; their streamed output carries the detail.
+func pushRoute(argv []string, ref, pushCommand string) string {
+	remote := gateRemote(pushCommand)
+	if remote == "" {
+		return ref + " via push_command"
+	}
+	target := ""
+	for _, arg := range argv {
+		refspec := strings.TrimPrefix(arg, "+")
+		if refspec == ref {
+			target = ref
+			break
+		}
+		if strings.HasPrefix(refspec, ref+":") {
+			target = strings.SplitN(refspec, ":", 2)[1]
+			if target == "" {
+				target = "<deleted>"
+			}
+			break
+		}
+	}
+	if target == "" {
+		return fmt.Sprintf("%s (%s)", ref, remote)
+	}
+	return fmt.Sprintf("%s -> %s (%s)", ref, target, remote)
+}
+
 // runPushArgv runs a first-party push. SPEC_SKIP is set for the child so
 // spec-managed hooks do not re-run the coverage gate already enforced by
 // cmdPush/cmdRelease — in particular, a trampoline newer than the installed
 // spec binary must not block the release that would publish that binary.
 // Foreign hooks are unaffected unless they independently honor SPEC_SKIP.
-func runPushArgv(root string, argv []string, errOut io.Writer) error {
+// Child output streams through so the user sees git's own source, target,
+// and remote reporting (or whatever detail a custom push command emits).
+func runPushArgv(root string, argv []string, out, errOut io.Writer) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
 	env := os.Environ()
@@ -165,9 +197,10 @@ func runPushArgv(root string, argv []string, errOut io.Writer) error {
 		}
 	}
 	cmd.Env = append(env, "SPEC_SKIP=1")
-	b, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%s: %s", strings.Join(argv, " "), b)
+	cmd.Stdout = out
+	cmd.Stderr = errOut
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
 	}
 	return nil
 }

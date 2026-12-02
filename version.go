@@ -122,9 +122,10 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runPushArgv(st.Root, push, errOut); err != nil {
+	if err := runPushArgv(st.Root, push, out, errOut); err != nil {
 		return err
 	}
+	fmt.Fprintf(out, "pushed %s\n", pushRoute(push, branch, cfg.PushCommand))
 	if out2, err := gitOut(st.Root, "tag", tag); err != nil {
 		return fmt.Errorf("git tag: %s", out2)
 	}
@@ -132,10 +133,11 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runPushArgv(st.Root, pushTag, errOut); err != nil {
-		fmt.Fprintf(errOut, "warning: tag %s created locally but push failed: %v", tag, err)
+	if err := runPushArgv(st.Root, pushTag, out, errOut); err != nil {
+		fmt.Fprintf(errOut, "warning: tag %s created locally but push failed: %v\n", tag, err)
 		return fmt.Errorf("tag push failed — retry the push manually")
 	}
+	fmt.Fprintf(out, "pushed %s\n", pushRoute(pushTag, tag, cfg.PushCommand))
 	fmt.Fprintf(out, "released %s\n", tag)
 	return nil
 }
