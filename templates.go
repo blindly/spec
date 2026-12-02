@@ -126,8 +126,8 @@ This repository uses spec for spec-driven development.
 const claudeTemplate = `@AGENTS.md
 `
 
-// specSkill is seeded to .devin/skills/ and .claude/skills/ by `spec init`
-// so agents working in the repo pick up the spec workflow.
+// specSkill is the bootstrap/update payload for the managed global skill
+// library copy, so agents working in any repo pick up the spec workflow.
 //
 //go:embed skills/spec/SKILL.md
 var specSkill string

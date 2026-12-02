@@ -91,10 +91,10 @@ and implement specs. A local web UI provides browsing and editing.
   `.spec/reminders.yml` with a cadence and last-done date. `spec remind`
   manages entries; `spec status` and `spec check` surface due items, and
   agent prompts list them.
-- REQ-016: The agent-facing spec skill stays current in repos where it was
-  installed. `spec skill` reports whether the skill copies seeded by
-  `spec init` match the version embedded in the running binary, and
-  `spec skill update` refreshes stale or missing copies.
+- REQ-016: The agent-facing spec skill has one physical managed source
+  copy in the global skill library. `spec skill` reports whether that copy
+  and its user-level installs match the version embedded in the running
+  binary, and global sync refreshes stale or missing copies.
 - REQ-017: Agent skills are managed from a shared library at
   `~/.config/spec/skills/<name>/` (a plain directory the user may version
   with git) plus repo-owned skills under `.spec/skills/`. A `skills:`

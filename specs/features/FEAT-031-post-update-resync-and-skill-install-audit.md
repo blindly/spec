@@ -13,8 +13,8 @@ verified: 1751242ee09496a41c39f0b3615b1b669685dcc7
 ## Summary
 
 Two holes remain where a harness reads stale skill guidance with no
-warning: `spec update` swaps the binary and leaves every embedded-skill
-install behind (the old process can't write the new skill), and
+warning: `spec update` swaps the binary and leaves every managed spec-skill
+library copy behind (the old process can't write the new skill), and
 `spec check` audits facts/reminders/drift but never looks at skill
 installs, so a stale or missing install passes `spec verify` silently.
 This spec closes both: update re-syncs installs through the new binary,
@@ -22,12 +22,11 @@ and check audits install status like `spec skill` does.
 
 ## Motivation
 
-FEAT-030 made repo/library installs live links — the embedded built-in
-`spec` skill is the only copy left, and it carries the specs/plan
-workflow guidance harnesses keep forgetting. A binary update silently
-ages that copy in every repo and every user-level dir until someone
-happens to run `spec skill sync`. Meanwhile `spec check` — the gate
-`verify:` runs — reports nothing wrong.
+FEAT-030 made repo/library installs live links, but the managed `spec`
+skill is still binary-versioned operational guidance. A binary update
+silently ages its physical library copy and user-level installs until
+someone runs global sync. Meanwhile `spec check` — the gate `verify:`
+runs — must report that drift rather than passing silently.
 
 ## Requirements
 

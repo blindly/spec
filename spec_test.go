@@ -119,6 +119,7 @@ func setupRepo(t *testing.T) Store {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setHome(t, filepath.Join(dir, "home"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
 	old, _ := os.Getwd()
 	if err := os.Chdir(dir); err != nil {
@@ -144,13 +145,22 @@ func setHome(t *testing.T, dir string) {
 func TestInitAndNew(t *testing.T) {
 	st := setupRepo(t)
 	for _, p := range []string{
-		filepath.Join(".devin", "skills", "spec", "SKILL.md"),
-		filepath.Join(".claude", "skills", "spec", "SKILL.md"),
+		filepath.Join(st.Root, ".devin", "skills", "spec"),
+		filepath.Join(st.Root, ".claude", "skills", "spec"),
+		filepath.Join(st.Root, ".agents", "skills", "spec"),
 	} {
-		data, err := os.ReadFile(filepath.Join(st.Root, p))
-		if err != nil || !strings.Contains(string(data), "name: spec") {
-			t.Fatalf("agent skill not seeded at %s: %v", p, err)
+		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+			t.Fatalf("global spec skill must not install into repo target %s", p)
 		}
+	}
+	data, err := os.ReadFile(filepath.Join(librarySkillDir("spec"), "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "name: spec") {
+		t.Fatalf("managed library spec skill not seeded: %v", err)
+	}
+	home, _ := os.UserHomeDir()
+	data, err = os.ReadFile(filepath.Join(home, ".claude", "skills", "spec", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "name: spec") {
+		t.Fatalf("global spec skill not installed: %v", err)
 	}
 	for _, typ := range []string{"project", "feature", "adr"} {
 		if err := cmdNew(io.Discard, io.Discard, typ, "My "+typ); err != nil {
@@ -171,62 +181,54 @@ func TestInitAndNew(t *testing.T) {
 
 func TestSkill(t *testing.T) {
 	st := setupRepo(t)
-	devinSkill := filepath.Join(st.Root, ".devin", "skills", "spec", "SKILL.md")
-	claudeSkill := filepath.Join(st.Root, ".claude", "skills", "spec", "SKILL.md")
+	home, _ := os.UserHomeDir()
+	globalSkill := filepath.Join(home, ".claude", "skills", "spec")
+	repoSkill := filepath.Join(st.Root, ".devin", "skills", "spec")
 
 	var out bytes.Buffer
 	if err := cmdSkill(&out, io.Discard, nil); err != nil {
 		t.Fatalf("fresh init should be current: %v", err)
 	}
-	// healthy shows a single "current" — non-current targets get named
 	specLine := ""
 	for _, l := range strings.Split(out.String(), "\n") {
-		if strings.Contains(l, "built-in") {
+		if strings.HasPrefix(strings.TrimSpace(l), "spec ") {
 			specLine = l
 		}
 	}
-	if !strings.Contains(specLine, "current") || strings.Contains(specLine, "/skills:") {
-		t.Fatalf("want a single current status naming no targets, got:\n%s", out.String())
+	if !strings.Contains(specLine, "library(global)") || !strings.Contains(specLine, "current") {
+		t.Fatalf("want current global library spec skill, got:\n%s", out.String())
 	}
 
-	// one stale, one missing
-	os.WriteFile(devinSkill, []byte("old version"), 0o644)
-	os.RemoveAll(filepath.Dir(claudeSkill))
+	// A missing user-level install fails the repo-facing check; repo targets
+	// are irrelevant because the managed skill is global.
+	os.RemoveAll(globalSkill)
 	out.Reset()
 	err := cmdSkill(&out, io.Discard, []string{"check"})
 	if err == nil || !strings.Contains(err.Error(), "not current") {
 		t.Fatalf("expected non-zero check, got %v", err)
 	}
-	if !strings.Contains(out.String(), "stale") || !strings.Contains(out.String(), "missing") {
-		t.Fatalf("want stale+missing, got:\n%s", out.String())
+	if !strings.Contains(out.String(), "missing") {
+		t.Fatalf("want missing global install, got:\n%s", out.String())
 	}
 
-	// the listing names only the non-current targets
-	out.Reset()
-	if err := cmdSkill(&out, io.Discard, nil); err != nil {
+	// Repo sync must not recreate repo-local copies or repair the global install.
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, l := range strings.Split(out.String(), "\n") {
-		if strings.Contains(l, "built-in") {
-			specLine = l
-		}
+	if _, err := os.Lstat(repoSkill); !os.IsNotExist(err) {
+		t.Fatal("repo sync recreated a repo-local spec skill")
 	}
-	if !strings.Contains(specLine, ".devin/skills:stale") || !strings.Contains(specLine, ".claude/skills:missing") {
-		t.Fatalf("want only the broken targets named, got line %q\n%s", specLine, out.String())
+	if _, err := os.Lstat(globalSkill); !os.IsNotExist(err) {
+		t.Fatal("repo sync unexpectedly repaired the global install")
 	}
 
-	out.Reset()
-	if err := cmdSkill(&out, io.Discard, []string{"sync", "--force"}); err != nil {
+	// Global sync repairs the user-level install from the physical library source.
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "copied") {
-		t.Fatalf("want copied status, got:\n%s", out.String())
-	}
-	for _, p := range []string{devinSkill, claudeSkill} {
-		data, _ := os.ReadFile(p)
-		if string(data) != specSkill {
-			t.Fatalf("%s not refreshed", p)
-		}
+	data, err := os.ReadFile(filepath.Join(globalSkill, "SKILL.md"))
+	if err != nil || string(data) != specSkill {
+		t.Fatalf("global spec skill not refreshed: %v", err)
 	}
 	if err := cmdSkill(io.Discard, io.Discard, []string{"check"}); err != nil {
 		t.Fatalf("post-sync check should pass: %v", err)

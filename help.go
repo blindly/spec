@@ -347,7 +347,7 @@ var commandDocs = []commandDoc{
                                        and local dirs spec doesn't manage
   spec skill library                    The vault: every library entry with its
                                        enablement (enabled repo|global / not enabled)
-  spec skill which <name>               Show a skill's resolved source (repo/library/built-in dir)
+  spec skill which <name>               Show a skill's resolved source (repo/library/managed-global dir)
   spec skill diff <name>                Diff installed copies vs source (--library: repo vs library)
   spec skill use|unuse <name>           Enable/disable a library skill here (--global: global baseline)
   spec skill adopt|push <name>          managed → repo-owned fork · repo skill → library

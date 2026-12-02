@@ -27,11 +27,11 @@ harnesses actually read:
    escape hatch for harnesses spec doesn't know. Defaults apply only
    when all three sources are empty.
 3. **Install scopes are separated.** Repo sync installs the repo-scope
-   set (`{spec}` ∪ `.spec/skills/` ∪ repo `skills:`) into repo targets;
-   global sync installs `{spec}` ∪ global `skills:` into user dirs.
-   Globally-enabled skills no longer duplicate into every repo — both
-   real harnesses merge user-level and repo-level skill dirs, so the
-   copy in `~/` is already visible from any repo.
+   set (`.spec/skills/` ∪ repo `skills:`) into repo targets; global sync
+   installs `{spec}` ∪ global `skills:` into user dirs. The managed spec
+   skill and globally-enabled skills no longer duplicate into every repo —
+   harnesses merge user-level and repo-level skill dirs, so the copy in
+   `~/` is already visible from any repo.
 
 ## Design
 
@@ -41,9 +41,11 @@ harnesses actually read:
   installs as invisible orphans. A provable install is removed unless
   it's resolved *and* in a current target — so former-target links die
   even when the skill stays enabled elsewhere. Provable means: link
-  into `.spec/skills`/library, dir byte-identical to a library entry,
-  or a copy equal to the embedded built-in. Differing dirs stay
-  listed as locals.
+  into `.spec/skills`/library, or a dir byte-identical to a library entry.
+  Differing dirs generally stay listed as locals. The reserved name
+  `spec` is the migration exception: when no `.spec/skills/spec` fork is
+  resolved, old target copies are obsolete generated output and are
+  removed even if their bytes differ.
 - **Global rows report `~/` status.** `spec skill` still lists
   `library(global)` rows — the agent sees them via the user dirs — but
   the status column checks the global target paths. `spec check`

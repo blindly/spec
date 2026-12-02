@@ -732,10 +732,10 @@ func TestSkillLinkedInstalls(t *testing.T) {
 		t.Fatalf("library link → %s, want %s", tg, librarySkillDir("shared"))
 	}
 
-	// built-in spec skill stays a real copied dir
+	// the managed global spec skill is not duplicated into repo targets
 	specDst := filepath.Join(st.Root, ".devin", "skills", "spec")
-	if li, err := os.Lstat(specDst); err != nil || li.Mode()&os.ModeSymlink != 0 {
-		t.Fatal("built-in spec should be copied, not linked")
+	if _, err := os.Lstat(specDst); !os.IsNotExist(err) {
+		t.Fatal("global spec skill should not install into repo targets")
 	}
 
 	// edits to sources are live through the links — no re-sync needed
@@ -960,8 +960,8 @@ func TestSkillWhich(t *testing.T) {
 	if err := cmdSkill(&out, io.Discard, []string{"which", "spec"}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "built-in (embedded)") {
-		t.Fatalf("want built-in embedded, got %q", out.String())
+	if !strings.Contains(out.String(), "library "+librarySkillDir("spec")) {
+		t.Fatalf("want physical library source, got %q", out.String())
 	}
 	if err := cmdSkill(io.Discard, io.Discard, []string{"which", "nope"}); err == nil {
 		t.Fatal("unknown name should error")
@@ -1307,6 +1307,7 @@ func TestSkillExternalTargetAbsoluteLink(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chdir(old) })
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, ".xdg"))
+	setHome(t, filepath.Join(base, "home"))
 	if err := cmdInit(io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -1478,5 +1479,133 @@ func TestSkillFormerTargetPruned(t *testing.T) {
 	}
 	if _, err := os.Lstat(stray); !os.IsNotExist(err) {
 		t.Fatal("stranded spec-made link in a former target was not pruned")
+	}
+}
+
+// FEAT-052: the physical library copy is the managed global source. Global
+// sync seeds it, repairs it without --force, and installs spec only in
+// user-level targets.
+func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
+	dir := t.TempDir()
+	setHome(t, filepath.Join(dir, "home"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	writeGlobalConfig(t, "agent: claude\n")
+
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	libSkill := filepath.Join(librarySkillDir("spec"), "SKILL.md")
+	data, err := os.ReadFile(libSkill)
+	if err != nil || string(data) != specSkill {
+		t.Fatalf("managed library copy not seeded: %v", err)
+	}
+	home, _ := os.UserHomeDir()
+	globalInstall := filepath.Join(home, ".claude", "skills", "spec")
+	data, err = os.ReadFile(filepath.Join(globalInstall, "SKILL.md"))
+	if err != nil || string(data) != specSkill {
+		t.Fatalf("global install not seeded: %v", err)
+	}
+	if tg, err := os.Readlink(globalInstall); err == nil && tg != librarySkillDir("spec") {
+		t.Fatalf("global install links to %q, want %q", tg, librarySkillDir("spec"))
+	}
+
+	// The library is managed: local edits are reported by check and plain
+	// sync replaces them with the binary's embedded update payload.
+	if err := os.WriteFile(libSkill, []byte("local edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := cmdSkillGlobal(&out, io.Discard, "check", "", false, true); err == nil {
+		t.Fatal("check should fail when the managed library copy differs")
+	}
+	if !strings.Contains(out.String(), "stale") {
+		t.Fatalf("check should report stale managed library copy:\n%s", out.String())
+	}
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(libSkill)
+	if string(data) != specSkill {
+		t.Fatal("plain global sync did not repair the managed library copy")
+	}
+}
+
+// FEAT-052: before the physical copy is seeded, the embedded skill remains
+// the bootstrap fallback. After seeding, resolution uses the library path.
+func TestSpecSkillEmbeddedFallbackThenLibrary(t *testing.T) {
+	dir := t.TempDir()
+	setHome(t, filepath.Join(dir, "home"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	st := Store{Root: dir}
+	cfg := defaultConfig()
+
+	src := resolveSkill(st, cfg, "spec")
+	if src.kind != "built-in" {
+		t.Fatalf("unseeded spec resolution = %q, want built-in", src.kind)
+	}
+	if _, err := syncSpecSkillLibrary(); err != nil {
+		t.Fatal(err)
+	}
+	src = resolveSkill(st, cfg, "spec")
+	if src.kind != "library" || src.dir != librarySkillDir("spec") {
+		t.Fatalf("seeded spec resolution = %#v, want library", src)
+	}
+}
+
+// FEAT-052: repo sync migrates obsolete generated spec installs away even
+// when their bytes differ from the current binary. An explicit
+// .spec/skills/spec fork remains the only repo-scope override.
+func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
+	st := setupRepo(t)
+	for _, target := range []string{".devin/skills", ".agents/skills"} {
+		dst := filepath.Join(st.Root, target, "spec")
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte("written by an older binary"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{".devin/skills", ".agents/skills"} {
+		if _, err := os.Lstat(filepath.Join(st.Root, target, "spec")); !os.IsNotExist(err) {
+			t.Fatalf("obsolete repo spec install survives in %s", target)
+		}
+	}
+
+	writeRepoSkill(t, st, "spec", simpleSkill("spec", "repo override"))
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	src := resolveSkill(st, loadConfig(st.Root), "spec")
+	if src.kind != "repo" {
+		t.Fatalf("repo fork resolution = %q, want repo", src.kind)
+	}
+	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "spec", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "repo override") {
+		t.Fatalf("repo fork not installed in repo target: %v", err)
+	}
+}
+
+// FEAT-052: the vault view lists spec exactly once, as globally enabled.
+func TestSpecSkillLibraryListsSpecOnceGlobal(t *testing.T) {
+	st := setupRepo(t)
+	var out bytes.Buffer
+	if err := cmdSkillLibraryList(st, loadConfig(st.Root), &out); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "spec ") {
+			count++
+			if !strings.Contains(line, "enabled (global)") {
+				t.Fatalf("spec row is not globally enabled: %q\n%s", line, out.String())
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("spec rows = %d, want 1:\n%s", count, out.String())
 	}
 }

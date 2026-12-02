@@ -162,9 +162,10 @@ environments.
 - `spec skill sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.
-  This `spec` skill is embedded in the binary and installed as a copy:
-  it goes stale when the binary's embedded version changes. `spec skill`
-  checks; `spec skill update` refreshes it.
+  This `spec` skill has one managed physical source at
+  `~/.config/spec/skills/spec` and installs only into user-level agent
+  skill dirs, not every repo. The binary owns that copy: global sync
+  refreshes it when the binary changes, so direct edits are overwritten.
 - `spec skill` lists enabled skills (with descriptions) plus `local`
   dirs spec didn't install; `spec skill library` is the vault listing —
   entries only become harness-visible via `spec skill use` (repo) or

@@ -58,16 +58,14 @@ Addresses: REQ-017
     machine's resolved source and block `sync` without `--force`).
     spec creates, refreshes, and removes dirs there to match resolution; it
     never treats them as source.
-- **Built-in entry.** The embedded `specSkill` (FEAT-025) is the built-in
-  library entry for the name `spec`, used when no `.spec/skills/` or
-  library entry provides it, so `spec init` keeps working with an empty
-  library. `spec` is implicitly enabled in every spec-managed repo — it
-  is part of the resolved set without appearing in `.spec/skills/` or
-  `skills:` — so `check`/`sync` cover it like any managed skill, and
-  `adopt spec` forks the bundled skill into the repo for per-repo
-  tailoring. `spec init` runs `sync`: seeding the spec skill is just the
-  resolved set (built-in `spec` plus any global `skills:` baseline)
-  materialized into the target dirs.
+- **Managed global entry.** The embedded `specSkill` (FEAT-025) is the
+  bootstrap/update payload for the name `spec`. Global sync materializes
+  and refreshes it as the physical managed library entry
+  `~/.config/spec/skills/spec`, which becomes the operational source.
+  `spec` is implicitly enabled at user level — it does not appear in
+  `skills:` — and installs only into user-level agent dirs. Repo sync
+  does not duplicate it into every repo. `adopt spec` remains the
+  explicit escape hatch for per-repo tailoring in `.spec/skills/spec`.
 - **Selection.** `skills: [a, b]` opts the repo into library skills.
   Unlike every other key, `skills:` **unions** across levels — a repo's
   list extends the global baseline rather than replacing it (global
@@ -86,14 +84,15 @@ Addresses: REQ-017
   defaults apply (`.agents/skills` + `.devin/skills` + `.claude/skills`).
   `skill_agents:` names harnesses so users never write dir paths for
   known agents; repo `skill_agents:` replaces the global list.
-- **Resolution.** For a given name, first source wins:
-  `.spec/skills/<name>` → `skills:` entry → library file → built-in
-  (`spec` only). A `.spec/skills/<name>` always shadows the library —
-  this is the fork, distinguished by path like `.spec/role.md` shadows a
-  persona. `sync` installs the *repo-scope* resolved tree (built-in +
-  repo `skills:` + `.spec/skills/` — FEAT-045 scope separation) into
-  every repo-target dir — as a symlink to the source since FEAT-030 (file copy only for
-  the embedded built-in and the link-failure fallback).
+- **Resolution.** For ordinary library skills, first source wins:
+  `.spec/skills/<name>` → `skills:` entry → library file. For `spec`,
+  the order is `.spec/skills/spec` → the physical library copy → the
+  embedded bootstrap fallback. A `.spec/skills/<name>` always shadows
+  the library — this is the fork, distinguished by path like
+  `.spec/role.md` shadows a persona. `sync` installs the *repo-scope*
+  resolved tree (repo `skills:` + `.spec/skills/` — FEAT-045 scope
+  separation) into repo-target dirs; the global `spec` skill installs
+  only through `--global` sync.
 - **States**, derived from path membership and the install status
   (link target, or byte-compare for copies) — no manifest, no
   bookkeeping:
@@ -211,11 +210,11 @@ Addresses: REQ-017
   regenerates installs in every `skill_targets` dir and refuses to
   clobber differing copies without `--force`; `--global` covers the
   user-level dirs
-- [x] The embedded spec skill works as a built-in library entry; `spec
-  init` runs `sync`, and every repo sync seeds `.gitignore` with the
-  resolved target dirs (generated installs stay untracked, including in
-  repos initialized before this existed); FEAT-025's freshness check
-  keeps working
+- [x] The spec skill works as a managed physical library entry; `spec
+  init` runs repo and global sync, and every repo sync seeds `.gitignore`
+  with the resolved target dirs (generated installs stay untracked,
+  including in repos initialized before this existed); FEAT-025's
+  freshness check keeps working
 - [x] `refine` is repo-blind for library skills and repo-aware for repo
   skills; `--local` on `edit`/`refine` ensures a `.spec/skills/` copy
   (implicit `adopt` when managed, implicit copy when library-only) and

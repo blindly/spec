@@ -15,11 +15,10 @@ verified: 1751242ee09496a41c39f0b3615b1b669685dcc7
 `spec skill sync` installs skills as symlinks to their resolved source
 instead of copying files: repo skills (`repo` kind) get relative links
 inside the repo, library skills get absolute links to
-`~/.config/spec/skills/`. Only the embedded built-in `spec` skill — which
-has no source directory — is still materialized as a file copy. Skill
-content consumers (agent harnesses reading `.claude/skills/`,
-`.devin/skills/`) therefore always see the current source without a
-manual `sync`.
+`~/.config/spec/skills/`. The managed global `spec` skill normally links
+to its physical library copy too; only the embedded bootstrap fallback or
+a platform link failure still materializes as a file copy. Skill content
+consumers therefore always see the current source without a manual `sync`.
 
 ## Motivation
 
@@ -44,9 +43,9 @@ Addresses: REQ-016, REQ-017
   - `library` → symlink `<target>/<name>` → absolute
     `librarySkillDir(name)` (repo and `--global` installs alike).
   - `built-in` (`dir == ""`) → unchanged file copy; the FEAT-025
-    freshness check still applies to it. This only covers the embedded
-    fallback — when `spec` resolves via `.spec/skills/spec` or a library
-    `spec/` dir it links like any repo/library skill.
+    freshness check still applies to it. This covers only the embedded
+    bootstrap fallback before the physical library is seeded — once the
+    managed library copy exists, `spec` links like any library skill.
 - `check`/`skillStatusLine` inspect `os.Lstat`: a correct link reports
   `current`; a missing entry `missing`; a real directory where a link
   is expected reports `copied` — sync upgrades it in place (contents
@@ -65,7 +64,7 @@ Addresses: REQ-016, REQ-017
 
 - [x] Repo skills install as relative symlinks into the repo target dirs; content reads through the link live
 - [x] Library skills install as absolute symlinks to the library, repo and --global alike
-- [x] Built-in spec skill still installs as a copy and keeps content-staleness checks
+- [x] Managed spec library installs link like other library skills; only the embedded bootstrap fallback copies and keeps content-staleness checks
 - [x] Editing the library source changes what `.claude/skills/` serves without running sync
 - [x] check reports missing/link/copied/stale correctly; sync upgrades equal-content copies to links, protects differing ones
 - [x] Link failure falls back to copy, not an error

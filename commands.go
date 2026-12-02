@@ -57,13 +57,17 @@ func cmdInit(out, errOut io.Writer) error {
 	if err := ensureAgentPointers("."); err != nil {
 		return err
 	}
-	// install the repo-scope skill set (built-in spec + repo skills:)
-	// into the repo's agent skill dirs; sync also ensures .gitignore
-	// covers those generated dirs
+	// Install the repo-scope skill set into the repo's agent skill dirs;
+	// sync also ensures .gitignore covers those generated dirs. The spec
+	// skill itself is global: seed/update its managed library copy and
+	// user-level installs without duplicating it into the repo.
 	st := Store{Root: "."}
 	cfg := loadConfig(".")
 	targets := skillTargets(cfg)
 	if _, err := syncSkills(st, cfg, targets, false, false, out); err != nil {
+		return err
+	}
+	if err := cmdSkillGlobal(out, errOut, "sync", "", false, true); err != nil {
 		return err
 	}
 	fmt.Fprintln(out, "Initialized spec repository.")

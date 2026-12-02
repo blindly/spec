@@ -56,8 +56,11 @@ labeled "foreign" — debris to be removed — when they're local skills.
 
 - [x] Global `sync`/`update` prune generated links and
   library-identical dirs not in the resolved set — same rule as repo
-- [x] Differing real dirs and non-library names are never removed;
-  they appear under `local` in `spec skill` with their target dirs
+- [x] Differing real dirs and non-library names are generally never removed;
+  they appear under `local` in `spec skill` with their target dirs. The
+  reserved name `spec` is the FEAT-052 migration exception: obsolete
+  target copies are generated output unless `.spec/skills/spec` is an
+  explicit repo fork
 - [x] `use`/`unuse` is the harness-visibility gate for managed
   installs on both repo and global targets
 - [x] `spec skill` shows enabled + `local` groups; `spec skill
