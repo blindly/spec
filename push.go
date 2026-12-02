@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
 // cmdPush pushes the current branch after running the spec-coverage
@@ -29,25 +30,10 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 		return fmt.Errorf("detached HEAD — nothing to push")
 	}
 	cfg := loadConfig(st.Root)
-	// Already on the remote (per the tracking ref) is an honest no-op for
-	// the default push. It is not a no-op when forcing — HEAD being an
-	// ancestor can mean the remote is ahead and should be rewound — nor
-	// for a custom push_command, which may have side effects we must run.
+	// The push itself is the authoritative no-op check. A local
+	// remote-tracking ref can be stale if the remote was rewound since the
+	// last fetch, so spec never uses it to skip the default push.
 	remote := gateRemote(cfg.PushCommand)
-	upToDate := false
-	if remote != "" {
-		if _, err := gitOut(st.Root, "show-ref", "--verify", "--quiet",
-			"refs/remotes/"+remote+"/"+branch); err == nil {
-			if _, err := gitOut(st.Root, "merge-base", "--is-ancestor",
-				"HEAD", remote+"/"+branch); err == nil {
-				upToDate = true
-			}
-		}
-	}
-	if upToDate && !force && strings.TrimSpace(cfg.PushCommand) == "" {
-		fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
-		return nil
-	}
 	if force {
 		fmt.Fprintln(errOut, "note: --force — coverage check bypassed")
 	} else if os.Getenv("SPEC_SKIP") == "1" {
@@ -61,11 +47,15 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runPushArgv(st.Root, argv, out, errOut); err != nil {
+	pushReportedUpToDate, err := runPushArgvCapture(st.Root, argv, out, errOut)
+	if err != nil {
 		return err
 	}
 	route := pushRoute(argv, branch, cfg.PushCommand)
-	if upToDate && !force {
+	upToDate := !force && remote != "" && pushReportedUpToDate
+	if upToDate && strings.TrimSpace(cfg.PushCommand) == "" {
+		fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
+	} else if upToDate {
 		fmt.Fprintf(out, "already up to date (%s/%s); ran push_command (%s)\n", remote, branch, route)
 	} else {
 		fmt.Fprintf(out, "pushed %s\n", route)
@@ -74,20 +64,58 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 }
 
 // gateRemote extracts the remote name from a push_command shaped like
-// `git push <remote> ...`; anything else returns "" (the gate falls back
-// to checking commits not on any remote).
+// `git push [options] <remote> ...`; anything else returns "" (the gate
+// falls back to checking commits not on any remote).
 func gateRemote(pushCommand string) string {
 	if strings.TrimSpace(pushCommand) == "" {
 		return "origin"
 	}
 	argv, err := splitArgs(pushCommand)
-	if err != nil || len(argv) < 3 {
+	if err != nil {
 		return ""
 	}
-	if argv[0] == "git" && argv[1] == "push" && !strings.HasPrefix(argv[2], "-") {
-		return argv[2]
+	positional := gitPushPositional(argv)
+	if len(positional) == 0 {
+		return ""
 	}
-	return ""
+	return positional[0]
+}
+
+// gitPushPositional returns the positional arguments of an argv shaped
+// like `git push [options] [<remote> [<refspec>...]]`. It understands the
+// common options users put in push_command enough to find the remote;
+// non-git commands return nil.
+func gitPushPositional(argv []string) []string {
+	if len(argv) < 2 || argv[0] != "git" || argv[1] != "push" {
+		return nil
+	}
+	var positional []string
+	for i := 2; i < len(argv); i++ {
+		a := argv[i]
+		if a == "--" {
+			positional = append(positional, argv[i+1:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") {
+			if gitPushOptionTakesValue(a) {
+				i++
+			}
+			continue
+		}
+		positional = append(positional, a)
+	}
+	return positional
+}
+
+func gitPushOptionTakesValue(arg string) bool {
+	if strings.Contains(arg, "=") {
+		return false
+	}
+	switch arg {
+	case "-o", "--push-option", "--receive-pack", "--exec", "--repo":
+		return true
+	}
+	return false
 }
 
 // pushArgv renders the configured push_command into argv — {ref} and
@@ -159,14 +187,14 @@ func pushRoute(argv []string, ref, pushCommand string) string {
 		return ref + " via push_command"
 	}
 	target := ""
-	for _, arg := range argv {
-		refspec := strings.TrimPrefix(arg, "+")
-		if refspec == ref {
-			target = ref
-			break
-		}
-		if strings.HasPrefix(refspec, ref+":") {
-			target = strings.SplitN(refspec, ":", 2)[1]
+	positional := gitPushPositional(argv)
+	if len(positional) > 1 {
+		for _, spec := range positional[1:] {
+			source, dst := parsePushRefspec(spec)
+			if !pushRefspecMatches(source, ref) {
+				continue
+			}
+			target = shortPushRef(dst)
 			if target == "" {
 				target = "<deleted>"
 			}
@@ -179,14 +207,39 @@ func pushRoute(argv []string, ref, pushCommand string) string {
 	return fmt.Sprintf("%s -> %s (%s)", ref, target, remote)
 }
 
-// runPushArgv runs a first-party push. SPEC_SKIP is set for the child so
+func parsePushRefspec(spec string) (source, target string) {
+	spec = strings.TrimPrefix(spec, "+")
+	parts := strings.SplitN(spec, ":", 2)
+	source = parts[0]
+	target = source
+	if len(parts) == 2 {
+		target = parts[1]
+	}
+	return source, target
+}
+
+func pushRefspecMatches(source, ref string) bool {
+	return source == ref || source == "refs/heads/"+ref || source == "refs/tags/"+ref
+}
+
+func shortPushRef(ref string) string {
+	for _, prefix := range []string{"refs/heads/", "refs/tags/"} {
+		if strings.HasPrefix(ref, prefix) {
+			return strings.TrimPrefix(ref, prefix)
+		}
+	}
+	return ref
+}
+
+// runPushArgvCapture runs a first-party push. SPEC_SKIP is set for the child so
 // spec-managed hooks do not re-run the coverage gate already enforced by
 // cmdPush/cmdRelease — in particular, a trampoline newer than the installed
 // spec binary must not block the release that would publish that binary.
 // Foreign hooks are unaffected unless they independently honor SPEC_SKIP.
 // Child output streams through so the user sees git's own source, target,
 // and remote reporting (or whatever detail a custom push command emits).
-func runPushArgv(root string, argv []string, out, errOut io.Writer) error {
+// The boolean reports git's up-to-date output without retaining unbounded logs.
+func runPushArgvCapture(root string, argv []string, out, errOut io.Writer) (bool, error) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
 	env := os.Environ()
@@ -197,12 +250,51 @@ func runPushArgv(root string, argv []string, out, errOut io.Writer) error {
 		}
 	}
 	cmd.Env = append(env, "SPEC_SKIP=1")
-	cmd.Stdout = out
-	cmd.Stderr = errOut
+	probe := &pushOutputProbe{}
+	cmd.Stdout = io.MultiWriter(out, probe)
+	cmd.Stderr = io.MultiWriter(errOut, probe)
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
+		return false, fmt.Errorf("push command failed: %w", err)
 	}
-	return nil
+	return probe.upToDate(), nil
+}
+
+const everythingUpToDate = "Everything up-to-date"
+
+// pushOutputProbe detects git's up-to-date report without retaining the
+// child output — a custom push command may emit arbitrarily large logs.
+type pushOutputProbe struct {
+	mu     sync.Mutex
+	tail   string
+	seenUp bool
+}
+
+func (p *pushOutputProbe) Write(data []byte) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	combined := p.tail + string(data)
+	if strings.Contains(combined, everythingUpToDate) {
+		p.seenUp = true
+	}
+	if keep := len(everythingUpToDate) - 1; len(combined) > keep {
+		p.tail = combined[len(combined)-keep:]
+	} else {
+		p.tail = combined
+	}
+	return len(data), nil
+}
+
+func (p *pushOutputProbe) upToDate() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.seenUp
+}
+
+// runPushArgv is the push runner for callers that do not need to inspect
+// the child output.
+func runPushArgv(root string, argv []string, out, errOut io.Writer) error {
+	_, err := runPushArgvCapture(root, argv, out, errOut)
+	return err
 }
 
 // specCoverageGate refuses a push range that changes files outside

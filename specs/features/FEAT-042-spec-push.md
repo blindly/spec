@@ -42,19 +42,20 @@ shell requirement, identical semantics on Windows.
   or retry as `spec push --force`). The hook prints the same guidance
   except for `--force`, which raw git hooks cannot detect.
 - On pass, `git push origin <current-branch>`; detached HEAD or no
-  remote is a clear error. With the default push only, a tracking ref
-  that already contains HEAD is an honest no-op (`already up to date`)
-  and skips the gate plus push. That fast path never applies to
-  `--force` — HEAD being an ancestor can mean the remote is ahead and
-  the user explicitly wants to rewind it — nor to a configured
-  `push_command`, which may carry side effects beyond the git push.
+  remote is a clear error. The push itself is the authoritative no-op
+  check: spec never trusts a possibly stale local remote-tracking ref to
+  skip the push. Child output is captured while it streams, so git's own
+  `Everything up-to-date` report still produces the honest
+  `already up to date` confirmation. Configured `push_command`s always
+  run because they may carry side effects beyond the git push.
 - `push_command:` in **repo** config (deliberately not merged — a global
   template could redirect every repo's pushes at once) replaces the push
   invocation for `spec push` and `spec release` (branch and tag pushes
   alike) — argv template, no
   shell, `{ref}`/`{branch}` expand to the ref being pushed. The gate
-  reads the remote out of `git push <remote> ...` templates; anything
-  else falls back to checking commits not on any remote.
+  reads the remote out of `git push` templates after skipping normal
+  push options (for example `-u`/`--set-upstream`); anything else falls
+  back to checking commits not on any remote.
 - Successful pushes are observable. The child command's stdout and stderr
   stream through instead of being swallowed, so git's own `To ...` and
   `source -> target` output is visible. The confirmation also names the
@@ -71,6 +72,6 @@ shell requirement, identical semantics on Windows.
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref
-- [x] Successful pushes stream the child command's output and confirm source, target, and remote for parseable git pushes; opaque custom commands stream their output and are labeled `push_command`
-- [x] A default push where the tracking ref already contains HEAD reports `already up to date (<remote>/<branch>)` and skips gate+push — never a misleading "pushed"; configured `push_command`s always run because they may have side effects
+- [x] Successful pushes stream the child command's output and confirm source, target, and remote for parseable git pushes, including common option forms such as `-u`; opaque custom commands stream their output and are labeled `push_command`. Push failures do not echo the full argv, so credentials embedded in a custom command are not copied into error output
+- [x] A push where the remote already contains HEAD reports `already up to date (<remote>/<branch>)` based on the actual push result — never a misleading "pushed", and never a false no-op based on a stale remote-tracking ref; configured `push_command`s always run because they may have side effects
 - [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}`. The flag doubles as the explicit one-shot coverage bypass so rebased or amended spec-neutral work does not require shell-specific environment-variable syntax; raw git hooks still enforce because their protocol cannot expose force. `spec release` never forces

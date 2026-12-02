@@ -87,6 +87,61 @@ func TestSpecPushShowsOutputAndRoute(t *testing.T) {
 	}
 }
 
+// A local remote-tracking ref is only a cache. If the real remote was
+// rewound after the last fetch, spec push must still publish HEAD rather
+// than trusting the stale cache and reporting a false no-op.
+func TestSpecPushDoesNotTrustStaleTrackingRef(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "a.txt", "one")
+	commit("chore: one")
+	first := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD"))
+	writeFile(t, st, "b.txt", "two")
+	commit("chore: two")
+	addTestOrigin(t, st)
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+
+	if err := cmdPush(io.Discard, io.Discard, nil); err != nil {
+		t.Fatalf("initial push: %v", err)
+	}
+	// Rewind the real remote without fetching. The tracking ref still has
+	// the second commit, which used to produce a false already-up-to-date.
+	remoteURL := strings.TrimSpace(mustGit(st.Root, "remote", "get-url", "origin"))
+	cmd := exec.Command("git", "--git-dir", remoteURL, "update-ref", "refs/heads/"+branch, first)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("rewind remote: %v\n%s", err, out)
+	}
+
+	var out bytes.Buffer
+	if err := cmdPush(&out, io.Discard, nil); err != nil {
+		t.Fatalf("push after remote rewind: %v", err)
+	}
+	if strings.Contains(out.String(), "already up to date") {
+		t.Fatalf("stale tracking ref caused a false no-op:\n%s", out.String())
+	}
+	head := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD"))
+	remoteHead := strings.Fields(mustGit(st.Root, "ls-remote", "origin", "refs/heads/"+branch))[0]
+	if remoteHead != head {
+		t.Fatalf("remote was not republished: remote %s local %s", remoteHead, head)
+	}
+}
+
+func TestPushFailureDoesNotEchoArgv(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "a.txt", "x")
+	commit("chore: baseline")
+	writeFile(t, st, ".spec/config.yml", "push_command: ./missing-push secret-token\n")
+
+	err := cmdPush(io.Discard, io.Discard, nil)
+	if err == nil {
+		t.Fatal("missing push command should fail")
+	}
+	if strings.Contains(err.Error(), "secret-token") {
+		t.Fatalf("push error copied secret argv: %v", err)
+	}
+}
+
 // FEAT-042: spec push runs the coverage gate in-process before pushing.
 func TestSpecPush(t *testing.T) {
 	st := setupRepo(t)
@@ -365,6 +420,22 @@ func TestPushRoute(t *testing.T) {
 	}
 	if got := pushRoute(argv, "master", "git push backup {ref}:main"); got != "master -> main (backup)" {
 		t.Fatalf("refspec route = %q", got)
+	}
+
+	argv, err = pushArgv("git push -u backup {ref}", "master", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pushRoute(argv, "master", "git push -u backup {ref}"); got != "master -> master (backup)" {
+		t.Fatalf("optioned git route = %q", got)
+	}
+
+	argv, err = pushArgv("git push backup refs/heads/master:refs/heads/main", "master", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pushRoute(argv, "master", "git push backup refs/heads/master:refs/heads/main"); got != "master -> main (backup)" {
+		t.Fatalf("full refspec route = %q", got)
 	}
 
 	argv, err = pushArgv("./deploy.sh {ref}", "master", false)
