@@ -59,6 +59,43 @@ func TestPrePushHookInstall(t *testing.T) {
 	}
 }
 
+// FEAT-053: spec sync is the canonical generated-integration sync and
+// refreshes hooks; spec skill sync remains the compatibility spelling.
+func TestSpecSyncCommand(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st) // setupRepo ran before .git existed, so hooks start absent
+
+	var out, errs bytes.Buffer
+	if code := run([]string{"sync", "--force", "--quiet"}, &out, &errs); code != 0 {
+		t.Fatalf("spec sync failed: %d\n%s", code, errs.String())
+	}
+	for _, h := range specHookScripts {
+		if data, err := os.ReadFile(filepath.Join(st.Root, ".git", "hooks", h.name)); err != nil ||
+			!strings.Contains(string(data), specHookMarker) {
+			t.Fatalf("%s hook not installed by spec sync: %v", h.name, err)
+		}
+	}
+
+	// Compatibility: the old scoped spelling still repairs hooks.
+	prePush := filepath.Join(st.Root, ".git", "hooks", "pre-push")
+	if err := os.Remove(prePush); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync", "--quiet"}); err != nil {
+		t.Fatalf("spec skill sync compatibility path: %v", err)
+	}
+	if _, err := os.Stat(prePush); err != nil {
+		t.Fatalf("pre-push not repaired by compatibility spelling: %v", err)
+	}
+
+	if err := cmdSync(io.Discard, io.Discard, []string{"--global", "--quiet"}); err != nil {
+		t.Fatalf("spec sync --global: %v", err)
+	}
+	if err := cmdSync(io.Discard, io.Discard, []string{"bogus"}); err == nil {
+		t.Fatal("unknown sync argument must fail")
+	}
+}
+
 // FEAT-036: status reports hook state; check warns when unenforced.
 func TestPrePushHookReporting(t *testing.T) {
 	st := setupRepo(t)

@@ -314,6 +314,10 @@ var commandDocs = []commandDoc{
                                        persona library (~/.config/spec/personas/); use selects
                                        one for this repo; view cats one (default: active) to stdout`},
 	{"status", `  spec status                        Summarize repository spec state`},
+	{"sync", `  spec sync [--global] [--force] [--quiet]   Regenerate spec-managed integration state:
+                                       repo skills, generated pointers/ignores, and git hooks
+                                       (default), or user-level skill installs (--global);
+                                       spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
 	{"commit", `  spec commit [-m msg] [--exempt R] [--agent|--no-agent] [--no-check] [--verify]
                                        Stage all and commit, conventional-commit
@@ -329,12 +333,13 @@ var commandDocs = []commandDoc{
                                        true pushes after committing (via spec push)`},
 	{"push", `  spec push [--force]                Push the current branch to origin — runs the
                                        spec-coverage gate in-process first (same rule
-                                       as the pre-push hook; SPEC_SKIP=1 bypasses;
-                                       --force forces and bypasses once;
-                                       push_command: config redirects)`},
-	{"release", `  spec release [--major N]           Stamp VERSION, commit it alone, push, and tag
-                                       v<stamp> — requires release: true in the repo
-                                       config; the tag triggers the release workflow`},
+                                       as the pre-push hook; the managed hook duplicate
+                                       is skipped; SPEC_SKIP=1 bypasses; --force forces
+                                       and bypasses once; push_command: redirects)`},
+	{"release", `  spec release [--major N]           Coverage-gate the pending branch, stamp VERSION,
+                                       commit it alone, push, and tag v<stamp> without
+                                       depending on hook trampolines — requires
+                                       release: true in repo config`},
 	{"fact", `  spec fact [list|get <key>|set [--secret] <key> <value>|unset <key>|discover [--yes]]     Manage public and secret project facts`},
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
@@ -384,7 +389,7 @@ var commandDocs = []commandDoc{
                                        missing keys to .spec/config.yml`},
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
-                                       the post-update skill sync reports problems only
+                                       the post-update sync reports problems only
                                        (--verbose shows every install)`},
 	{"version", `  spec version                       Print version`},
 	{"help", `  spec help [command]                 Full help, or one command's help block`},

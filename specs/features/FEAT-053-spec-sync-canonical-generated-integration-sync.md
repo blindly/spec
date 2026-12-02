@@ -1,0 +1,67 @@
+---
+covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go]
+created: 2026-12-02
+id: FEAT-053
+status: implemented
+title: spec sync — canonical generated-integration sync
+type: feature
+depends_on: [FEAT-036, FEAT-052]
+---
+
+# spec sync — canonical generated-integration sync
+
+## Summary
+
+`spec sync` is the canonical command for regenerating spec-managed
+repository integration state: skill installs, generated ignore/pointer
+files, and the managed git hooks. `spec skill sync` remains supported as
+the compatibility spelling, but user-facing guidance points at `spec sync`
+when the whole repo integration state is meant.
+
+## Motivation
+
+Repo sync grew inside `spec skill sync`, so a command whose name promises
+skill maintenance also installs and refreshes git hooks. That is confusing
+when hook problems surface: users are told to run a skill command to repair
+git integration. The hooks cannot be committed because they live under
+`.git/hooks/`, so they do need a regeneration entry point — but that entry
+point should be named for the broader generated-integration sync it performs.
+
+## Requirements
+
+Addresses: REQ-014, REQ-017
+
+## Design
+
+- Add top-level `spec sync [--force] [--quiet]` for repository-scope
+  generated state. It runs the same repo sync machinery as `spec skill
+  sync`: skill installs plus the repo housekeeping that sync already owns
+  (`.gitignore` entries, agent pointer files, and managed git hooks).
+- `spec sync --global` is the canonical user-level spelling for the global
+  skill sync currently exposed as `spec skill sync --global`; it refreshes
+  the managed `spec` skill library copy and user-level installs.
+- `spec skill sync` remains fully supported for compatibility. It is not
+  narrowed in this change: existing automation and older instructions must
+  continue to repair hooks as well as skills. The canonical documentation,
+  status, check, and update remediation text nevertheless prefer `spec
+  sync` when referring to the repo-wide integration state.
+- `spec update` invokes the new canonical command through the just-installed
+  binary (`spec sync` in a repo, `spec sync --global` for user state). The
+  behavior is unchanged; only the command spelling is canonical.
+- This is an interface migration, not a second sync implementation. There
+  must be no divergence between `spec sync` and the compatibility path.
+
+## Acceptance Criteria
+
+- [x] `spec sync` regenerates repo skill installs and installs/refreshes
+  all three managed git hooks in a git repository
+- [x] `spec sync --force` and `--quiet` preserve the existing repo sync
+  flag semantics
+- [x] `spec sync --global` performs the same user-level sync as
+  `spec skill sync --global`
+- [x] `spec skill sync` remains accepted and behaviorally equivalent for
+  compatibility
+- [x] Help, completion, README, generated agent guidance, status/check
+  remediation, and update notes use `spec sync` as the canonical spelling
+- [x] Tests cover command dispatch, hook refresh, flag parsing, and the
+  compatibility spelling

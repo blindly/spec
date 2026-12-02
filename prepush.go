@@ -282,7 +282,7 @@ func specHooksSummary(root string) string {
 	}
 	line := strings.Join(parts, ", ")
 	if fix {
-		line += " — 'spec skill sync' installs/refreshes"
+		line += " — 'spec sync' installs/refreshes"
 	}
 	return line
 }

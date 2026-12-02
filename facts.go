@@ -304,7 +304,7 @@ func cmdCheck(out, errOut io.Writer) error {
 	if dir, ok := gitHooksDir(st.Root); ok {
 		for _, h := range specHookScripts {
 			if s := hookFileState(dir, h.name, h.script); s != "installed" {
-				fmt.Fprintf(out, "WARN  %s hook %s — 'spec skill sync' installs/refreshes\n", h.name, s)
+				fmt.Fprintf(out, "WARN  %s hook %s — 'spec sync' installs/refreshes\n", h.name, s)
 			}
 		}
 	}

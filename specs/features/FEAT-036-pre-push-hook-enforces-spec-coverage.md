@@ -76,7 +76,11 @@ Addresses: REQ-014
   test-only sweeps), not a routine alternative to the trailer.
   `spec push --force` is a separate one-shot bypass in the native push
   command; it cannot apply to raw git pushes because git's hook protocol
-  does not tell pre-push whether the user passed `--force`. Because
+  does not tell pre-push whether the user passed `--force`. First-party
+  push commands run the same gate in-process and then set `SPEC_SKIP` for
+  the child push, so their spec-managed hook does not duplicate the check
+  or depend on the installed binary understanding the trampoline's hidden
+  `spec hook` command. Because
   the enforcement logic now lives in the binary, a missing `spec` on
   PATH makes the pre-push trampoline fail visibly rather than silently
   waive enforcement; the advisory `commit-msg` hook passes quietly in

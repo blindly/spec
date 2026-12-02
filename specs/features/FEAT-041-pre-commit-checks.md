@@ -1,11 +1,12 @@
 ---
 covers: [config.go, commit.go, prepush.go, commands.go, main.go, help.go, completion.go]
 created: 2026-11-25
+depends_on: [FEAT-037, FEAT-036]
 id: FEAT-041
 status: implemented
 title: Pre-commit checks
 type: feature
-depends_on: [FEAT-037, FEAT-036]
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # Pre-commit checks

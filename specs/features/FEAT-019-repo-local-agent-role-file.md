@@ -5,7 +5,7 @@ id: FEAT-019
 status: implemented
 title: Repo-local agent role file
 type: feature
-verified: 386db4a9145629ddfd9f91d66c21667c822c5072
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # Repo-local agent role file

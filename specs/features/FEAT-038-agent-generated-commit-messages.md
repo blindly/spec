@@ -6,7 +6,7 @@ id: FEAT-038
 status: implemented
 title: spec commit --agent — agent-generated commit messages
 type: feature
-verified: 9fa806bbbdd79b457ada723259099e2b194d8228
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # spec commit --agent — agent-generated commit messages

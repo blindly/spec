@@ -5,6 +5,7 @@ id: FEAT-029
 status: implemented
 title: Shell completion
 type: feature
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # Shell completion

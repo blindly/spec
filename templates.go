@@ -114,6 +114,9 @@ This repository uses spec for spec-driven development.
   attestation (a configured agent is the default;
   commit_agent: false or --no-agent overrides); SPEC_SKIP=1 git push bypasses
   the hook, and spec push --force is the one-shot spec push bypass.
+- Run spec sync to regenerate spec-managed skill installs and git hooks
+  when status/check report them stale or missing (spec skill sync remains
+  the compatibility spelling).
 - A VERSION file opts the repo into release versioning: spec commit
   refreshes the <major>.<yy>.<mm>-build-<ddhhmm> stamp, and spec release
   stamps a VERSION-only commit, pushes, and tags v<stamp> — only where

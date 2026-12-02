@@ -50,7 +50,16 @@ commit; on an otherwise-clean tree this yields a stamp-only commit — a
 bump without a release. `spec release` requires a clean tree (commit
 first) so the VERSION commit stays bookkeeping-only and auditable; the
 `chore:` subject self-attests spec-neutrality under FEAT-036 — no
-trailer needed. When HEAD already carries the fresh stamp (a `spec
+trailer needed. Before pushing the branch, release runs the same
+in-process coverage gate as `spec push` over the pending branch range.
+The gate runs before stamping or committing, so a refused release leaves
+the repo untouched; the release-created `chore:` commit is self-attesting
+and need not be included in that range. The child branch and tag pushes
+then carry `SPEC_SKIP=1`
+for spec-managed hooks: the hook must not duplicate the gate, and a hook
+trampoline newer than the installed binary must not deadlock the first
+release that would publish the required binary. Raw `git push` remains
+hook-enforced. When HEAD already carries the fresh stamp (a `spec
 commit` in the same minute), no VERSION commit is made — release just
 tags HEAD. An existing `v<stamp>` tag errors rather than retagging; a
 failed tag push says how to retry.
@@ -60,8 +69,9 @@ failed tag push says how to retry.
 - [x] `spec commit` stamps VERSION when the file exists (config
   `version_stamp: false` opts out); the stamp rides the same commit
 - [x] `spec release` produces a VERSION-only `chore: bump <stamp>`
-  commit, pushes the branch, and pushes `v<stamp>`; `--major` forces
-  the major
+  commit, runs the in-process coverage gate, pushes the branch, and
+  pushes `v<stamp>` without depending on spec-managed hook trampolines;
+  `--major` forces the major
 - [x] `release` fails visibly when `release: true` is unset
   (repo-only config key), on a dirty tree, a missing VERSION file, or
   an existing tag — no silent re-tag

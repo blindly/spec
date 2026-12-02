@@ -63,9 +63,10 @@ func atoi(s string) int {
 	return n
 }
 
-// cmdRelease stamps VERSION, commits it alone as "chore: bump <stamp>"
-// (the prefix self-attests — no trailer needed), pushes the current
-// branch and tags v<stamp>. The tag triggers the release workflow.
+// cmdRelease coverage-gates the pending branch, stamps VERSION, commits
+// it alone as "chore: bump <stamp>" (the prefix self-attests — no trailer
+// needed), pushes the current branch, and tags v<stamp>. The tag triggers
+// the release workflow.
 func cmdRelease(out, errOut io.Writer, args []string) error {
 	fs := flag.NewFlagSet("release", flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -83,6 +84,18 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	}
 	if dirty := strings.TrimSpace(mustGit(st.Root, "status", "--porcelain")); dirty != "" {
 		return fmt.Errorf("uncommitted changes — spec commit first")
+	}
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+	if branch == "" {
+		return fmt.Errorf("detached HEAD — nothing to push")
+	}
+	// Gate the commits already pending before stamping/committing VERSION:
+	// the release-created commit is always an attested chore:, so a refusal
+	// can still leave the repo untouched.
+	if os.Getenv("SPEC_SKIP") == "1" {
+		fmt.Fprintln(errOut, "note: SPEC_SKIP=1 — coverage check bypassed")
+	} else if err := specCoverageGate(st.Root, pushCoverageRange(st.Root, cfg.PushCommand, branch), "spec release", "SPEC_SKIP=1 spec release", errOut); err != nil {
+		return err
 	}
 	stamp, err := stampVersion(st.Root, *major)
 	if err != nil {
@@ -105,12 +118,11 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 			return fmt.Errorf("git commit: %s", out2)
 		}
 	}
-	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
 	push, err := pushArgv(cfg.PushCommand, branch, false)
 	if err != nil {
 		return err
 	}
-	if err := runArgv(st.Root, push, errOut); err != nil {
+	if err := runPushArgv(st.Root, push, errOut); err != nil {
 		return err
 	}
 	if out2, err := gitOut(st.Root, "tag", tag); err != nil {
@@ -120,7 +132,7 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runArgv(st.Root, pushTag, errOut); err != nil {
+	if err := runPushArgv(st.Root, pushTag, errOut); err != nil {
 		fmt.Fprintf(errOut, "warning: tag %s created locally but push failed: %v", tag, err)
 		return fmt.Errorf("tag push failed — retry the push manually")
 	}

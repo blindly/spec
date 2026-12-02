@@ -296,6 +296,52 @@ func TestSpecRelease(t *testing.T) {
 	}
 }
 
+func TestSpecReleaseSkipsIncompatibleManagedHook(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX hook scripts")
+	}
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "VERSION", "1.25.01-build-010000\n")
+	commit("chore: baseline")
+	addTestOrigin(t, st)
+	installIncompatibleSpecHook(t, st)
+	cfg, _ := os.ReadFile(filepath.Join(st.Root, ".spec", "config.yml"))
+	writeFile(t, st, ".spec/config.yml", string(cfg)+"\nrelease: true\n")
+	commit("chore: enable release")
+
+	if err := cmdRelease(io.Discard, io.Discard, nil); err != nil {
+		t.Fatalf("release must not depend on the hook trampoline binary: %v", err)
+	}
+}
+
+func TestSpecReleaseRunsCoverageGateBeforeSideEffects(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "VERSION", "1.25.01-build-010000\n")
+	commit("chore: baseline")
+	addTestOrigin(t, st)
+	cfg, _ := os.ReadFile(filepath.Join(st.Root, ".spec", "config.yml"))
+	writeFile(t, st, ".spec/config.yml", string(cfg)+"\nrelease: true\n")
+	commit("chore: enable release")
+	writeFile(t, st, "foo.go", "package x\n")
+	commit("code only")
+
+	beforeVersion, _ := os.ReadFile(filepath.Join(st.Root, "VERSION"))
+	beforeHead := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD"))
+	var out, errs bytes.Buffer
+	if err := cmdRelease(&out, &errs, nil); err == nil || !strings.Contains(err.Error(), "push blocked") {
+		t.Fatalf("unattested release should refuse before pushing: %v\n%s", err, errs.String())
+	}
+	afterVersion, _ := os.ReadFile(filepath.Join(st.Root, "VERSION"))
+	if string(afterVersion) != string(beforeVersion) {
+		t.Fatal("refused release must not restamp VERSION")
+	}
+	if head := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD")); head != beforeHead {
+		t.Fatal("refused release must not create the bump commit")
+	}
+}
+
 // FEAT-038: a configured agent writes the message by default;
 // --no-agent opts a single commit back to the offline summary, and
 // commit_agent: false disables the default entirely.

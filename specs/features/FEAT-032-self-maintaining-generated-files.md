@@ -5,7 +5,7 @@ id: FEAT-032
 status: implemented
 title: Self-maintaining generated files
 type: feature
-verified: e851abc4ba6364c1fd794768e5737c96f870dbab
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # Self-maintaining generated files

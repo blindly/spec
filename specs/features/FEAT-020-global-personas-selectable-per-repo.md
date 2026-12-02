@@ -5,7 +5,7 @@ id: FEAT-020
 status: implemented
 title: Global personas selectable per repo
 type: feature
-verified: 9b9fd8602ea058213c1a7c43e488902638685610
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # Global personas selectable per repo

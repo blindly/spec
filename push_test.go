@@ -11,6 +11,58 @@ import (
 	"testing"
 )
 
+func installIncompatibleSpecHook(t *testing.T, st Store) {
+	t.Helper()
+	hooksDir, ok := gitHooksDir(st.Root)
+	if !ok {
+		t.Fatal("no git hooks dir")
+	}
+	hook := filepath.Join(hooksDir, "pre-push")
+	if err := os.WriteFile(hook, []byte(prePushHook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	fake := "#!/bin/sh\necho 'spec: unknown command \"hook\"' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "spec"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func addTestOrigin(t *testing.T, st Store) {
+	t.Helper()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", st.Root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	run("init", "--bare", remote)
+	run("remote", "add", "origin", remote)
+}
+
+// A first-party push enforces coverage itself, then skips only the
+// spec-managed hook duplicate. The hook may be newer than the spec binary
+// on PATH during a release bootstrap and must not deadlock the push.
+func TestSpecPushSkipsIncompatibleManagedHook(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX hook scripts")
+	}
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "a.txt", "x")
+	commit("chore: baseline")
+	addTestOrigin(t, st)
+	installIncompatibleSpecHook(t, st)
+
+	var out, errs bytes.Buffer
+	if err := cmdPush(&out, &errs, nil); err != nil {
+		t.Fatalf("first-party push must not depend on the hook trampoline binary: %v\n%s", err, errs.String())
+	}
+}
+
 // FEAT-042: spec push runs the coverage gate in-process before pushing.
 func TestSpecPush(t *testing.T) {
 	st := setupRepo(t)

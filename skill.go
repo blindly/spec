@@ -744,7 +744,7 @@ func checkSkillInstalls(st Store, out io.Writer) int {
 	if !isDir(repoSkillDir(st.Root, "spec")) {
 		if status := specLibraryStatus(); status != "current" {
 			problems++
-			fmt.Fprintf(out, "FAIL  %s %s — run 'spec skill sync --global'\n", librarySkillDir("spec"), status)
+			fmt.Fprintf(out, "FAIL  %s %s — run 'spec sync --global'\n", librarySkillDir("spec"), status)
 		}
 	}
 	for _, n := range unknownSkillAgents(cfg) {
@@ -765,16 +765,16 @@ func checkSkillInstalls(st Store, out io.Writer) int {
 		}
 		// global-scope skills live in the user dirs — check those, and
 		// point fixes at the --global sync
-		rowTargets, verb := targets, "spec skill sync"
+		rowTargets, verb := targets, "spec sync"
 		if skillUsesGlobalTargets(st, repoSet, globalSet, name) {
-			rowTargets, verb = skillGlobalTargets(), "spec skill sync --global"
+			rowTargets, verb = skillGlobalTargets(), "spec sync --global"
 		}
 		for _, t := range rowTargets {
 			dst := joinTarget(st.Root, t, name)
 			switch status := skillInstallStatus(st.Root, dst, src, srcFiles); status {
 			case "current":
 			case "copied":
-				fmt.Fprintf(out, "WARN  %s installed as copy — 'spec skill sync' upgrades it to a link\n", dst)
+				fmt.Fprintf(out, "WARN  %s installed as copy — '%s' upgrades it to a link\n", dst, verb)
 			case "stale":
 				problems++
 				fix := "'" + verb + " --force' to overwrite"
@@ -912,6 +912,48 @@ func pruneSkillTargets(st Store, targets, scan []string, resolved map[string]boo
 	return nil
 }
 
+func runRepoSync(st Store, cfg Config, targets []string, force, quiet bool, out io.Writer) error {
+	bad, err := syncSkills(st, cfg, targets, force, quiet, out)
+	if err != nil {
+		return err
+	}
+	if bad > 0 {
+		return fmt.Errorf("%d skill path(s) not synced", bad)
+	}
+	return nil
+}
+
+// cmdSync is the canonical generated-integration sync: repo skills,
+// generated pointers/ignore entries, and managed git hooks by default;
+// user-level skill state with --global. `spec skill sync` remains the
+// compatibility spelling and deliberately uses the same implementation.
+func cmdSync(out, errOut io.Writer, args []string) error {
+	global := false
+	force := false
+	quiet := false
+	for _, a := range args {
+		switch a {
+		case "--global":
+			global = true
+		case "--force":
+			force = true
+		case "--quiet":
+			quiet = true
+		default:
+			return fmt.Errorf("usage: spec sync [--global] [--force] [--quiet]")
+		}
+	}
+	if global {
+		return cmdSkillGlobal(out, errOut, "sync", "", force, quiet)
+	}
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	return runRepoSync(st, cfg, skillTargets(cfg), force, quiet, out)
+}
+
 func cmdSkill(out, errOut io.Writer, args []string) error {
 	var sub, operand, operand2 string
 	var global, force, library, local, noEdit, quiet bool
@@ -1022,7 +1064,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 			fmt.Fprintf(out, "\n%d more in the library — 'spec skill library'\n", len(avail))
 		}
 		fmt.Fprintln(out, "\ninstall state vs source — current: matches · copied: matching copy, upgradeable to a link ·")
-		fmt.Fprintln(out, "relink: link to the wrong source · stale: differs · missing: absent — 'spec skill sync' repairs")
+		fmt.Fprintln(out, "relink: link to the wrong source · stale: differs · missing: absent — 'spec sync' repairs")
 		linted := map[string]bool{}
 		for _, name := range names {
 			if src := resolveSkill(st, cfg, name); src.dir != "" && !linted[src.dir] {
@@ -1042,25 +1084,18 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		if sub == "check" && !isDir(repoSkillDir(st.Root, "spec")) {
 			if status := specLibraryStatus(); status != "current" {
 				bad++
-				fmt.Fprintf(out, "spec library %s — run 'spec skill sync --global'\n", status)
+				fmt.Fprintf(out, "spec library %s — run 'spec sync --global'\n", status)
 			}
 		}
 		if sub == "" {
 			return nil
 		}
 		if bad > 0 {
-			return fmt.Errorf("%d skill(s) not current — run 'spec skill sync'", bad)
+			return fmt.Errorf("%d skill(s) not current — run 'spec sync'", bad)
 		}
 		return nil
 	case "sync", "update":
-		bad, err := syncSkills(st, cfg, targets, force || sub == "update", quiet, out)
-		if err != nil {
-			return err
-		}
-		if bad > 0 {
-			return fmt.Errorf("%d skill path(s) not synced", bad)
-		}
-		return nil
+		return runRepoSync(st, cfg, targets, force || sub == "update", quiet, out)
 	}
 
 	if operand == "" {
@@ -1937,7 +1972,7 @@ func cmdSkillGlobal(out, errOut io.Writer, sub, name string, force, quiet bool) 
 	if sub == "" || sub == "check" {
 		if status := specLibraryStatus(); status != "current" {
 			bad++
-			fmt.Fprintf(out, "FAIL  %s %s — run 'spec skill sync --global'\n", librarySkillDir("spec"), status)
+			fmt.Fprintf(out, "FAIL  %s %s — run 'spec sync --global'\n", librarySkillDir("spec"), status)
 		}
 	}
 	for _, name := range names {
@@ -1985,7 +2020,7 @@ func cmdSkillGlobal(out, errOut io.Writer, sub, name string, force, quiet bool) 
 		}
 	}
 	if bad > 0 && sub != "sync" && sub != "update" {
-		return fmt.Errorf("%d skill file(s) not current — run 'spec skill sync --global'", bad)
+		return fmt.Errorf("%d skill file(s) not current — run 'spec sync --global'", bad)
 	}
 	return nil
 }

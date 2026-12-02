@@ -53,22 +53,7 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 	} else if os.Getenv("SPEC_SKIP") == "1" {
 		fmt.Fprintln(errOut, "note: SPEC_SKIP=1 — coverage check bypassed")
 	} else {
-		// push range: <remote>/<branch>..HEAD when that ref exists, else
-		// every commit not on any remote — same rule the hook uses. The
-		// remote comes from push_command when it's a parseable `git push
-		// <remote> ...`; anything else falls back to --not --remotes
-		// (a safe superset — everything unpushed anywhere is checked).
-		var rangeSpec string
-		if remote != "" {
-			if _, err := gitOut(st.Root, "show-ref", "--verify", "--quiet",
-				"refs/remotes/"+remote+"/"+branch); err == nil {
-				rangeSpec = remote + "/" + branch + "..HEAD"
-			}
-		}
-		if rangeSpec == "" {
-			rangeSpec = "HEAD --not --remotes"
-		}
-		if err := specCoverageGate(st.Root, rangeSpec, errOut); err != nil {
+		if err := specCoverageGate(st.Root, pushCoverageRange(st.Root, cfg.PushCommand, branch), "spec push", "SPEC_SKIP=1 spec push, or spec push --force", errOut); err != nil {
 			return err
 		}
 	}
@@ -76,7 +61,7 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := runArgv(st.Root, argv, errOut); err != nil {
+	if err := runPushArgv(st.Root, argv, errOut); err != nil {
 		return err
 	}
 	if upToDate && !force {
@@ -149,10 +134,37 @@ func pushArgv(pushCommand, ref string, force bool) ([]string, error) {
 	return out, nil
 }
 
-// runArgv executes a push command, printing its output on failure.
-func runArgv(root string, argv []string, errOut io.Writer) error {
+// pushCoverageRange is the ref range a branch push publishes:
+// <remote>/<branch>..HEAD when that tracking ref exists, else every commit
+// not on any remote — the same rule the hook uses for new refs. The remote
+// comes from push_command when it's a parseable `git push <remote> ...`;
+// anything else falls back to the safe all-remotes superset.
+func pushCoverageRange(root, pushCommand, branch string) string {
+	if remote := gateRemote(pushCommand); remote != "" {
+		if _, err := gitOut(root, "show-ref", "--verify", "--quiet",
+			"refs/remotes/"+remote+"/"+branch); err == nil {
+			return remote + "/" + branch + "..HEAD"
+		}
+	}
+	return "HEAD --not --remotes"
+}
+
+// runPushArgv runs a first-party push. SPEC_SKIP is set for the child so
+// spec-managed hooks do not re-run the coverage gate already enforced by
+// cmdPush/cmdRelease — in particular, a trampoline newer than the installed
+// spec binary must not block the release that would publish that binary.
+// Foreign hooks are unaffected unless they independently honor SPEC_SKIP.
+func runPushArgv(root string, argv []string, errOut io.Writer) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
+	env := os.Environ()
+	for i, kv := range env {
+		if strings.HasPrefix(kv, "SPEC_SKIP=") {
+			env = append(env[:i], env[i+1:]...)
+			break
+		}
+	}
+	cmd.Env = append(env, "SPEC_SKIP=1")
 	b, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s: %s", strings.Join(argv, " "), b)
@@ -165,7 +177,7 @@ func runArgv(root string, argv []string, errOut io.Writer) error {
 // attests spec-neutrality (Spec-Exempt trailer or non-feat: prefix).
 // Callers bypass it for SPEC_SKIP=1 — same contract as the pre-push
 // hook — or for spec push's explicit --force one-shot escape.
-func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
+func specCoverageGate(root, rangeSpec, command, bypass string, errOut io.Writer) error {
 	changed := outputLines(mustGit(root, append([]string{"log", "--format=", "--name-only"}, strings.Fields(rangeSpec)...)...))
 	outside, covered := coveragePathFlags(changed)
 	if !outside || covered {
@@ -176,14 +188,14 @@ func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
 	if len(unmarked) == 0 {
 		return nil
 	}
-	fmt.Fprintln(errOut, "spec push: code changed without a spec update, and these commits")
+	fmt.Fprintf(errOut, "%s: code changed without a spec update, and these commits\n", command)
 	fmt.Fprintln(errOut, "           lack a 'Spec-Exempt: <reason>' trailer or non-feat: prefix:")
 	for _, c := range unmarked {
 		fmt.Fprintln(errOut, "            "+c)
 	}
 	fmt.Fprintln(errOut, "           add or amend a spec under specs/ (see: spec new feature),")
 	fmt.Fprintln(errOut, "           re-commit a defect fix with a Spec-Exempt: trailer or")
-	fmt.Fprintln(errOut, "           non-feat: prefix, SPEC_SKIP=1 spec push, or spec push --force")
+	fmt.Fprintln(errOut, "           non-feat: prefix, or "+bypass)
 	return fmt.Errorf("push blocked — %d unattested commit(s)", len(unmarked))
 }
 

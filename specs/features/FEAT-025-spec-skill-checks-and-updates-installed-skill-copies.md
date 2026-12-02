@@ -41,9 +41,10 @@ Addresses: REQ-016
   bytes to the embedded copy and prints one line per location —
   `current`, `stale`, or `missing`. It exits non-zero when any checked
   location is not current, so it can gate scripts or `verify:` entries.
-- `spec skill update` / `spec skill sync --global` writes the embedded
+- `spec skill update` / `spec sync --global` writes the embedded
   copy to the managed library and refreshes user-level installs that are
   stale or missing, reporting `current` for those already up to date.
+  `spec skill sync --global` remains the compatibility spelling.
 - Repo-facing checks report the global skill against user-level install
   dirs rather than expecting repo-local copies.
 - Like `spec init`, update writes files verbatim — it does not merge

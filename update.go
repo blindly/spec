@@ -172,7 +172,7 @@ func cmdUpdate(out, errOut io.Writer, requested string, verbose bool) error {
 	return nil
 }
 
-// resyncAfterUpdate re-runs `spec skill sync` through the just-installed
+// resyncAfterUpdate re-runs `spec sync` through the just-installed
 // binary so embedded-skill installs pick up the new version (this process
 // still holds the old embedded copy). Repo sync when cwd is inside a
 // spec-managed tree; global sync always. Best-effort — the update
@@ -183,16 +183,17 @@ func resyncAfterUpdate(self string, out, errOut io.Writer, verbose bool) {
 		syncArgs = append(syncArgs, "--quiet") // side-effect sync — problems only
 	}
 	if _, err := mustStore(); err == nil {
-		run := exec.Command(self, append([]string{"skill"}, syncArgs...)...)
+		run := exec.Command(self, syncArgs...)
 		run.Stdout, run.Stderr = out, errOut
 		if err := run.Run(); err != nil {
-			fmt.Fprintf(errOut, "note: 'spec skill sync' did not fully sync — run it to resolve\n")
+			fmt.Fprintf(errOut, "note: 'spec sync' did not fully sync — run it to resolve\n")
 		}
 	}
-	run := exec.Command(self, append([]string{"skill"}, append(syncArgs, "--global")...)...)
+	globalArgs := append(append([]string{}, syncArgs...), "--global")
+	run := exec.Command(self, globalArgs...)
 	run.Stdout, run.Stderr = out, errOut
 	if err := run.Run(); err != nil {
-		fmt.Fprintf(errOut, "note: 'spec skill sync --global' did not fully sync — run it to resolve\n")
+		fmt.Fprintf(errOut, "note: 'spec sync --global' did not fully sync — run it to resolve\n")
 	}
 	// regenerate completion scripts that are already installed — they
 	// embed the old binary's command table; don't create ones the user

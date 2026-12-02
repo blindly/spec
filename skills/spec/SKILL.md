@@ -159,7 +159,11 @@ environments.
   (`sh -c 'a b'`).
 - All commands must run inside a spec-managed tree (`.spec/` is found by
   walking up from cwd — `spec init` creates it).
-- `spec skill sync` installs skills as symlinks to their source — repo
+- `spec sync` regenerates repo integration state: skill installs,
+  generated pointers/ignores, and managed git hooks. Use `spec sync
+  --global` for user-level skill installs. `spec skill sync` remains the
+  compatibility spelling.
+- `spec sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.
   This `spec` skill has one managed physical source at

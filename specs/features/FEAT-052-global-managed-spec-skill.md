@@ -61,7 +61,8 @@ Addresses: REQ-016, REQ-017
 - **Update propagation.** `spec update` already re-runs global sync
   through the new binary; that path now refreshes the managed library
   copy first and then refreshes user-level installs. Manual binary
-  replacement requires `spec skill sync --global` for the same effect.
+  replacement requires `spec sync --global` for the same effect
+  (`spec skill sync --global` remains the compatibility spelling).
 - **Windows/link fallback.** Symlinks are the normal install form. Where
   linking fails, the existing copy fallback remains; those copies are
   derived install output, while the library copy remains the single

@@ -29,6 +29,11 @@ shell requirement, identical semantics on Windows.
   skips the coverage gate as well as forcing the push. That escape is
   `spec push`-only because git's pre-push hook protocol does not tell a
   hook whether the user passed `--force`.
+- Because the gate has already run in-process, the child push environment
+  carries `SPEC_SKIP=1` for spec-managed hooks only. This prevents a stale
+  or version-skewed hook trampoline from re-running (or failing) the same
+  check; it does not bypass foreign hooks, and it is not a coverage bypass
+  because `spec push` itself is the enforcement point.
 - Push range: `origin/<branch>..HEAD` when the remote ref exists, else
   commits not on any remote (`HEAD --not --remotes`) — same rule the
   hook uses for new branches/tags.
@@ -56,7 +61,7 @@ shell requirement, identical semantics on Windows.
 - [x] `spec push` pushes a spec-covered range without complaint
 - [x] An uncovered push whose commits all carry trailers or non-feat prefixes pushes
 - [x] An uncovered push with unattested commits refuses, naming them; `SPEC_SKIP=1` bypasses, and `spec push --force` bypasses once with a visible note
-- [x] The check runs without any installed git hook (works in repos where hooks are absent or a POSIX shell is unavailable)
+- [x] The check runs without any installed git hook (works in repos where hooks are absent or a POSIX shell is unavailable); after the in-process gate, spec-managed hooks are skipped in the child push so stale trampolines cannot block a first-party push
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref

@@ -1,10 +1,11 @@
 ---
 covers: [config.go, commands.go, main.go, help.go, completion.go, commit_test.go]
+depends_on: FEAT-037
 id: FEAT-046
-type: feature
 status: implemented
-depends_on: [FEAT-037]
 title: spec build — run the build: command list
+type: feature
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 ## Summary

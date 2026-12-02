@@ -5,7 +5,7 @@ id: FEAT-037
 status: implemented
 title: spec commit — staging, message, and spec attestation
 type: feature
-verified: 99366a711074422fad86702d3ba9ed5be0d2b5bb
+verified: 661955941965b822079961fa17bc584ba8f52b89
 ---
 
 # spec commit — staging, message, and spec attestation

@@ -36,9 +36,9 @@ Addresses: REQ-016, REQ-017
 
 - `spec update` — after the binary is replaced, re-exec **the new
   binary** (the running process still holds the old embedded skill):
-  - `spec skill sync` when cwd is inside a spec-managed repo
+  - `spec sync` when cwd is inside a spec-managed repo
     (`mustStore` succeeds)
-  - `spec skill sync --global` always, covering the user-level dirs
+  - `spec sync --global` always, covering the user-level dirs
   - Best-effort: the update already succeeded, so a sync that exits
     non-zero (e.g. clobber-protected stale copies) prints a note, not
     an error.
@@ -53,7 +53,7 @@ Addresses: REQ-016, REQ-017
 
 ## Acceptance Criteria
 
-- [x] `spec update` runs `spec skill sync` (repo, when in one) and `spec skill sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec skill sync --quiet` exposes the same switch directly
+- [x] `spec update` runs `spec sync` (repo, when in one) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
 - [x] `spec update` picks the most recent release carrying the platform asset — a broken/incomplete release (empty asset list, e.g. a tag that failed the VERSION check) is skipped with a note, never strands updates; an explicit `--version`-style tag request stays strict; drafts and prereleases are never selected
 - [x] `spec check` fails on missing/stale/orphaned installs with a sync hint, warns on copied, passes when all current
 - [x] Tests cover the check audit statuses (FAIL and WARN cases)
