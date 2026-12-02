@@ -5,7 +5,7 @@ id: FEAT-047
 status: implemented
 title: spec deploy — run the deploy: pipeline
 type: feature
-verified: 661955941965b822079961fa17bc584ba8f52b89
+verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
 ---
 
 ## Summary
