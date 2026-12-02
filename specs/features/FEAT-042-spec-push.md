@@ -32,7 +32,12 @@ git-bash requirement, identical semantics on Windows.
   fix (update a spec, re-commit with a trailer/prefix, or SPEC_SKIP) —
   same guidance the hook prints.
 - On pass, `git push origin <current-branch>`; detached HEAD or no
-  remote is a clear error.
+  remote is a clear error. With the default push only, a tracking ref
+  that already contains HEAD is an honest no-op (`already up to date`)
+  and skips the gate plus push. That fast path never applies to
+  `--force` — HEAD being an ancestor can mean the remote is ahead and
+  the user explicitly wants to rewind it — nor to a configured
+  `push_command`, which may carry side effects beyond the git push.
 - `push_command:` in **repo** config (deliberately not merged — a global
   template could redirect every repo's pushes at once) replaces the push
   invocation for `spec push` and `spec release` (branch and tag pushes
@@ -50,5 +55,5 @@ git-bash requirement, identical semantics on Windows.
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref
-- [x] A push where the tracking ref already contains HEAD reports `already up to date (<remote>/<branch>)` and skips gate+push — never a misleading "pushed" (custom `push_command` still runs — it may have side effects)
-- [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`): injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}` — the gated path owns force so a rebase/amend never pushes you to raw `git push` (which skips the coverage gate). `spec release` never forces
+- [x] A default push where the tracking ref already contains HEAD reports `already up to date (<remote>/<branch>)` and skips gate+push — never a misleading "pushed"; configured `push_command`s always run because they may have side effects
+- [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}` — the gated path owns force so a rebase/amend never pushes you to raw `git push` (which skips the coverage gate). `spec release` never forces

@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -106,6 +108,116 @@ func TestSpecPush(t *testing.T) {
 	got := strings.TrimSpace(mustGit(st.Root, "ls-remote", "backup", "HEAD"))
 	if got == "" {
 		t.Fatal("push_command target did not receive the branch")
+	}
+
+	// Even a parseable custom push still runs when its tracking ref is
+	// current; the output stays honest about the ref being unchanged.
+	out.Reset()
+	if err := cmdPush(&out, io.Discard, nil); err != nil {
+		t.Fatalf("repeat push_command should run: %v", err)
+	}
+	if !strings.Contains(out.String(), "already up to date") ||
+		!strings.Contains(out.String(), "ran push_command") {
+		t.Fatalf("repeat custom push should report running despite no ref change:\n%s", out.String())
+	}
+}
+
+// --force is meaningful even when HEAD is an ancestor of the remote: that
+// shape also means the remote is ahead and the user wants to rewind it.
+// The up-to-date fast path must not swallow an explicit force.
+func TestSpecPushForceRewindsRemoteAhead(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	commit("chore: baseline")
+	run := func(dir string, args ...string) {
+		t.Helper()
+		argv := append([]string{"-C", dir}, args...)
+		cmd := exec.Command("git", argv...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", argv, err, out)
+		}
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	run(st.Root, "init", "--bare", remote)
+	run(st.Root, "remote", "add", "origin", remote)
+	t.Setenv("SPEC_SKIP", "1")
+	if err := cmdPush(io.Discard, io.Discard, nil); err != nil {
+		t.Fatalf("initial push: %v", err)
+	}
+	t.Setenv("SPEC_SKIP", "")
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+
+	// Another clone moves the remote ahead; fetching makes HEAD an ancestor
+	// of origin/<branch>, which is a plain-push no-op but a valid force target.
+	other := filepath.Join(t.TempDir(), "clone")
+	cmd := exec.Command("git", "clone", remote, other)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, out)
+	}
+	run(other, "config", "user.name", "t")
+	run(other, "config", "user.email", "t@t")
+	if err := os.WriteFile(filepath.Join(other, "remote-only.txt"), []byte("remote\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(other, "add", "remote-only.txt")
+	run(other, "commit", "-m", "chore: remote ahead")
+	run(other, "push", "origin", branch)
+	run(st.Root, "fetch", "origin")
+	if _, err := gitOut(st.Root, "merge-base", "--is-ancestor", "HEAD", "origin/"+branch); err != nil {
+		t.Fatal("test setup: HEAD should be an ancestor of the remote")
+	}
+
+	var out bytes.Buffer
+	if err := cmdPush(&out, io.Discard, []string{"--force"}); err != nil {
+		t.Fatalf("force push should rewind the remote: %v", err)
+	}
+	if strings.Contains(out.String(), "already up to date") {
+		t.Fatalf("force push must not take the no-op path:\n%s", out.String())
+	}
+	local := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD"))
+	remoteHead := strings.Fields(mustGit(st.Root, "ls-remote", "origin", "refs/heads/"+branch))[0]
+	if remoteHead != local {
+		t.Fatalf("remote was not rewound: remote %s local %s", remoteHead, local)
+	}
+}
+
+// A custom push_command may exist for side effects beyond git's standard
+// push. Even when the origin tracking ref is current, spec push must run it.
+func TestSpecPushCustomCommandRunsWhenOriginCurrent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake push command")
+	}
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	commit("chore: baseline")
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", st.Root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	// No real origin is needed: the stale fast path only consults the
+	// remote-tracking ref.
+	run("update-ref", "refs/remotes/origin/"+branch, "HEAD")
+
+	called := filepath.Join(st.Root, "push-command-called")
+	script := filepath.Join(st.Root, "capture-push.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+called+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, st, ".spec/config.yml", "push_command: "+script+" {ref}\n")
+
+	if err := cmdPush(io.Discard, io.Discard, nil); err != nil {
+		t.Fatalf("custom push command: %v", err)
+	}
+	data, err := os.ReadFile(called)
+	if err != nil {
+		t.Fatalf("custom push command did not run: %v", err)
+	}
+	if strings.TrimSpace(string(data)) != branch {
+		t.Fatalf("push command args = %q, want branch %q", data, branch)
 	}
 }
 

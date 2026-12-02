@@ -29,19 +29,24 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 		return fmt.Errorf("detached HEAD — nothing to push")
 	}
 	cfg := loadConfig(st.Root)
-	// Already on the remote (per the tracking ref) → honest no-op rather
-	// than a misleading "pushed". Only applies to parseable git-push
-	// commands — custom push_commands may have side effects we run.
+	// Already on the remote (per the tracking ref) is an honest no-op for
+	// the default push. It is not a no-op when forcing — HEAD being an
+	// ancestor can mean the remote is ahead and should be rewound — nor
+	// for a custom push_command, which may have side effects we must run.
 	remote := gateRemote(cfg.PushCommand)
+	upToDate := false
 	if remote != "" {
 		if _, err := gitOut(st.Root, "show-ref", "--verify", "--quiet",
 			"refs/remotes/"+remote+"/"+branch); err == nil {
 			if _, err := gitOut(st.Root, "merge-base", "--is-ancestor",
 				"HEAD", remote+"/"+branch); err == nil {
-				fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
-				return nil
+				upToDate = true
 			}
 		}
+	}
+	if upToDate && !force && strings.TrimSpace(cfg.PushCommand) == "" {
+		fmt.Fprintf(out, "already up to date (%s/%s)\n", remote, branch)
+		return nil
 	}
 	if os.Getenv("SPEC_SKIP") == "1" {
 		fmt.Fprintln(errOut, "note: SPEC_SKIP=1 — coverage check bypassed")
@@ -72,7 +77,11 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 	if err := runArgv(st.Root, argv, errOut); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "pushed %s\n", branch)
+	if upToDate && !force {
+		fmt.Fprintf(out, "already up to date (%s/%s); ran push_command\n", remote, branch)
+	} else {
+		fmt.Fprintf(out, "pushed %s\n", branch)
+	}
 	return nil
 }
 
@@ -80,9 +89,12 @@ func cmdPush(out, errOut io.Writer, args []string) error {
 // `git push <remote> ...`; anything else returns "" (the gate falls back
 // to checking commits not on any remote).
 func gateRemote(pushCommand string) string {
+	if strings.TrimSpace(pushCommand) == "" {
+		return "origin"
+	}
 	argv, err := splitArgs(pushCommand)
 	if err != nil || len(argv) < 3 {
-		return "origin"
+		return ""
 	}
 	if argv[0] == "git" && argv[1] == "push" && !strings.HasPrefix(argv[2], "-") {
 		return argv[2]
