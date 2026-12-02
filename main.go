@@ -218,6 +218,12 @@ func run(args []string, out, errOut io.Writer) int {
 	case "__complete":
 		cmdCompleteKinds(out, args[1:])
 		return 0
+	case "hook":
+		if err := cmdHook(os.Stdin, out, errOut, args[1:]); err != nil {
+			fmt.Fprintln(errOut, "error:", err)
+			return 1
+		}
+		return 0
 	}
 	fn, ok := commands[args[0]]
 	if !ok {

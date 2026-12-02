@@ -28,8 +28,16 @@ func TestPrePushHookInstall(t *testing.T) {
 		if !strings.Contains(string(data), specHookMarker) {
 			t.Fatalf("%s hook missing marker", h.name)
 		}
+		if !strings.HasPrefix(string(data), "#!/bin/sh\n") || strings.Contains(string(data), "bash") {
+			t.Fatalf("%s hook must be POSIX sh without a bash dependency:\n%s", h.name, data)
+		}
 		if fi, _ := os.Stat(hook); fi.Mode()&0o111 == 0 && runtime.GOOS != "windows" {
 			t.Fatalf("%s hook not executable", h.name)
+		}
+		if sh, err := exec.LookPath("sh"); err == nil {
+			if out, err := exec.Command(sh, "-n", hook).CombinedOutput(); err != nil {
+				t.Fatalf("%s hook has invalid POSIX sh syntax: %v\n%s", h.name, err, out)
+			}
 		}
 	}
 	// unmanaged hook left alone, noted
@@ -98,25 +106,40 @@ func TestPrePushHookReporting(t *testing.T) {
 	}
 }
 
+// The installed trampolines depend on the hidden hook command remaining
+// wired through the CLI dispatcher.
+func TestHookCommandDispatches(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	writeFile(t, st, "foo.go", "package x\n")
+	if out, err := exec.Command("git", "-C", st.Root, "add", "foo.go").CombinedOutput(); err != nil {
+		t.Fatalf("git add: %v\n%s", err, out)
+	}
+	msg := filepath.Join(st.Root, "message")
+	if err := os.WriteFile(msg, []byte("wip\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	if code := run([]string{"hook", "commit-msg", msg}, &out, &errs); code != 0 {
+		t.Fatalf("hook dispatch failed: %d\n%s", code, errs.String())
+	}
+	if !strings.Contains(errs.String(), "Spec-Exempt") {
+		t.Fatalf("dispatched commit-msg hook should warn:\n%s", errs.String())
+	}
+}
+
 // FEAT-036: commit-msg warns (never blocks) on spec-less code commits;
 // silent for covered or exempt commits.
 func TestCommitMsgHookWarning(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash not installed")
-	}
 	st := setupRepo(t)
 	gitInit(t, st)
 	ensureSpecHooks(st.Root, io.Discard)
-	hook := filepath.Join(st.Root, ".git", "hooks", "commit-msg")
 	msg := filepath.Join(st.Root, ".git", "COMMIT_EDITMSG")
 
 	run := func(message string) string {
 		os.WriteFile(msg, []byte(message), 0o644)
-		cmd := exec.Command("bash", hook, msg)
-		cmd.Dir = st.Root
 		var errs bytes.Buffer
-		cmd.Stderr = &errs
-		if err := cmd.Run(); err != nil {
+		if err := cmdHook(strings.NewReader(""), io.Discard, &errs, []string{"commit-msg", msg}); err != nil {
 			t.Fatalf("advisory hook must always exit 0: %v", err)
 		}
 		return errs.String()
@@ -147,14 +170,10 @@ func TestCommitMsgHookWarning(t *testing.T) {
 // FEAT-036: the hook blocks pushes that touch files outside specs/
 // without a spec change; SPEC_SKIP=1 bypasses.
 func TestPrePushHookEnforcement(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash not installed")
-	}
 	st := setupRepo(t)
 	commit := gitInit(t, st)
 	var buf bytes.Buffer
 	ensureSpecHooks(st.Root, &buf)
-	hook := filepath.Join(st.Root, ".git", "hooks", "pre-push")
 	rev := func(ref string) string {
 		b, err := exec.Command("git", "-C", st.Root, "rev-parse", ref).Output()
 		if err != nil {
@@ -163,26 +182,36 @@ func TestPrePushHookEnforcement(t *testing.T) {
 		return strings.TrimSpace(string(b))
 	}
 	push := func(local, remote string, env ...string) (int, string) {
-		cmd := exec.Command("bash", hook)
-		cmd.Dir = st.Root
-		cmd.Stdin = strings.NewReader(
-			fmt.Sprintf("refs/heads/m %s refs/heads/m %s\n", local, remote))
-		cmd.Env = append(os.Environ(), env...)
-		var errs bytes.Buffer
-		cmd.Stderr = &errs
-		code := 0
-		if err := cmd.Run(); err != nil {
-			if ee, ok := err.(*exec.ExitError); ok {
-				code = ee.ExitCode()
-			} else {
-				t.Fatal(err)
-			}
+		for _, kv := range env {
+			k, v, _ := strings.Cut(kv, "=")
+			old, had := os.LookupEnv(k)
+			os.Setenv(k, v)
+			defer func() {
+				if had {
+					os.Setenv(k, old)
+				} else {
+					os.Unsetenv(k)
+				}
+			}()
 		}
-		return code, errs.String()
+		var errs bytes.Buffer
+		stdin := fmt.Sprintf("refs/heads/m %s refs/heads/m %s\n", local, remote)
+		if err := cmdHook(strings.NewReader(stdin), io.Discard, &errs, []string{"pre-push"}); err != nil {
+			return 1, errs.String()
+		}
+		return 0, errs.String()
 	}
 
 	commit("baseline")
 	base := rev("HEAD")
+	// newline-delimited git output must not split paths containing spaces;
+	// .spec paths are spec infrastructure, not behavior changes.
+	writeFile(t, st, ".spec/config with space.yml", "x: y\n")
+	commit("config")
+	if code, errOut := push(rev("HEAD"), base); code != 0 {
+		t.Fatalf(".spec-only push with a spaced filename should pass:\n%s", errOut)
+	}
+	base = rev("HEAD")
 	os.WriteFile(filepath.Join(st.Root, "foo.go"), []byte("package x\n"), 0o644)
 	commit("code only")
 	codeOnly := rev("HEAD")

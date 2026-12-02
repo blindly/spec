@@ -163,31 +163,13 @@ func runArgv(root string, argv []string, errOut io.Writer) error {
 // attests spec-neutrality (Spec-Exempt trailer or non-feat: prefix).
 // SPEC_SKIP=1 bypasses — same contract as the pre-push hook.
 func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
-	changed := strings.Fields(mustGit(root, append([]string{"log", "--format=", "--name-only"}, strings.Fields(rangeSpec)...)...))
-	outside, covered := false, false
-	for _, f := range changed {
-		switch {
-		case strings.HasPrefix(f, "specs/"):
-			covered = true
-		case !strings.HasPrefix(f, ".spec/"):
-			outside = true
-		}
-	}
+	changed := outputLines(mustGit(root, append([]string{"log", "--format=", "--name-only"}, strings.Fields(rangeSpec)...)...))
+	outside, covered := coveragePathFlags(changed)
 	if !outside || covered {
 		return nil
 	}
-	var unmarked []string
-	for _, sha := range strings.Fields(mustGit(root, append([]string{"rev-list", "--no-merges"}, strings.Fields(rangeSpec)...)...)) {
-		body := mustGit(root, "log", "-1", "--format=%B", sha)
-		if strings.Contains(body, "\nSpec-Exempt:") || strings.HasPrefix(body, "Spec-Exempt:") {
-			continue
-		}
-		subj, _, _ := strings.Cut(body, "\n")
-		if nonFeatPrefix(strings.TrimSpace(subj)) {
-			continue
-		}
-		unmarked = append(unmarked, strings.TrimSpace(mustGit(root, "log", "-1", "--format=%h %s", sha)))
-	}
+	shas := strings.Fields(mustGit(root, append([]string{"rev-list", "--no-merges"}, strings.Fields(rangeSpec)...)...))
+	unmarked := unattestedCommits(root, shas)
 	if len(unmarked) == 0 {
 		return nil
 	}
@@ -200,4 +182,45 @@ func specCoverageGate(root, rangeSpec string, errOut io.Writer) error {
 	fmt.Fprintln(errOut, "           re-commit a defect fix with a Spec-Exempt: trailer or")
 	fmt.Fprintln(errOut, "           non-feat: prefix, or SPEC_SKIP=1 spec push")
 	return fmt.Errorf("push blocked — %d unattested commit(s)", len(unmarked))
+}
+
+// outputLines splits newline-delimited command output without breaking
+// filenames that contain spaces.
+func outputLines(s string) []string {
+	var lines []string
+	for _, line := range strings.Split(s, "\n") {
+		if line = strings.TrimSuffix(line, "\r"); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// coveragePathFlags classifies a changed-path set: specs/ coverage makes a
+// push spec-covered; anything outside specs/ and .spec/ needs that coverage
+// or per-commit attestation.
+func coveragePathFlags(files []string) (outside, covered bool) {
+	for _, f := range files {
+		switch {
+		case strings.HasPrefix(f, "specs/"):
+			covered = true
+		case !strings.HasPrefix(f, ".spec/"):
+			outside = true
+		}
+	}
+	return outside, covered
+}
+
+// unattestedCommits returns display strings for non-merge commits lacking
+// a Spec-Exempt trailer or non-feat conventional-commit subject.
+func unattestedCommits(root string, shas []string) []string {
+	var unmarked []string
+	for _, sha := range shas {
+		body := mustGit(root, "log", "-1", "--format=%B", sha)
+		if specExemptMessage(body) {
+			continue
+		}
+		unmarked = append(unmarked, strings.TrimSpace(mustGit(root, "log", "-1", "--format=%h %s", sha)))
+	}
+	return unmarked
 }

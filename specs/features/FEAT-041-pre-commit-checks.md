@@ -29,9 +29,11 @@ can additionally run on demand with `--verify`.
   `verify:` list for a commit that wants the heavy checks.
 - `spec precheck` runs the `pre_commit` list standalone — the entry point
   the git hook calls, and a way to test checks without committing.
-- A spec-managed `pre-commit` hook execs `spec precheck`. If the `spec`
-  binary isn't on PATH it warns and passes (fail open): the enforced
-  path is `spec commit`; a missing binary must not brick commits.
+- A spec-managed `pre-commit` hook is a POSIX-sh trampoline that execs
+  `spec precheck` — no bash dependency, so Git for Windows can run it.
+  If the `spec` binary isn't on PATH it warns and passes (fail open):
+  the enforced path is `spec commit`; a missing binary must not brick
+  commits.
 - Foreign pre-commit hooks are never clobbered — same marker contract as
   the other managed hooks.
 - Distinction from `verify:` is deliberate: `pre_commit` is fast checks
@@ -44,5 +46,5 @@ can additionally run on demand with `--verify`.
 - [x] `--no-check` skips `pre_commit` for one commit
 - [x] `--verify` additionally runs the `verify:` list
 - [x] `spec precheck` runs the list standalone; exit non-zero on failure; friendly message when unconfigured
-- [x] The managed `pre-commit` hook execs `spec precheck`, warns and passes when `spec` is not on PATH **or predates the `precheck` command** (version-tolerant — an old binary must not block commits), and never clobbers a foreign hook
+- [x] The managed `pre-commit` hook is a POSIX-sh trampoline that execs `spec precheck`, warns and passes when `spec` is not on PATH **or predates the `precheck` command** (version-tolerant — an old binary must not block commits), and never clobbers a foreign hook
 - [x] `pre_commit` parses merged-config like `verify:` (argv lists, no shell)

@@ -15,8 +15,8 @@ depends_on: [FEAT-036, FEAT-037]
 `spec push` pushes the current branch to `origin` after running the
 pre-push spec-coverage check **in-process**. It's the third leg of the
 spec-owned flow (`spec commit` → `spec push` → `spec release`) and makes
-enforcement independent of the installed bash hook — no `.git/hooks`, no
-git-bash requirement, identical semantics on Windows.
+enforcement independent of the installed hook — no `.git/hooks`, no
+shell requirement, identical semantics on Windows.
 
 ## Design
 
@@ -51,7 +51,7 @@ git-bash requirement, identical semantics on Windows.
 - [x] `spec push` pushes a spec-covered range without complaint
 - [x] An uncovered push whose commits all carry trailers or non-feat prefixes pushes
 - [x] An uncovered push with unattested commits refuses, naming them; `SPEC_SKIP=1` bypasses
-- [x] The check runs without any installed git hook (works in repos where hooks are absent or bash is unavailable)
+- [x] The check runs without any installed git hook (works in repos where hooks are absent or a POSIX shell is unavailable)
 - [x] Detached HEAD and missing origin produce clear errors
 - [x] `push_on_commit: true` (repo config only) makes `spec commit` run this same gated push after a successful commit; a refused push leaves the commit in place
 - [x] `push_command: git push <remote> {ref}` redirects both `spec push` and `spec release` pushes; `{ref}`/`{branch}` expand to the pushed ref

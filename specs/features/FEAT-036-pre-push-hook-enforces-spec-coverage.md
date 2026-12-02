@@ -1,5 +1,5 @@
 ---
-covers: [prepush.go, prepush_test.go, skill.go, commands.go, facts.go, templates.go, README.md, AGENTS.md]
+covers: [prepush.go, prepush_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md]
 created: 2026-11-23
 id: FEAT-036
 status: implemented
@@ -35,6 +35,13 @@ Addresses: REQ-014
   `spec skill sync`, and `spec update` all install or refresh them.
   Nothing lives under version control; the clone's hooks are
   regenerated output like the skill installs.
+- **Portable trampolines.** Installed hooks use only POSIX `sh` — no
+  bash, grep, or bash-specific syntax — because Git for Windows runs
+  hooks through its bundled POSIX shell. The `pre-push` and
+  `commit-msg` trampolines delegate to hidden Go entrypoints (`spec
+  hook pre-push` and `spec hook commit-msg`), so the real logic shares
+  the same attestation code as `spec push` and is testable without a
+  shell. `pre-commit` delegates to the existing public `spec precheck`.
 - **Self-maintaining, non-destructive.** A `# managed by spec` marker
   distinguishes ours from a user's: foreign hooks are left alone with
   a note; stale managed hooks refresh; a current one is untouched.
@@ -66,7 +73,11 @@ Addresses: REQ-014
   because a prefix meant nothing without a convention holding it.
 - **Escape hatch.** `SPEC_SKIP=1 git push` skips the check entirely —
   last resort for spec-neutral bulk changes (typos, refactors,
-  test-only sweeps), not a routine alternative to the trailer.
+  test-only sweeps), not a routine alternative to the trailer. Because
+  the enforcement logic now lives in the binary, a missing `spec` on
+  PATH makes the pre-push trampoline fail visibly rather than silently
+  waive enforcement; the advisory `commit-msg` hook passes quietly in
+  that case, matching its never-blocks contract.
 - **Why pre-push, not pre-commit.** The rule is "behavior ships with
   its spec in the same *push*" — a code commit followed by a spec
   commit is a valid pair, and at commit time nothing can distinguish
@@ -93,6 +104,10 @@ Addresses: REQ-014
 - [x] New-ref pushes are handled via `--not --remotes`
 - [x] `SPEC_SKIP=1` bypasses; foreign hooks are never clobbered
   (noted instead); stale managed hooks refresh on sync
+- [x] Managed hooks are POSIX-sh trampolines with no bash dependency;
+  pre-push/commit-msg logic runs in hidden Go entrypoints and is tested
+  without bash; a missing `spec` binary fails pre-push visibly while
+  commit-msg still never blocks
 - [x] The `commit-msg` hook warns on spec-less code commits without a
   trailer, exits 0 always, and stays quiet for covered or exempt
   commits
