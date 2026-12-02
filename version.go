@@ -63,6 +63,42 @@ func atoi(s string) int {
 	return n
 }
 
+// reusableReleaseStamp recognizes the interrupted-release shape: VERSION
+// already carries a stamp whose local tag points at HEAD. In that case a
+// later rerun must reuse the stamp instead of advancing to a new one.
+func reusableReleaseStamp(root string) string {
+	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return ""
+	}
+	stamp := strings.TrimPrefix(strings.TrimSpace(string(data)), "v")
+	if stamp == "" {
+		return ""
+	}
+	tagTarget := localTagTarget(root, "v"+stamp)
+	head := strings.TrimSpace(mustGit(root, "rev-parse", "HEAD"))
+	if tagTarget != "" && tagTarget == head {
+		return stamp
+	}
+	return ""
+}
+
+func localTagTarget(root, tag string) string {
+	out, err := gitOut(root, "rev-parse", "--verify", "--quiet", tag+"^{}")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+func remoteTagExists(root, remote, tag string) (bool, error) {
+	out, err := gitOut(root, "ls-remote", "--tags", remote, "refs/tags/"+tag)
+	if err != nil {
+		return false, fmt.Errorf("ls-remote %s: %s", remote, strings.TrimSpace(out))
+	}
+	return strings.Contains(out, "refs/tags/"+tag), nil
+}
+
 // cmdRelease coverage-gates the pending branch, stamps VERSION, commits
 // it alone as "chore: bump <stamp>" (the prefix self-attests — no trailer
 // needed), pushes the current branch, and tags v<stamp>. The tag triggers
@@ -97,16 +133,37 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	} else if err := specCoverageGate(st.Root, pushCoverageRange(st.Root, cfg.PushCommand, branch), "spec release", "SPEC_SKIP=1 spec release", errOut); err != nil {
 		return err
 	}
-	stamp, err := stampVersion(st.Root, *major)
-	if err != nil {
-		return fmt.Errorf("VERSION: %w", err)
+	stamp := ""
+	if *major == 0 {
+		stamp = reusableReleaseStamp(st.Root)
+	}
+	if stamp == "" {
+		stamp, err = stampVersion(st.Root, *major)
+		if err != nil {
+			return fmt.Errorf("VERSION: %w", err)
+		}
 	}
 	if stamp == "" {
 		return fmt.Errorf("no VERSION file — create one to opt into versioned releases")
 	}
 	tag := "v" + stamp
-	if out2 := strings.TrimSpace(mustGit(st.Root, "rev-parse", "--verify", "--quiet", tag)); out2 != "" {
-		return fmt.Errorf("tag %s already exists", tag)
+	tagTarget := localTagTarget(st.Root, tag)
+	tagExists := tagTarget != ""
+	if tagExists {
+		head := strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD"))
+		if tagTarget != head {
+			return fmt.Errorf("tag %s already exists and does not point at HEAD", tag)
+		}
+		if remote := gateRemote(cfg.PushCommand); remote != "" {
+			published, err := remoteTagExists(st.Root, remote, tag)
+			if err != nil {
+				return fmt.Errorf("check remote tag %s: %w", tag, err)
+			}
+			if published {
+				return fmt.Errorf("tag %s already exists", tag)
+			}
+		}
+		fmt.Fprintf(out, "reusing local tag %s\n", tag)
 	}
 	// Commit VERSION only when the stamp actually changed — HEAD often
 	// already carries it (spec commit just stamped the same minute).
@@ -126,8 +183,10 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	fmt.Fprintf(out, "pushed %s\n", pushRoute(push, branch, cfg.PushCommand))
-	if out2, err := gitOut(st.Root, "tag", tag); err != nil {
-		return fmt.Errorf("git tag: %s", out2)
+	if !tagExists {
+		if out2, err := gitOut(st.Root, "tag", tag); err != nil {
+			return fmt.Errorf("git tag: %s", out2)
+		}
 	}
 	pushTag, err := pushArgv(cfg.PushCommand, tag, false)
 	if err != nil {
@@ -135,7 +194,7 @@ func cmdRelease(out, errOut io.Writer, args []string) error {
 	}
 	if err := runPushArgv(st.Root, pushTag, out, errOut); err != nil {
 		fmt.Fprintf(errOut, "warning: tag %s created locally but push failed: %v\n", tag, err)
-		return fmt.Errorf("tag push failed — retry the push manually")
+		return fmt.Errorf("tag push failed — fix the cause and rerun spec release; the existing local tag will be reused")
 	}
 	fmt.Fprintf(out, "pushed %s\n", pushRoute(pushTag, tag, cfg.PushCommand))
 	fmt.Fprintf(out, "released %s\n", tag)

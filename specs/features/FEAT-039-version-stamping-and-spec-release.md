@@ -1,5 +1,5 @@
 ---
-covers: [version.go, commit.go, config.go, main.go, help.go, completion.go]
+covers: [version.go, version_test.go, commit.go, config.go, main.go, help.go, completion.go]
 created: 2026-11-24
 depends_on: [FEAT-037, FEAT-036]
 id: FEAT-039
@@ -61,8 +61,16 @@ trampoline newer than the installed binary must not deadlock the first
 release that would publish the required binary. Raw `git push` remains
 hook-enforced. When HEAD already carries the fresh stamp (a `spec
 commit` in the same minute), no VERSION commit is made — release just
-tags HEAD. An existing `v<stamp>` tag errors rather than retagging; a
-failed tag push says how to retry.
+tags HEAD. An existing `v<stamp>` tag errors rather than retagging —
+except the resumable failure shape: when VERSION still carries that
+stamp and the local tag points at HEAD, release reuses the tag and
+pushes it instead of forcing manual recovery. This makes a failed tag
+push retryable by fixing the cause and rerunning `spec release`, even
+after the minute has advanced; a tag pointing anywhere else remains an
+error. For parseable git pushes, release checks the remote first: an
+already-published tag is still a duplicate-release error. Opaque custom
+push commands cannot be queried that way, so the matching local tag is
+treated as the resumable shape and the custom command runs again.
 
 ## Acceptance Criteria
 
@@ -76,6 +84,8 @@ failed tag push says how to retry.
   `--major` forces the major
 - [x] `release` fails visibly when `release: true` is unset
   (repo-only config key), on a dirty tree, a missing VERSION file, or
-  an existing tag — no silent re-tag
+  an existing conflicting tag — no silent re-tag. A local tag matching
+  VERSION and HEAD is reused so an interrupted tag push can resume by
+  rerunning `spec release`
 - [x] Stamp format `<major>.<yy>.<mm>-build-<ddhhmm>` with the
   clock-regression major bump
