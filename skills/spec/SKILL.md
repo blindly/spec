@@ -61,6 +61,14 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
      statuses outside `idea_statuses:`
 4. **Feature specs** must reference existing `REQ-xxx` ids on the
    "Addresses:" line — features citing undefined REQs fail `spec validate`.
+   Multi-phase work: status is lifecycle truth, not percent complete. Split
+   work into separate feature specs when each phase ships distinct behavior;
+   name specs by capability rather than "phase N" and order them with
+   `depends_on`. Keep one feature spec when phases are only internal
+   implementation order, using implementation notes, acceptance checklists,
+   or task objects for execution; the feature becomes `implemented` only when
+   the behavior it describes exists. A custom status such as `in_progress`
+   may show active execution, but must never mean partially implemented.
 5. **After implementing**: set frontmatter `status: implemented`, then run
    `spec validate`, `spec check`, and `spec verify`.
 6. **Keep specs current.** Implemented project and feature specs describe the

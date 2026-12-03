@@ -106,6 +106,12 @@ Addresses: REQ-001, REQ-004, REQ-005, REQ-011, REQ-013
   `investigation`, or `chore`) to classify the work; `spec done` records
   `completed:`, `commit:`, and optional `result:` metadata for human-run
   completions (FEAT-057).
+- Multi-phase feature delivery is modeled by behavioral decomposition, not
+  progress statuses. Independently shippable behavior belongs in separate
+  feature specs ordered with `depends_on`; implementation-only steps remain
+  one feature whose plan, acceptance checklist, or supporting tasks
+  coordinate the work. Statuses never mean partial implementation:
+  `implemented` means the feature description is true of the current system.
 - `depends_on` continues to express dependencies between objects and is
   validated normally. Tasks do not use an `Addresses:` line and never
   satisfy project requirements in `spec trace`.
