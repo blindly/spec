@@ -2,7 +2,7 @@
 created: 2026-12-03
 id: TASK-001
 kind: bug
-status: accepted
+status: implemented
 title: Fix skill status and scoped check filtering
 type: task
 ---
@@ -43,14 +43,19 @@ or failed. No new requirement is expected.
 
 ## Acceptance Criteria
 
-- [ ] `spec status` reports zero stale/missing skills when all repo and
+- [x] `spec status` reports zero stale/missing skills when all repo and
       global installs are current.
-- [ ] `spec check --repo` ignores missing or stale global-scope skill state.
-- [ ] `spec check --global` ignores missing or stale repo-scope skill state.
-- [ ] Bare `spec check` still reports problems from both scopes.
-- [ ] Focused tests cover implicit global `spec` targeting and wrong-scope
+- [x] `spec check --repo` ignores missing or stale global-scope skill state.
+- [x] `spec check --global` ignores missing or stale repo-scope skill state.
+- [x] Bare `spec check` still reports problems from both scopes.
+- [x] Focused tests cover implicit global `spec` targeting and wrong-scope
       missing skill sources.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Status now checks user-level targets for global skills, including the
+implicit managed `spec` skill. Scoped checks filter skills before resolving
+or linting their sources. Bare checks continue to audit both scopes.
+
+Regression tests cover the status summary and missing sources in each
+scope. All configured verification commands passed.

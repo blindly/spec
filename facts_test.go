@@ -36,6 +36,35 @@ func TestCheckScopes(t *testing.T) {
 	_ = st
 }
 
+func TestCheckScopesWithMissingSkillSources(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "skills: [missing-repo]\n")
+	writeGlobalConfig(t, "skills: [missing-global]\n")
+
+	for _, tc := range []struct {
+		name         string
+		args         []string
+		repo, global bool
+	}{
+		{name: "repo", args: []string{"--repo"}, repo: true},
+		{name: "global", args: []string{"--global"}, global: true},
+		{name: "all", repo: true, global: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := cmdCheckArgs(&out, io.Discard, tc.args); err == nil {
+				t.Fatalf("check passed with missing in-scope sources:\n%s", &out)
+			}
+			if got := strings.Contains(out.String(), "skill missing-repo in skills: has no resolvable source"); got != tc.repo {
+				t.Errorf("repo source failure = %t, want %t:\n%s", got, tc.repo, &out)
+			}
+			if got := strings.Contains(out.String(), "skill missing-global in skills: has no resolvable source"); got != tc.global {
+				t.Errorf("global source failure = %t, want %t:\n%s", got, tc.global, &out)
+			}
+		})
+	}
+}
+
 func TestSecretFactCommands(t *testing.T) {
 	st := setupRepo(t)
 	run := func(args ...string) string {

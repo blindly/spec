@@ -905,7 +905,7 @@ func statusReport(out, errOut io.Writer) error {
 				managed++
 			}
 			rowTargets := targets
-			if !repoSet[name] && globalSet[name] {
+			if skillUsesGlobalTargets(st, repoSet, globalSet, name) {
 				if globalTargets == nil {
 					globalTargets = skillGlobalTargets()
 				}

@@ -757,6 +757,10 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 		}
 	}
 	for _, name := range skillNames(st, cfg) {
+		globalSkill := skillUsesGlobalTargets(st, repoSet, globalSet, name)
+		if (scope == checkRepo && globalSkill) || (scope == checkGlobal && !globalSkill) {
+			continue
+		}
 		src := resolveSkill(st, cfg, name)
 		if src.kind == "" {
 			problems++
@@ -772,12 +776,8 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 		// global-scope skills live in the user dirs — check those, and
 		// point fixes at the --global sync
 		rowTargets, verb := targets, "spec sync"
-		globalSkill := skillUsesGlobalTargets(st, repoSet, globalSet, name)
 		if globalSkill {
 			rowTargets, verb = skillGlobalTargets(), "spec sync --global"
-		}
-		if (scope == checkRepo && globalSkill) || (scope == checkGlobal && !globalSkill) {
-			continue
 		}
 		for _, t := range rowTargets {
 			dst := joinTarget(st.Root, t, name)

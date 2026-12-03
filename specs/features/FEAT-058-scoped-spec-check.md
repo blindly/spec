@@ -27,14 +27,17 @@ Addresses: REQ-014, REQ-016, REQ-017
 
 ## Design
 
-- `spec check` with no flags retains current behavior.
+- `spec check` with no flags audits both scopes.
 - `spec check --repo` checks repository-owned state only: fact references,
   secret leaks, reminders, repository-targeted skill installs, resolved git
   hooks, and spec drift.
 - `spec check --global` checks only user-level managed skill installs,
   including the managed `spec` skill and skills enabled from the global
-  config. It still runs in a spec-managed repository so repo-owned skills
-  can be resolved.
+  config. It still runs in a spec-managed repository to determine skill
+  scope.
+- Scoped checks skip out-of-scope skills before source resolution, linting,
+  and install validation. A missing source fails only checks that include
+  the skill’s scope.
 - `--repo` and `--global` are mutually exclusive.
 - Warnings and failures retain their existing semantics; scoping changes
   only which checks run.

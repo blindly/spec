@@ -176,7 +176,9 @@ Addresses: REQ-017
 - **Names** match the persona name pattern (no separators or traversal).
   Copies are whole directory trees.
 - `spec status` reports a one-line skills summary (local/managed/stale
-  counts).
+  counts). It checks user-level install targets for global-scope skills,
+  including the implicit managed `spec` skill, and repository install
+  targets for repo-scope skills.
 
 ## Acceptance Criteria
 
