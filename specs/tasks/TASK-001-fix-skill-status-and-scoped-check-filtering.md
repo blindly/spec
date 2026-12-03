@@ -2,7 +2,7 @@
 created: 2026-12-03
 id: TASK-001
 kind: bug
-status: draft
+status: accepted
 title: Fix skill status and scoped check filtering
 type: task
 ---

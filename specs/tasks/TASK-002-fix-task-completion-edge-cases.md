@@ -2,7 +2,7 @@
 created: 2026-12-03
 id: TASK-002
 kind: bug
-status: draft
+status: accepted
 title: Fix task completion edge cases
 type: task
 ---
