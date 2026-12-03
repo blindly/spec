@@ -28,6 +28,10 @@ case " $FAKE_IMPLEMENT " in *" $id "*)
   done;;
 esac
 [ -n "$FAKE_WRITE" ] && printf 'fake agent change\n' > "$FAKE_WRITE"
+if [ "$FAKE_COMMIT" = 1 ]; then
+  git add -A && git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm "fake agent changes" || exit 1
+fi
+[ -n "$FAKE_WRITE_AFTER_COMMIT" ] && printf 'uncommitted agent change\n' > "$FAKE_WRITE_AFTER_COMMIT"
 echo "fake agent worked on $id"
 [ -n "$FAKE_SLEEP" ] && exec sleep "$FAKE_SLEEP"
 exit ${FAKE_EXIT:-0}
@@ -37,6 +41,8 @@ exit ${FAKE_EXIT:-0}
 	t.Setenv("FAKE_IMPLEMENT", "")
 	t.Setenv("FAKE_SLEEP", "")
 	t.Setenv("FAKE_EXIT", "")
+	t.Setenv("FAKE_COMMIT", "")
+	t.Setenv("FAKE_WRITE_AFTER_COMMIT", "")
 }
 
 func featureWithStatus(t *testing.T, st Store, title, status string) string {
@@ -204,6 +210,13 @@ func TestApplyMultipleTargetsContinueAndSummarize(t *testing.T) {
 }
 
 func TestApplyWorktreeSuccess(t *testing.T) {
+	t.Run("uncommitted", func(t *testing.T) { testApplyWorktreeSuccess(t, false, false) })
+	t.Run("committed", func(t *testing.T) { testApplyWorktreeSuccess(t, true, false) })
+	t.Run("mixed", func(t *testing.T) { testApplyWorktreeSuccess(t, true, true) })
+}
+
+func testApplyWorktreeSuccess(t *testing.T, commitChanges, writeAfterCommit bool) {
+	t.Helper()
 	st := setupRepo(t)
 	commit := gitInit(t, st)
 	s, err := st.Create("task", "Fix parser", templateFor("task", "Fix parser"), map[string][]string{"status": {"accepted"}})
@@ -214,6 +227,13 @@ func TestApplyWorktreeSuccess(t *testing.T) {
 	writeFile(t, st, "verify.sh", "#!/bin/sh\npwd > \"$VERIFY_OUT\"\n")
 	os.Chmod(filepath.Join(st.Root, "verify.sh"), 0o755)
 	commit("setup worktree apply")
+	base := mustGit(st.Root, "rev-parse", "HEAD")
+	if commitChanges {
+		t.Setenv("FAKE_COMMIT", "1")
+	}
+	if writeAfterCommit {
+		t.Setenv("FAKE_WRITE_AFTER_COMMIT", "uncommitted.txt")
+	}
 	verifyOut := filepath.Join(t.TempDir(), "verify-root")
 	t.Setenv("VERIFY_OUT", verifyOut)
 	t.Setenv("FAKE_IMPLEMENT", s.ID())
@@ -227,6 +247,14 @@ func TestApplyWorktreeSuccess(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(st.Root, "worktree-change.txt")); err != nil || string(data) != "fake agent change\n" {
 		t.Fatalf("worktree code change was not applied: %v %q", err, data)
+	}
+	if writeAfterCommit {
+		if data, err := os.ReadFile(filepath.Join(st.Root, "uncommitted.txt")); err != nil || string(data) != "uncommitted agent change\n" {
+			t.Fatalf("uncommitted change was not applied: %v %q", err, data)
+		}
+	}
+	if head := mustGit(st.Root, "rev-parse", "HEAD"); head != base {
+		t.Fatalf("main HEAD changed from %q to %q", base, head)
 	}
 	root, err := os.ReadFile(verifyOut)
 	if err != nil || strings.TrimSpace(string(root)) == st.Root {
@@ -260,5 +288,37 @@ func TestApplyWorktreeFailureAndEligibility(t *testing.T) {
 	}
 	if _, err := runApply(nil, applyOpts{Worktree: true, Yes: true}, ""); err == nil || !strings.Contains(err.Error(), "exactly one") {
 		t.Fatalf("bare worktree apply did not refuse: %v", err)
+	}
+}
+
+func TestApplyWorktreeAddFailureCleansUp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script git hook")
+	}
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	commit("setup failed worktree creation")
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	hooks := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hooks, "post-checkout"), []byte("#!/bin/sh\necho checkout hook failed >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := gitOut(st.Root, "config", "core.hooksPath", hooks); err != nil {
+		t.Fatalf("configure checkout hook: %v: %s", err, out)
+	}
+	before, err := gitOut(st.Root, "worktree", "list", "--porcelain")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := newApplyWorktree(st.Root); err == nil || !strings.Contains(err.Error(), "checkout hook failed") {
+		t.Fatalf("expected worktree add to fail in the checkout hook, got %v", err)
+	}
+	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
+		t.Errorf("temporary worktree path left behind: %v, %v", entries, err)
+	}
+	if after, err := gitOut(st.Root, "worktree", "list", "--porcelain"); err != nil || after != before {
+		t.Errorf("worktree registrations changed after failed add: %v\n%s", err, after)
 	}
 }

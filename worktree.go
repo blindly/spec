@@ -12,7 +12,7 @@ import (
 // applyInWorktree runs one apply target in a temporary detached worktree and
 // imports only the proven diff back into the main work tree (FEAT-059).
 func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, prompt string, opts applyOpts, out, errOut io.Writer) (string, bool, []string) {
-	dir, err := newApplyWorktree(st.Root)
+	dir, base, err := newApplyWorktree(st.Root)
 	if err != nil {
 		return "failed: " + err.Error(), false, nil
 	}
@@ -24,7 +24,7 @@ func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, prompt string, opt
 	if !ok {
 		return outcome, false, nil
 	}
-	patch, changed, err := worktreePatch(dir)
+	patch, changed, err := worktreePatch(dir, base)
 	if err != nil {
 		return "failed: " + err.Error(), false, nil
 	}
@@ -37,24 +37,30 @@ func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, prompt string, opt
 	return outcome, true, changed
 }
 
-func newApplyWorktree(root string) (string, error) {
+func newApplyWorktree(root string) (string, string, error) {
 	if out, err := gitOut(root, "rev-parse", "--is-inside-work-tree"); err != nil || strings.TrimSpace(out) != "true" {
-		return "", fmt.Errorf("--worktree requires a git repository")
+		return "", "", fmt.Errorf("--worktree requires a git repository")
 	}
 	if out, err := gitOut(root, "status", "--porcelain=v1"); err != nil {
-		return "", fmt.Errorf("could not inspect git status: %w", err)
+		return "", "", fmt.Errorf("could not inspect git status: %w", err)
 	} else if strings.TrimSpace(out) != "" {
-		return "", fmt.Errorf("--worktree requires a clean git work tree")
+		return "", "", fmt.Errorf("--worktree requires a clean git work tree")
 	}
+	head, err := gitOut(root, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return "", "", fmt.Errorf("could not resolve worktree base: %s", strings.TrimSpace(head))
+	}
+	base := strings.TrimSpace(head)
 	dir, err := os.MkdirTemp("", "spec-apply-*")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	os.Remove(dir) // git worktree add creates the leaf itself
-	if out, err := gitOut(root, "worktree", "add", "--detach", dir, "HEAD"); err != nil {
-		return "", fmt.Errorf("git worktree add failed: %s", strings.TrimSpace(out))
+	if out, err := gitOut(root, "worktree", "add", "--detach", dir, base); err != nil {
+		// Git may fail before registering the worktree or after checking it out.
+		removeApplyWorktree(root, dir, io.Discard)
+		return "", "", fmt.Errorf("git worktree add failed: %s", strings.TrimSpace(out))
 	}
-	return dir, nil
+	return dir, base, nil
 }
 
 func removeApplyWorktree(root, dir string, errOut io.Writer) {
@@ -64,13 +70,13 @@ func removeApplyWorktree(root, dir string, errOut io.Writer) {
 	_ = os.RemoveAll(filepath.Clean(dir))
 }
 
-// worktreePatch stages the isolated changes so untracked source files are
-// included, then returns their binary-safe patch and file list.
-func worktreePatch(dir string) (string, []string, error) {
+// worktreePatch stages the final tree, including untracked files, and diffs
+// against the original base to include any commits made by the agent.
+func worktreePatch(dir, base string) (string, []string, error) {
 	if out, err := gitOut(dir, "add", "-A"); err != nil {
 		return "", nil, fmt.Errorf("git add failed: %s", strings.TrimSpace(out))
 	}
-	changedText, err := gitOut(dir, "diff", "--cached", "--name-only", "--relative")
+	changedText, err := gitOut(dir, "diff", "--cached", "--name-only", "--relative", base, "--")
 	if err != nil {
 		return "", nil, fmt.Errorf("git diff --name-only failed: %s", strings.TrimSpace(changedText))
 	}
@@ -80,7 +86,7 @@ func worktreePatch(dir string) (string, []string, error) {
 			changed = append(changed, filepath.ToSlash(line))
 		}
 	}
-	patch, err := gitOut(dir, "diff", "--cached", "--binary", "--full-index")
+	patch, err := gitOut(dir, "diff", "--cached", "--binary", "--full-index", base, "--")
 	if err != nil {
 		return "", nil, fmt.Errorf("git diff failed: %s", strings.TrimSpace(patch))
 	}

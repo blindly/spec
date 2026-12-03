@@ -32,13 +32,16 @@ Addresses: REQ-004, REQ-005, REQ-006
 - The repository must be a clean git work tree; otherwise apply refuses
   before starting the agent.
 - Spec creates a temporary detached worktree at `HEAD`, runs the normal
-  apply prompt there, and removes the worktree afterward.
+  apply prompt there, and removes the worktree afterward. If worktree creation
+  fails partway through, spec removes the temporary path and its registration.
 - Outcome is judged in the temporary worktree by the existing rules: the
   target must reach `implemented`, and configured verification must pass
   there unless `--no-verify` is supplied.
 - On success, spec stages the temporary worktree's changes, extracts the
-  staged diff including binary patches and file modes, applies it to the
-  main working tree, then runs the normal coverage/drift review path.
+  aggregate diff against the original `HEAD`, and applies it to the main
+  working tree before running the normal coverage/drift review. This diff
+  combines committed and uncommitted agent changes, including binary patches
+  and file modes. The agent's commits stay outside the main branch history.
 - On agent failure, verification failure, patch failure, or an unmodified
   target, no temporary edits are applied. The temporary worktree is always
   removed.

@@ -1,8 +1,9 @@
 ---
+covers: worktree.go
 created: 2026-12-03
 id: TASK-003
 kind: bug
-status: accepted
+status: implemented
 title: Fix worktree apply edge cases
 type: task
 ---
@@ -42,14 +43,18 @@ requirement is expected.
 
 ## Acceptance Criteria
 
-- [ ] A worktree agent that commits its changes still produces a patch that
+- [x] A worktree agent that commits its changes still produces a patch that
       is imported into the main tree after successful verification.
-- [ ] Uncommitted and committed changes are handled consistently.
-- [ ] A failed `git worktree add` leaves no temporary directory or registered
+- [x] Uncommitted and committed changes are handled consistently.
+- [x] A failed `git worktree add` leaves no temporary directory or registered
       worktree behind.
-- [ ] Existing failed-apply isolation remains unchanged.
-- [ ] FEAT-059 describes the committed-agent behavior.
+- [x] Existing failed-apply isolation remains unchanged.
+- [x] FEAT-059 describes the committed-agent behavior.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Worktree apply captures the original HEAD and imports the aggregate verified
+diff, including committed and uncommitted agent changes. Failed worktree
+creation removes the temporary directory and Git registration. Regression
+tests cover committed-only and mixed edits, failed creation, and failed-apply
+isolation.
