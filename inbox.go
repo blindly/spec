@@ -85,12 +85,16 @@ func ideaNotes(body string) string {
 }
 
 // fillFirstSection puts notes into a template's first "## " section,
-// replacing its TODO placeholder line (or inserting after the heading).
-func fillFirstSection(tmpl, notes string) string {
+// optionally replacing its TODO placeholder line.
+func fillFirstSection(tmpl, notes string, replaceTODO bool) string {
 	lines := strings.Split(tmpl, "\n")
 	for i, line := range lines {
 		if !strings.HasPrefix(line, "## ") {
 			continue
+		}
+		if !replaceTODO {
+			lines[i] += "\n\n" + notes + "\n"
+			return strings.Join(lines, "\n")
 		}
 		for j := i + 1; j < len(lines) && !strings.HasPrefix(lines[j], "## "); j++ {
 			if strings.HasPrefix(strings.TrimSpace(lines[j]), "TODO") {
@@ -100,6 +104,9 @@ func fillFirstSection(tmpl, notes string) string {
 		}
 		rest := append([]string{"", notes}, lines[i+1:]...)
 		return strings.Join(append(lines[:i+1], rest...), "\n")
+	}
+	if !replaceTODO {
+		return strings.TrimRight(tmpl, "\r\n") + "\n\n" + notes + "\n"
 	}
 	return tmpl + "\n" + notes + "\n"
 }
@@ -125,9 +132,12 @@ func promoteIdea(st Store, id, typ string, force bool) (Spec, error) {
 	if !specTypes[typ] {
 		return Spec{}, fmt.Errorf("can't promote to %q (want project|feature|task|adr)", typ)
 	}
-	body := templateFor(typ, s.Title())
+	body, custom, err := st.specTemplate(typ, s.Title())
+	if err != nil {
+		return Spec{}, err
+	}
 	if notes := ideaNotes(s.Body); notes != "" {
-		body = fillFirstSection(body, notes)
+		body = fillFirstSection(body, notes, !custom)
 	}
 	extra := map[string][]string{"promoted_from": {s.ID()}}
 	if deps := s.Field("depends_on"); len(deps) > 0 {
@@ -515,7 +525,7 @@ func demoteSpec(st Store, id string) (Spec, error) {
 	}
 	body := templateFor("idea", s.Title())
 	if notes := specNotes(s.Body); notes != "" {
-		body = fillFirstSection(body, notes)
+		body = fillFirstSection(body, notes, true)
 	}
 	dir := filepath.Join(st.specPath(), typeDir("idea"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {

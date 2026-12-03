@@ -94,6 +94,28 @@ agent commands (`draft`, `bootstrap`, `refine`) only run if you configure
 or have an agent CLI installed; without one they fall back to offline
 heuristics (`refine` has no fallback and reports an error).
 
+## Repository templates
+
+Commit a Markdown template in `.spec/templates/` named `project.md`,
+`feature.md`, `task.md`, or `adr.md` to customize that spec type. Each missing template
+uses its built-in default. Use `{{.Title}}` to insert the spec title, for
+example `# {{.Title}}`. Spec generates the YAML frontmatter.
+
+CLI and web creation, feature drafting, and idea promotion use these
+templates. Promotion inserts idea notes at the start of the first
+level-two section, or appends them when the template has no such section.
+
+Keep the sections required by `spec validate` in your template:
+
+| Type | Required sections |
+|---|---|
+| Project | Overview, Requirements |
+| Feature | Summary, Design, Acceptance Criteria |
+| Task | Problem, Plan, Spec Impact, Acceptance Criteria, Outcome |
+| ADR | Context, Decision, Consequences |
+
+Feature specs also need an `Addresses:` line that references defined requirement IDs.
+
 ## Agent configuration
 
 Config is layered: `~/.config/spec/config.yml` (global, per-user) is read

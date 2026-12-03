@@ -91,8 +91,10 @@ Addresses: REQ-013, REQ-001
   promote errors and asks for a type.
 - It creates a new object of that type with the next id and the type's
   template. The idea's notes replace the `TODO` text of the template's
-  first section (Overview/Summary/Problem/Context). The new object gets
-  `promoted_from: IDEA-xxx` and status `draft`.
+  first section (Overview/Summary/Problem/Context) when using a built-in
+  template. Repository overrides follow FEAT-060 and retain their prompts
+  alongside the inserted notes. The new object gets `promoted_from: IDEA-xxx`
+  and status `draft`.
 - **The idea file is deleted.** Git keeps its history, and `promoted_from`
   links the new object back to it.
 - Any `depends_on` references to the idea in other specs are rewritten to

@@ -166,6 +166,17 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 - A spec's type is fixed at creation (it sets id prefix and directory);
   `spec validate` fails on mismatches. To change type, create a new spec.
 
+## Repository spec templates
+
+- Check `.spec/templates/` for `project.md`, `feature.md`, `task.md`, or
+  `adr.md`. Each file overrides its type independently for CLI and web
+  creation, feature drafting, and idea promotion.
+- Write the Markdown body without YAML frontmatter. Use `# {{.Title}}`
+  for the title and retain the sections required by `spec validate`.
+- A missing file uses the built-in template. Promotion inserts idea notes
+  at the start of the first level-two section in an override, or appends
+  them if there is no such section.
+
 ## Facts and credentials
 
 Credentials (tokens, keys, passwords) always go in `.spec/secrets.yml` —

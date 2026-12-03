@@ -172,7 +172,11 @@ func cmdNewWithKind(out, errOut io.Writer, specType, title, kind string) error {
 	if err != nil {
 		return err
 	}
-	s, err := st.Create(specType, title, templateFor(specType, title), extra)
+	body, _, err := st.specTemplate(specType, title)
+	if err != nil {
+		return err
+	}
+	s, err := st.Create(specType, title, body, extra)
 	if err != nil {
 		return err
 	}
@@ -1729,6 +1733,10 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 	if err != nil {
 		return err
 	}
+	template, custom, err := st.specTemplate("feature", title)
+	if err != nil {
+		return err
+	}
 	cfg := loadConfig(st.Root)
 	ag, aerr := resolveAgent(cfg)
 	if aerr != nil {
@@ -1736,7 +1744,7 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 	}
 	if ag != nil {
 		prompt := fmt.Sprintf(draftPromptFmt, title,
-			fmt.Sprintf(featureTemplate, title), repoContext(st, 50))
+			template, repoContext(st, 50))
 		fmt.Fprintf(out, "Drafting %q via %s…\n", title, ag.name)
 		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
@@ -1755,6 +1763,14 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 				return nil
 			}
 		}
+	}
+	if custom {
+		s, err := st.Create("feature", title, template, nil)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "Drafted", s.Path)
+		return nil
 	}
 	// Offline fallback: infer relevant requirements by matching
 	// title keywords against requirement text in project specs.

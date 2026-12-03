@@ -548,8 +548,13 @@ func webHandler(st Store, cfg Config, token string) http.Handler {
 				render(w, "error", `<p>Invalid type or empty title. Ideas are added from the <a href="/">inbox</a>.</p>`)
 				return
 			}
+			body, _, err := st.specTemplate(specType, title)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 			writeMu.Lock()
-			s, err := st.Create(specType, title, templateFor(specType, title), nil)
+			s, err := st.Create(specType, title, body, nil)
 			writeMu.Unlock()
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

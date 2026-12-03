@@ -3,6 +3,9 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 const projectTemplate = `# %s
@@ -110,6 +113,32 @@ func templateFor(specType, title string) string {
 	default:
 		return fmt.Sprintf(featureTemplate, title)
 	}
+}
+
+// specTemplate returns the rendered body and whether it came from the repository.
+func (st Store) specTemplate(specType, title string) (string, bool, error) {
+	if !specTypes[specType] {
+		return templateFor(specType, title), false, nil
+	}
+
+	path := filepath.Join(st.Root, ".spec", "templates", specType+".md")
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return templateFor(specType, title), false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read spec template %s: %w", path, err)
+	}
+	body := strings.TrimPrefix(string(data), "\uFEFF")
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return "", false, fmt.Errorf("spec template %s is empty", path)
+	}
+	firstLine, _, _ := strings.Cut(trimmed, "\n")
+	if strings.TrimSpace(firstLine) == "---" {
+		return "", false, fmt.Errorf("spec template %s must contain only the Markdown body", path)
+	}
+	return strings.ReplaceAll(body, "{{.Title}}", title), true, nil
 }
 
 const agentsTemplate = `# Agent instructions
