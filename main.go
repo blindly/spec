@@ -75,12 +75,15 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 			switch {
 			case a[i] == "--kind":
 				i++
-				if i >= len(a) {
+				if i >= len(a) || a[i] == "" {
 					return fmt.Errorf("--kind requires bug|refactor|migration|investigation|chore")
 				}
 				kind = a[i]
 			case strings.HasPrefix(a[i], "--kind="):
 				kind = strings.TrimPrefix(a[i], "--kind=")
+				if kind == "" {
+					return fmt.Errorf("--kind requires bug|refactor|migration|investigation|chore")
+				}
 			case strings.HasPrefix(a[i], "--"):
 				return fmt.Errorf("unknown flag %s", a[i])
 			default:

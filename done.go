@@ -101,8 +101,9 @@ func cmdDone(out, errOut io.Writer, args []string) error {
 func replaceMarkdownSection(body, section, content string) string {
 	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
 	start, end := -1, len(lines)
+	var fence markdownFence
 	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") {
+		if fence.contains(line) || !strings.HasPrefix(line, "## ") {
 			continue
 		}
 		name := strings.TrimSpace(line[3:])

@@ -142,17 +142,37 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
 
 func (s Spec) Sections() []string {
 	var out []string
-	inCode := false
+	var fence markdownFence
 	for _, line := range strings.Split(s.Body, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			inCode = !inCode
-			continue
-		}
-		if !inCode && strings.HasPrefix(line, "## ") {
+		if !fence.contains(line) && strings.HasPrefix(line, "## ") {
 			out = append(out, strings.TrimSpace(line[3:]))
 		}
 	}
 	return out
+}
+
+// markdownFence tracks the opening delimiter while scanning Markdown lines.
+type markdownFence string
+
+// contains reports whether the line is a fence delimiter or fenced content.
+func (f *markdownFence) contains(line string) bool {
+	line = strings.TrimSpace(line)
+	if *f != "" {
+		if strings.HasPrefix(line, string(*f)) && strings.Trim(line, string((*f)[0])) == "" {
+			*f = ""
+		}
+		return true
+	}
+	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
+		return false
+	}
+	delimiter := string(line[0])
+	info := strings.TrimLeft(line, delimiter)
+	if delimiter == "`" && strings.Contains(info, delimiter) {
+		return false
+	}
+	*f = markdownFence(line[:len(line)-len(info)])
+	return true
 }
 
 var nonAlphanum = regexp.MustCompile(`[^a-z0-9]+`)

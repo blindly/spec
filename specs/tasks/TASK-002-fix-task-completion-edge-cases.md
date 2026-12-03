@@ -1,8 +1,9 @@
 ---
+covers: done.go
 created: 2026-12-03
 id: TASK-002
 kind: bug
-status: accepted
+status: implemented
 title: Fix task completion edge cases
 type: task
 ---
@@ -40,14 +41,18 @@ fences as document sections. No new requirement is expected.
 
 ## Acceptance Criteria
 
-- [ ] `spec done --result` replaces only the real `## Outcome` section.
-- [ ] Fenced `## Outcome` examples do not become replacement targets.
-- [ ] Content and fenced blocks after Outcome are preserved.
-- [ ] `spec validate` rejects multiple task `kind` values.
-- [ ] `spec new task --kind=` reports a usage error rather than defaulting to
+- [x] `spec done --result` replaces only the real `## Outcome` section.
+- [x] Fenced `## Outcome` examples do not become replacement targets.
+- [x] Content and fenced blocks after Outcome are preserved.
+- [x] `spec validate` rejects multiple task `kind` values.
+- [x] `spec new task --kind=` reports a usage error rather than defaulting to
       `chore`.
-- [ ] FEAT-057 documents the singular `kind` contract.
+- [x] FEAT-057 documents the singular `kind` contract.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Outcome replacement now shares fence tracking with required-section validation.
+Task validation rejects multiple kinds, and `spec new task` reports an error for
+an explicitly empty `--kind`. Regression tests cover these cases, and FEAT-057
+documents the corrected behavior. All four repository verification checks
+passed.

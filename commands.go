@@ -1224,7 +1224,11 @@ func cmdValidate(out, errOut io.Writer) error {
 			fail("%s (%s): unknown status %q (valid for %s: %s)", rel, s.ID(), s.Status(), s.Type(), strings.Join(cfg.statusesFor(s.Type()), ", "))
 		}
 		if s.Type() == "task" {
-			for _, kind := range s.Field("kind") {
+			kinds := s.Field("kind")
+			if len(kinds) > 1 {
+				fail("%s (%s): task kind must have a single value", rel, s.ID())
+			}
+			for _, kind := range kinds {
 				if !validTaskKinds[kind] {
 					fail("%s (%s): unknown task kind %q (want bug|refactor|migration|investigation|chore)", rel, s.ID(), kind)
 				}

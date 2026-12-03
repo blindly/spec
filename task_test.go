@@ -276,6 +276,50 @@ func TestTaskDoneMetadata(t *testing.T) {
 	}
 }
 
+func TestTaskDoneReplacesOnlyOutcome(t *testing.T) {
+	st := setupRepo(t)
+	before := "# Fix parser\n\n## Problem\n\n```markdown\n## Outcome\nExample only\n```\n\n"
+	outcome := "## Outcome\n\nOld result\n\n~~~markdown\n## Not a section\n```\n~~~\n\n"
+	after := "## Notes\n\nKeep these notes.\n\n````markdown\n```\n## Outcome\n```\n````\n"
+	task, err := st.Create("task", "Fix parser", before+outcome+after, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdDone(io.Discard, io.Discard, []string{"--result", "fixed parser", task.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	want := "\n" + before + "## Outcome\n\nfixed parser\n\n" + after
+	if got := st.Get(task.ID()).Body; got != want {
+		t.Fatalf("unexpected task body:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestTaskRejectsMultipleKinds(t *testing.T) {
+	st := setupRepo(t)
+	if _, err := st.Create("task", "Fix parser", templateFor("task", "Fix parser"), map[string][]string{"kind": {"bug", "chore"}}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := cmdValidate(&out, io.Discard); err == nil || !strings.Contains(out.String(), "kind must have a single value") {
+		t.Fatalf("multiple kinds were not rejected: %v\n%s", err, &out)
+	}
+}
+
+func TestTaskRejectsEmptyKindFlag(t *testing.T) {
+	st := setupRepo(t)
+	for _, flag := range [][]string{{"--kind="}, {"--kind", ""}} {
+		args := append([]string{"task"}, flag...)
+		args = append(args, "Fix parser")
+		err := commands["new"](args, io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "--kind requires") {
+			t.Errorf("new with %q: got %v, want a --kind usage error", flag, err)
+		}
+	}
+	if st.Get("TASK-001") != nil {
+		t.Fatal("invalid flag created a task")
+	}
+}
+
 func TestTaskDoneValidationAndVerify(t *testing.T) {
 	st := setupRepo(t)
 	s := taskWithStatus(t, st, "Verify first", "accepted")

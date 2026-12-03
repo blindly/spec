@@ -28,11 +28,12 @@ Addresses: REQ-001, REQ-011, REQ-014
 
 ## Design
 
-- Task frontmatter supports `kind:` with the values `bug`, `refactor`,
-  `migration`, `investigation`, and `chore`. `spec new task` defaults to
-  `chore`; `spec new task --kind <kind> <title>` selects another kind.
-- `spec validate` rejects an invalid task kind and requires the `Outcome`
-  section on tasks.
+- When present, task frontmatter `kind:` specifies a single value from
+  `bug`, `refactor`, `migration`, `investigation`, or `chore`. `spec new task`
+  defaults to `chore` when `--kind` is omitted and reports a usage error
+  when the flag is explicitly empty.
+- `spec validate` rejects unknown or multiple task kinds and requires the
+  `Outcome` section on tasks.
 - The task template gains `## Outcome` for a short completion summary.
 - `spec done <TASK-id>...` accepts only non-archived tasks that are not
   already implemented. It sets:
@@ -40,9 +41,10 @@ Addresses: REQ-001, REQ-011, REQ-014
   - `completed: <today>`
   - `commit: <current git HEAD>` when the repository has one
   - `result: <text>` when `--result <text>` is supplied
-- `spec done` replaces the task's `## Outcome` placeholder/content with the
-  result text when supplied; otherwise it leaves existing outcome content
-  unchanged.
+- When a result is supplied, `spec done` replaces the content of the
+  `## Outcome` section and preserves subsequent sections. It ignores headings
+  inside fenced code blocks when locating section boundaries.
+- Without a result, `spec done` preserves the existing outcome content.
 - `--verify` runs the configured `verify:` commands before marking tasks
   done. If verification fails, no task status or metadata is changed.
 - Completed tasks retain existing presentation semantics: they leave the
