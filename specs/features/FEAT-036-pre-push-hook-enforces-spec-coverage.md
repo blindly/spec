@@ -5,7 +5,7 @@ id: FEAT-036
 status: implemented
 title: spec-managed pre-push hook enforces spec coverage
 type: feature
-verified: 313148990b1172827aaeb35634e46480a9c00b21
+verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 ---
 
 # spec-managed pre-push hook enforces spec coverage

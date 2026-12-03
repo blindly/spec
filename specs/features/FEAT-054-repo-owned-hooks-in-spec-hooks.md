@@ -1,11 +1,12 @@
 ---
+covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go]
 created: 2026-12-02
+depends_on: [FEAT-036, FEAT-053]
 id: FEAT-054
 status: implemented
 title: Repo-owned hooks in .spec/hooks
 type: feature
-depends_on: [FEAT-036, FEAT-053]
-covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go]
+verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 ---
 
 # Repo-owned hooks in .spec/hooks

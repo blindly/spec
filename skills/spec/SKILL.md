@@ -42,10 +42,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 3. **New behavior** → `spec new feature <title>` (or `spec draft feature
    <title>` for an LLM/heuristic draft) — specs are mandatory: no behavior
    change ships without a spec describing it. Set status
-   `proposed`/`accepted` per repo convention. Use `spec new task <title>`
-   for fixes, investigations, refactors, migrations, or chores. Record the problem, plan, spec impact, and acceptance criteria.
-   If the task changes behavior, create or update a PROJ/FEAT spec in the same
-   change. Completed tasks are execution history.
+   `proposed`/`accepted` per repo convention. Use `spec new task [--kind
+   bug|refactor|migration|investigation|chore] <title>` for fixes,
+   investigations, refactors, migrations, or chores. Record the problem,
+   plan, spec impact, acceptance criteria, and outcome. If the task changes
+   behavior, create or update a PROJ/FEAT spec in the same change. Use
+   `spec done [--result <text>] TASK-xxx` for work completed outside
+   `spec apply`; completed tasks are execution history.
    - code violates spec → use a spec-neutral task if you want a reviewed work item
    - spec is wrong/ambiguous → edit the spec, or `spec new adr` if it's a real
      decision
@@ -147,8 +150,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   reminders in your context are real repo obligations — do the task or
   flag it to the user, don't ignore it.
 - `spec apply <id>` runs the configured agent on an accepted/proposed project,
-  feature, or task. With no ids it targets accepted projects, features, and tasks and asks first (`--yes` to skip,
-  required when non-interactive). `spec apply --print` outputs the prompts.
+  feature, or task. With no ids it targets accepted projects, features, and
+  tasks and asks first (`--yes` to skip, required when non-interactive).
+  `spec apply --print` outputs the prompts; `spec apply --worktree <id>`
+  runs one target in a temporary clean git worktree and imports only a
+  successful diff.
+- `spec check` audits repository and user-level integrations; use
+  `--repo` or `--global` only when isolating which side is stale.
 - `spec accept <id>…` marks specs accepted — the human approval bare
   `spec apply` (no ids) consumes. Refine first, read the result, then
   accept; acceptance isn't something the agent does to its own output.

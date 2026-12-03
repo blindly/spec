@@ -252,6 +252,52 @@ func TestTaskCoverageIsExecutionHistory(t *testing.T) {
 	}
 }
 
+func TestTaskDoneMetadata(t *testing.T) {
+	st := setupRepo(t)
+	if err := cmdNewWithKind(io.Discard, io.Discard, "task", "Fix parser", "bug"); err != nil {
+		t.Fatal(err)
+	}
+	s := st.Get("TASK-001")
+	if got := metaGet(s.Meta, "kind", ""); got != "bug" {
+		t.Fatalf("kind = %q", got)
+	}
+	var out bytes.Buffer
+	if err := cmdDone(&out, io.Discard, []string{"--result", "fixed malformed covers", s.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	done := st.Get(s.ID())
+	if done.Status() != "implemented" || metaGet(done.Meta, "completed", "") == "" ||
+		metaGet(done.Meta, "result", "") != "fixed malformed covers" ||
+		!strings.Contains(done.Body, "## Outcome\n\nfixed malformed covers") {
+		t.Fatalf("done metadata/body incorrect: %+v\n%s", done.Meta, done.Body)
+	}
+	if err := cmdDone(io.Discard, io.Discard, []string{done.ID()}); err != nil {
+		t.Fatalf("already-done task should be reported but not fail: %v", err)
+	}
+}
+
+func TestTaskDoneValidationAndVerify(t *testing.T) {
+	st := setupRepo(t)
+	s := taskWithStatus(t, st, "Verify first", "accepted")
+	writeFile(t, st, ".spec/config.yml", "verify: [false]\n")
+	var out bytes.Buffer
+	if err := cmdDone(&out, &out, []string{"--verify", s.ID()}); err == nil {
+		t.Fatal("failed verify did not stop spec done")
+	}
+	if got := st.Get(s.ID()); got.Status() != "accepted" || metaGet(got.Meta, "completed", "") != "" {
+		t.Fatalf("failed verify changed task: %+v", got.Meta)
+	}
+	meta := copyMeta(s.Meta)
+	meta["kind"] = []string{"mystery"}
+	if err := writeFileAtomic(s.Path, []byte(dumpFrontmatter(meta, s.Body)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := cmdValidate(&out, io.Discard); err == nil || !strings.Contains(out.String(), `unknown task kind "mystery"`) {
+		t.Fatalf("invalid kind not rejected: %v\n%s", err, &out)
+	}
+}
+
 func TestTaskCompletion(t *testing.T) {
 	for _, shell := range []string{"bash", "zsh", "fish"} {
 		var script bytes.Buffer
@@ -265,6 +311,11 @@ func TestTaskCompletion(t *testing.T) {
 	for _, kind := range []string{"spec-type", "promotable-type"} {
 		if !containsStr(completeCandidates(kind), "task") {
 			t.Errorf("%s omitted task", kind)
+		}
+	}
+	for _, kind := range []string{"bug", "refactor", "migration", "investigation", "chore"} {
+		if !containsStr(completeCandidates("task-kind"), kind) {
+			t.Errorf("task-kind omitted %s", kind)
 		}
 	}
 	if containsStr(completeCandidates("promotable-type"), "idea") || containsStr(completeCandidates("promotable-type"), "imported") {

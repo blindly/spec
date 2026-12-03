@@ -10,6 +10,32 @@ import (
 	"testing"
 )
 
+func TestCheckScopes(t *testing.T) {
+	st := setupRepo(t)
+	home, _ := os.UserHomeDir()
+	installed := home + "/.claude/skills/spec/SKILL.md"
+	data, err := os.ReadFile(installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(installed, append(data, '\n', 's', 't', 'a', 'l', 'e'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := cmdCheckArgs(&out, io.Discard, []string{"--repo"}); err != nil {
+		t.Fatalf("repo scope should ignore stale global skill: %v\n%s", err, &out)
+	}
+	out.Reset()
+	if err := cmdCheckArgs(&out, io.Discard, []string{"--global"}); err == nil || !strings.Contains(out.String(), "stale") {
+		t.Fatalf("global scope missed stale skill: %v\n%s", err, &out)
+	}
+	out.Reset()
+	if err := cmdCheckArgs(&out, io.Discard, []string{"--repo", "--global"}); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("conflicting scopes accepted: %v", err)
+	}
+	_ = st
+}
+
 func TestSecretFactCommands(t *testing.T) {
 	st := setupRepo(t)
 	run := func(args ...string) string {

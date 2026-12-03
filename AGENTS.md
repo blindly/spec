@@ -10,9 +10,11 @@ This repository uses spec for spec-driven development.
 - Run spec check to validate specs and spec verify to run configured checks.
 - When implementing a spec, update its frontmatter status to implemented.
 - Use tasks (TASK-xxx) for fixes, investigations, refactors, migrations, and
-  chores. Record the intended Spec Impact before execution. Behavior-changing
-  tasks require a PROJ/FEAT update in the same change. Completed tasks are
-  execution history. Keep living specs accurate as behavior changes.
+  chores; classify them with kind: bug|refactor|migration|investigation|chore.
+  Record the intended Spec Impact before execution. Behavior-changing tasks
+  require a PROJ/FEAT update in the same change. Use `spec done` for work
+  completed outside `spec apply`; completed tasks are execution history.
+  Keep living specs accurate as behavior changes.
 - Run spec drift to find specs whose covered code changed since they were
   last updated; fix them, or spec verified <id> if still accurate. Never
   remove covers: entries to silence a drift flag — covers list what the

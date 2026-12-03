@@ -230,9 +230,11 @@ spec discard <IDEA-id>
 spec archive <id>...              # deprecated/rejected specs, discarded ideas → specs/archive/
 spec unarchive <id>...
 spec new feature <title>
+spec new task [--kind bug|refactor|migration|investigation|chore] <title>
+spec done [--verify] [--result <text>] <TASK-id>...
 spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
-spec check      # audit {fact:key} references; warn about drift
+spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
 spec drift [--review]             # specs whose covered code changed since they were updated
 spec covers [--infer]             # files each spec covers (infer from git history)
 spec verified <id>                # mark a spec checked and accurate
@@ -254,7 +256,8 @@ spec sync [--force]               # canonical repo integration sync: skills, poi
 spec apply <id> # run the configured agent to implement a spec
 spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
-                # --print outputs prompts · --no-verify skips verify
+                # --print outputs prompts · --worktree isolates one target
+                # --no-verify skips verify
 spec verify     # run verify: commands from .spec/config.yml
 spec build      # run build: commands (plain argv, no shell)
 spec deploy     # run deploy: pipeline — stops on first failure
@@ -287,9 +290,12 @@ var commandDocs = []commandDoc{
 	{"discard", `  spec discard <id>...               Mark ideas as discarded`},
 	{"archive", `  spec archive <id>... [--force]     Move deprecated/rejected specs, implemented tasks, and discarded ideas to specs/archive/`},
 	{"unarchive", `  spec unarchive <id>...             Move archived specs back`},
-	{"new", `  spec new <project|feature|task|adr|idea> <title>   Create a specification, task, or idea
-                                       Use tasks for fixes, investigations, refactors, migrations, and chores.
-                                       Behavior-changing tasks require a PROJ/FEAT update.`},
+	{"new", `  spec new <project|feature|task|adr|idea> [--kind <kind>] <title>   Create a specification,
+                                       task, or idea. Tasks default to kind: chore; --kind accepts
+                                       bug|refactor|migration|investigation|chore. Behavior-changing
+                                       tasks require a PROJ/FEAT update.`},
+	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
+                                       recording completed/commit metadata and an optional Outcome`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
 	{"import", `  spec import <file>                 Import existing documentation`},
 	{"analyze", `  spec analyze                       Analyze repository`},
@@ -313,7 +319,9 @@ var commandDocs = []commandDoc{
                                        --print outputs prompts · --yes skips confirmation (and applies
                                        stale-verdict spec rewrites without prompting)
                                        --no-verify skips verify · --no-review skips the post-apply
-                                       drift review of other affected specs · --force overrides eligibility for typed objects`},
+                                       drift review of other affected specs · --worktree runs one
+                                       explicit target in a temporary clean git worktree and imports
+                                       only a successful diff · --force overrides eligibility`},
 	{"role", `  spec role [edit|refine|adopt]      Show/edit/refine the effective role (.spec/role.md or persona);
                                        adopt copies the active persona into .spec/role.md`},
 	{"persona", `  spec persona [new|edit|refine <name>|use <name|none>|view [name]]   Manage the shared
@@ -351,7 +359,8 @@ var commandDocs = []commandDoc{
 	{"fact", `  spec fact [list|get <key>|set [--secret] <key> <value>|unset <key>|discover [--yes]]     Manage public and secret project facts`},
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
-	{"check", `  spec check                         Audit facts, secrets, skill installs, and drift`},
+	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, and skill installs;
+                                       --repo limits to repository state, --global to user skills`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},

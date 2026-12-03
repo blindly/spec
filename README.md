@@ -12,11 +12,14 @@ go build -o spec .
 
 ## Tasks and feature specs
 
-Use `spec new task "Fix validate panic"` for a bug fix, investigation, refactor,
-migration, or chore. Tasks live in `specs/tasks/` as `TASK-xxx` records with a
-Problem, Plan, Spec Impact, and Acceptance Criteria. Refine and accept a task
+Use `spec new task --kind bug "Fix validate panic"` for a bug fix,
+investigation, refactor, migration, or chore (the default kind is `chore`).
+Tasks live in `specs/tasks/` as `TASK-xxx` records with Problem, Plan, Spec
+Impact, Acceptance Criteria, and Outcome sections. Refine and accept a task
 before adding it to the approved execution queue, or apply a proposed task
-explicitly with `spec apply TASK-xxx`.
+explicitly with `spec apply TASK-xxx`. For work completed outside the agent,
+`spec done --result "fixed malformed input" TASK-xxx` marks the task
+implemented and records completion metadata.
 
 Use project and feature specs to describe durable behavior. For spec-neutral
 work, say so in the task's Spec Impact. If a task changes behavior, create
@@ -35,7 +38,8 @@ remain searchable execution history and can be archived without force.
 | `spec discard <IDEA-id>…` | Mark ideas discarded (kept, hidden in the inbox) |
 | `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) plus discarded ideas and implemented tasks to `specs/archive/<type dir>/`, stamped `archived:`. Implemented project and feature specs need `--force` by default. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
 | `spec unarchive <id>…` | Move archived specs back |
-| `spec new project\|feature\|task\|adr\|idea <title>` | Create a specification, task, or idea |
+| `spec new project\|feature\|task\|adr\|idea [--kind <kind>] <title>` | Create a specification, task, or idea; task kinds are `bug`, `refactor`, `migration`, `investigation`, `chore` |
+| `spec done [--verify] [--result <text>] <TASK-id>…` | Mark human-completed tasks implemented, recording `completed:`, `commit:`, optional `result:`, and the Outcome section |
 | `spec bootstrap` | Generate a project spec from an existing repo |
 | `spec import <file>` | Import existing documentation |
 | `spec analyze` | Analyze the repository |
@@ -49,7 +53,7 @@ remain searchable execution history and can be archived without force.
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
 | `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and offers to promote; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
 | `spec accept <id>…` | Mark specs `accepted` — the human approval that lets bare `spec apply` (no ids) run them |
-| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--force] [id…]` | Run the configured agent to implement specs. Named project, feature, and task ids may be accepted or proposed. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s) |
+| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Named project, feature, and task ids may be accepted or proposed. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s); `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps` prints just the `In flight:` queue of specs not yet done |
 | `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
@@ -58,7 +62,7 @@ remain searchable execution history and can be archived without force.
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |
 | `spec fact [list\|get\|set\|unset\|discover [--yes]]` | Manage public and secret project facts (`set --secret <key> <value>`) |
 | `spec remind [list\|add <title> --every <period> [--spec <id>]\|done <id>\|remove <id>]` | Track recurring obligations in `.spec/reminders.yml` (`--every`: `7d`, `30d`, … or `weekly`/`monthly`/`quarterly`/`yearly`); `spec status`/`spec check` and agent prompts surface due items |
-| `spec check` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks and drift |
+| `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks and drift; scope to repository state or user-level skills when needed |
 | `spec drift [--review [--yes]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation. Needs git |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec. `spec apply` records covers automatically |
 | `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the built-in `spec` skill), plus `local` dirs spec didn't install |

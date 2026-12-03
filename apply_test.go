@@ -27,6 +27,7 @@ case " $FAKE_IMPLEMENT " in *" $id "*)
     sed 's/^status: .*/status: implemented/' "$f" > "$f.t" && mv "$f.t" "$f"
   done;;
 esac
+[ -n "$FAKE_WRITE" ] && printf 'fake agent change\n' > "$FAKE_WRITE"
 echo "fake agent worked on $id"
 [ -n "$FAKE_SLEEP" ] && exec sleep "$FAKE_SLEEP"
 exit ${FAKE_EXIT:-0}
@@ -199,5 +200,65 @@ func TestApplyMultipleTargetsContinueAndSummarize(t *testing.T) {
 	sum := out[strings.Index(out, "Summary:"):]
 	if !strings.Contains(sum, a+"   not implemented") || !strings.Contains(sum, b+"   implemented") {
 		t.Fatalf("bad summary:\n%s", sum)
+	}
+}
+
+func TestApplyWorktreeSuccess(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s, err := st.Create("task", "Fix parser", templateFor("task", "Fix parser"), map[string][]string{"status": {"accepted"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeApplyAgent(t, st, "verify: [sh verify.sh]\n")
+	writeFile(t, st, "verify.sh", "#!/bin/sh\npwd > \"$VERIFY_OUT\"\n")
+	os.Chmod(filepath.Join(st.Root, "verify.sh"), 0o755)
+	commit("setup worktree apply")
+	verifyOut := filepath.Join(t.TempDir(), "verify-root")
+	t.Setenv("VERIFY_OUT", verifyOut)
+	t.Setenv("FAKE_IMPLEMENT", s.ID())
+	t.Setenv("FAKE_WRITE", "worktree-change.txt")
+	out, err := runApply([]string{s.ID()}, applyOpts{Worktree: true}, "")
+	if err != nil || !strings.Contains(out, "implemented") {
+		t.Fatalf("worktree apply failed: %v\n%s", err, out)
+	}
+	if st.Get(s.ID()).Status() != "implemented" {
+		t.Fatal("worktree spec change was not applied")
+	}
+	if data, err := os.ReadFile(filepath.Join(st.Root, "worktree-change.txt")); err != nil || string(data) != "fake agent change\n" {
+		t.Fatalf("worktree code change was not applied: %v %q", err, data)
+	}
+	root, err := os.ReadFile(verifyOut)
+	if err != nil || strings.TrimSpace(string(root)) == st.Root {
+		t.Fatalf("verify ran outside the temporary worktree: %q, %v", root, err)
+	}
+	if list := mustGit(st.Root, "worktree", "list", "--porcelain"); strings.Count(list, "worktree ") != 1 {
+		t.Fatalf("temporary worktree left behind:\n%s", list)
+	}
+}
+
+func TestApplyWorktreeFailureAndEligibility(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s, err := st.Create("task", "Try fix", templateFor("task", "Try fix"), map[string][]string{"status": {"accepted"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeApplyAgent(t, st, "")
+	commit("setup failed worktree apply")
+	t.Setenv("FAKE_WRITE", "discarded.txt")
+	out, err := runApply([]string{s.ID()}, applyOpts{Worktree: true}, "")
+	if err == nil || !strings.Contains(out, "not implemented") {
+		t.Fatalf("failed worktree apply outcome: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "discarded.txt")); !os.IsNotExist(err) {
+		t.Fatal("failed worktree change reached the main tree")
+	}
+	writeFile(t, st, "README.md", "dirty\n")
+	if out, err := runApply([]string{s.ID()}, applyOpts{Worktree: true}, ""); err == nil || !strings.Contains(out, "clean git work tree") {
+		t.Fatalf("dirty repo did not refuse worktree apply: %v\n%s", err, out)
+	}
+	if _, err := runApply(nil, applyOpts{Worktree: true, Yes: true}, ""); err == nil || !strings.Contains(err.Error(), "exactly one") {
+		t.Fatalf("bare worktree apply did not refuse: %v", err)
 	}
 }

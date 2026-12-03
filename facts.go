@@ -276,84 +276,123 @@ func cmdFact(out, errOut io.Writer, args []string) error {
 	return nil
 }
 
+type checkScope int
+
+const (
+	checkAll checkScope = iota
+	checkRepo
+	checkGlobal
+)
+
 // cmdCheck audits fact references, possible secret leaks, reminders, and drift.
 func cmdCheck(out, errOut io.Writer) error {
+	return cmdCheckScoped(out, errOut, checkAll)
+}
+
+// cmdCheckArgs parses `spec check [--repo|--global]` (FEAT-058).
+func cmdCheckArgs(out, errOut io.Writer, args []string) error {
+	scope := checkAll
+	for _, arg := range args {
+		switch arg {
+		case "--repo":
+			if scope == checkGlobal {
+				return fmt.Errorf("--repo and --global are mutually exclusive")
+			}
+			scope = checkRepo
+		case "--global":
+			if scope == checkRepo {
+				return fmt.Errorf("--repo and --global are mutually exclusive")
+			}
+			scope = checkGlobal
+		default:
+			return fmt.Errorf("usage: spec check [--repo|--global]")
+		}
+	}
+	return cmdCheckScoped(out, errOut, scope)
+}
+
+func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
-	problems := checkFacts(st, out)
-	// reminders (FEAT-023): warn on due entries and misconfig, never fail
-	now := time.Now()
-	for _, r := range loadReminders(st.Root) {
-		if !validEvery(r.Every) {
-			fmt.Fprintf(out, "WARN  reminder %q has an invalid cadence %q\n", r.ID, r.Every)
-		}
-		if r.Spec != "" && st.Get(r.Spec) == nil {
-			fmt.Fprintf(out, "WARN  reminder %q references unknown spec %s\n", r.ID, r.Spec)
-		}
-		if r.Due(now) {
-			fmt.Fprintf(out, "WARN  reminder %q is due (%s)\n", r.ID, r.Title)
+	problems := 0
+	if scope != checkGlobal {
+		problems += checkFacts(st, out)
+		// reminders (FEAT-023): warn on due entries and misconfig, never fail
+		now := time.Now()
+		for _, r := range loadReminders(st.Root) {
+			if !validEvery(r.Every) {
+				fmt.Fprintf(out, "WARN  reminder %q has an invalid cadence %q\n", r.ID, r.Every)
+			}
+			if r.Spec != "" && st.Get(r.Spec) == nil {
+				fmt.Fprintf(out, "WARN  reminder %q references unknown spec %s\n", r.ID, r.Spec)
+			}
+			if r.Due(now) {
+				fmt.Fprintf(out, "WARN  reminder %q is due (%s)\n", r.ID, r.Title)
+			}
 		}
 	}
 	// skills (FEAT-031): a stale or missing install means the harness
 	// reads outdated guidance — fail like `spec skill` does
-	problems += checkSkillInstalls(st, out)
-	// spec hooks (FEAT-036, FEAT-054): disabled, missing, outdated, or
-	// unmanaged hooks all mean the resolved hook set isn't active — warn, never fail
-	activeHooksDir := ""
-	if info, ok := resolveGitHooksDir(st.Root); ok {
-		if info.Disabled {
-			fmt.Fprintf(out, "WARN  git hooks disabled by core.hooksPath=%s — spec hook enforcement inactive in this environment\n", info.Raw)
-		} else {
-			dir := info.Dir
-			activeHooksDir = dir
-			hooksDirIsSource := specHookDirIsSource(st.Root, dir)
-			if hooksDirIsSource {
-				fmt.Fprintln(out, "WARN  git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
-			}
-			hooks, ignored := resolveSpecHooks(st.Root)
-			manifest := loadSpecHookManifest(dir)
-			for _, name := range ignored {
-				fmt.Fprintf(out, "WARN  .spec/hooks/%s ignored — not a git hook filename\n", name)
-			}
-			for _, h := range hooks {
-				if h.sourceKind == "repo" && !knownGitHookNames[h.name] {
-					fmt.Fprintf(out, "WARN  .spec/hooks/%s is not a recognized git hook name — git may not invoke it\n", h.name)
+	problems += checkSkillInstallsScoped(st, out, scope)
+	if scope != checkGlobal {
+		// spec hooks (FEAT-036, FEAT-054): disabled, missing, outdated, or
+		// unmanaged hooks all mean the resolved hook set isn't active — warn, never fail
+		activeHooksDir := ""
+		if info, ok := resolveGitHooksDir(st.Root); ok {
+			if info.Disabled {
+				fmt.Fprintf(out, "WARN  git hooks disabled by core.hooksPath=%s — spec hook enforcement inactive in this environment\n", info.Raw)
+			} else {
+				dir := info.Dir
+				activeHooksDir = dir
+				hooksDirIsSource := specHookDirIsSource(st.Root, dir)
+				if hooksDirIsSource {
+					fmt.Fprintln(out, "WARN  git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
 				}
-				if h.sourceKind == "repo" {
-					payload := string(h.payload)
-					switch h.name {
-					case "pre-push":
-						if !strings.Contains(payload, "spec hook pre-push") {
-							fmt.Fprintln(out, "WARN  .spec/hooks/pre-push replaces the coverage hook without invoking 'spec hook pre-push'")
-						}
-					case "pre-commit":
-						if !strings.Contains(payload, "spec precheck") {
-							fmt.Fprintln(out, "WARN  .spec/hooks/pre-commit replaces the pre_commit hook without invoking 'spec precheck'")
-						}
-					case "commit-msg":
-						if !strings.Contains(payload, "spec hook commit-msg") {
-							fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the advisory hook without invoking 'spec hook commit-msg'")
+				hooks, ignored := resolveSpecHooks(st.Root)
+				manifest := loadSpecHookManifest(dir)
+				for _, name := range ignored {
+					fmt.Fprintf(out, "WARN  .spec/hooks/%s ignored — not a git hook filename\n", name)
+				}
+				for _, h := range hooks {
+					if h.sourceKind == "repo" && !knownGitHookNames[h.name] {
+						fmt.Fprintf(out, "WARN  .spec/hooks/%s is not a recognized git hook name — git may not invoke it\n", h.name)
+					}
+					if h.sourceKind == "repo" {
+						payload := string(h.payload)
+						switch h.name {
+						case "pre-push":
+							if !strings.Contains(payload, "spec hook pre-push") {
+								fmt.Fprintln(out, "WARN  .spec/hooks/pre-push replaces the coverage hook without invoking 'spec hook pre-push'")
+							}
+						case "pre-commit":
+							if !strings.Contains(payload, "spec precheck") {
+								fmt.Fprintln(out, "WARN  .spec/hooks/pre-commit replaces the pre_commit hook without invoking 'spec precheck'")
+							}
+						case "commit-msg":
+							if !strings.Contains(payload, "spec hook commit-msg") {
+								fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the advisory hook without invoking 'spec hook commit-msg'")
+							}
 						}
 					}
-				}
-				if !hooksDirIsSource {
-					if s := hookFileState(dir, h.name, h.payload, manifest.Hooks); s != "installed" {
-						fmt.Fprintf(out, "WARN  %s hook %s — 'spec sync' installs/refreshes\n", h.name, s)
+					if !hooksDirIsSource {
+						if s := hookFileState(dir, h.name, h.payload, manifest.Hooks); s != "installed" {
+							fmt.Fprintf(out, "WARN  %s hook %s — 'spec sync' installs/refreshes\n", h.name, s)
+						}
 					}
 				}
 			}
 		}
-	}
-	if dir := accidentalNullHookOutput(st.Root, activeHooksDir); dir != "" {
-		fmt.Fprintf(out, "WARN  %s contains accidental spec-generated hook output from the null-hooksPath bug — remove it manually after inspection\n", dir)
-	}
-	// drift (FEAT-012): warn, never fail
-	if g := loadGit(st.Root); g != nil {
-		stale, _ := g.systemDrift(st, loadConfig(st.Root))
-		for _, d := range stale {
-			fmt.Fprintf(out, "WARN  %s may be stale: %s changed since it was last updated (spec drift)\n", d.Spec.ID(), strings.Join(d.Files, ", "))
+		if dir := accidentalNullHookOutput(st.Root, activeHooksDir); dir != "" {
+			fmt.Fprintf(out, "WARN  %s contains accidental spec-generated hook output from the null-hooksPath bug — remove it manually after inspection\n", dir)
+		}
+		// drift (FEAT-012): warn, never fail
+		if g := loadGit(st.Root); g != nil {
+			stale, _ := g.systemDrift(st, loadConfig(st.Root))
+			for _, d := range stale {
+				fmt.Fprintf(out, "WARN  %s may be stale: %s changed since it was last updated (spec drift)\n", d.Spec.ID(), strings.Join(d.Files, ", "))
+			}
 		}
 	}
 	if problems > 0 {

@@ -2,7 +2,7 @@
 covers: [suggest.go, suggest_test.go, commands.go, help.go, completion.go, README.md]
 created: 2026-12-01
 id: FEAT-051
-status: accepted
+status: implemented
 title: spec config suggest — repo-detected config entries
 type: feature
 ---

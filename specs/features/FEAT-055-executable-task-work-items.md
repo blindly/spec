@@ -87,16 +87,24 @@ Addresses: REQ-001, REQ-004, REQ-005, REQ-011, REQ-013
   ## Acceptance Criteria
 
   - [x] TODO
+
+  ## Outcome
+
+  TODO: record what changed when the task is done.
   ```
 
 - Required sections for validation are `Problem`, `Plan`, `Spec Impact`,
-  and `Acceptance Criteria`. Additional sections such as `Evidence` or
-  `Context` are allowed but not required.
+  `Acceptance Criteria`, and `Outcome`. Additional sections such as
+  `Evidence` or `Context` are allowed but not required.
 - Tasks reuse the configured non-idea statuses. `draft` and `proposed`
   represent planning, `accepted` means human-approved for execution, and
   `implemented` means the work completed. `deprecated`/`rejected` remain
   the configured terminal statuses for abandoned or invalid tasks. No
   task-specific status configuration is introduced.
+- Task frontmatter carries `kind:` (`bug`, `refactor`, `migration`,
+  `investigation`, or `chore`) to classify the work; `spec done` records
+  `completed:`, `commit:`, and optional `result:` metadata for human-run
+  completions (FEAT-057).
 - `depends_on` continues to express dependencies between objects and is
   validated normally. Tasks do not use an `Addresses:` line and never
   satisfy project requirements in `spec trace`.
@@ -186,9 +194,9 @@ a PROJ/FEAT update.
 ## Acceptance Criteria
 
 - [x] `spec new task "Fix validate panic"` creates `specs/tasks/TASK-xxx-…`
-      with the required `Problem`, `Plan`, `Spec Impact`, and
-      `Acceptance Criteria` sections; validate accepts a well-formed task
-      and rejects wrong prefix/directory/missing sections.
+      with the required `Problem`, `Plan`, `Spec Impact`,
+      `Acceptance Criteria`, and `Outcome` sections; validate accepts a
+      well-formed task and rejects wrong prefix/directory/missing sections.
 - [x] `spec promote <IDEA-id> task` works, refinement can suggest `task`
       for bug/fix/refactor/investigation ideas, and non-implemented tasks
       can be demoted through the existing inbox flow.

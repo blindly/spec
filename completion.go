@@ -28,14 +28,14 @@ var completionTable = map[string]cmdComp{
 	"ls":         {flags: []string{"--all", "-a", "--paths"}},
 	"list":       {flags: []string{"--all", "-a", "--paths"}},
 	"inbox":      {flags: []string{"--all", "-a", "--paths"}},
-	"new":        {args: []string{"spec-type"}},
+	"new":        {flags: []string{"--kind"}, flagArgs: map[string]string{"--kind": "task-kind"}, args: []string{"spec-type"}},
 	"promote":    {flags: []string{"--force"}, args: []string{"spec-id", "promotable-type"}},
 	"discard":    {args: []string{"spec-id"}},
 	"archive":    {flags: []string{"--force"}, args: []string{"spec-id"}},
 	"unarchive":  {args: []string{"spec-id"}},
 	"edit":       {args: []string{"spec-id"}},
 	"refine":     {flags: []string{"--force"}, args: []string{"spec-id"}},
-	"apply": {flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review"},
+	"apply": {flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
 	"drift":    {flags: []string{"--review", "--yes"}, args: []string{"spec-id"}},
 	"covers":   {flags: []string{"--infer"}, args: []string{"spec-id"}},
@@ -81,12 +81,13 @@ var completionTable = map[string]cmdComp{
 	// no completions beyond the command name — listed so the table
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
-	"status": {}, "ps": {}, "check": {}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
+	"status": {}, "ps": {}, "check": {flags: []string{"--repo", "--global"}}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
 	"sync":     {flags: []string{"--global", "--force", "--quiet"}},
 	"migrate":  {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},
 	"demote":  {args: []string{"spec-id"}},
 	"accept":  {args: []string{"spec-id"}},
+	"done":    {flags: []string{"--verify", "--result"}, flagArgs: map[string]string{"--result": "shell-cmd"}, args: []string{"spec-id"}},
 	"commit":  {flags: []string{"-m", "--exempt", "--agent", "--no-agent", "--no-check", "--verify"}},
 	"release": {flags: []string{"--major"}},
 	"update":  {flags: []string{"--verbose", "-v"}},
@@ -125,6 +126,13 @@ func completeCandidates(kind string) []string {
 		}
 		sort.Strings(t)
 		return t
+	case "task-kind":
+		kinds := make([]string, 0, len(validTaskKinds))
+		for k := range validTaskKinds {
+			kinds = append(kinds, k)
+		}
+		sort.Strings(kinds)
+		return kinds
 	case "config-scope":
 		return []string{"global", "repo"}
 	case "migrate-name":

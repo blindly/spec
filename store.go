@@ -26,6 +26,11 @@ var prefixes = map[string]string{
 // validTypes are the types users can create with spec new / the web form.
 var validTypes = map[string]bool{"project": true, "feature": true, "task": true, "adr": true, "idea": true}
 
+// validTaskKinds classify executable work without changing its lifecycle.
+var validTaskKinds = map[string]bool{
+	"bug": true, "refactor": true, "migration": true, "investigation": true, "chore": true,
+}
+
 // specTypes are the typed objects an idea can be promoted to (and that
 // refine may suggest).
 var specTypes = map[string]bool{"project": true, "feature": true, "task": true, "adr": true}
@@ -324,6 +329,9 @@ func (st Store) Create(specType, title, body string, extra map[string][]string) 
 	}
 	for k, v := range extra {
 		meta[k] = v
+	}
+	if specType == "task" && len(meta["kind"]) == 0 {
+		meta["kind"] = []string{"chore"}
 	}
 	body = substituteFacts(body, st.Root)
 	path := filepath.Join(dir, id+"-"+slugify(title)+".md")

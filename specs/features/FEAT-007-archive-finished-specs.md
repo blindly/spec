@@ -6,7 +6,7 @@ id: FEAT-007
 status: implemented
 title: Archive finished specs
 type: feature
-verified: cbc841f0916fbfd44c8ca3369c829adb54a64fbb
+verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 ---
 
 # Archive finished specs

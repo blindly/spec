@@ -5,7 +5,7 @@ id: FEAT-005
 status: implemented
 title: Atomic spec writes
 type: feature
-verified: b5118daef79c554c135aca9589f53bd2bbdfd8ac
+verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 ---
 
 # Atomic spec writes

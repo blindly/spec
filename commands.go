@@ -149,14 +149,30 @@ func ensureGitignore(root string, targets []string) error {
 }
 
 func cmdNew(out, errOut io.Writer, specType, title string) error {
+	return cmdNewWithKind(out, errOut, specType, title, "")
+}
+
+func cmdNewWithKind(out, errOut io.Writer, specType, title, kind string) error {
 	if !validTypes[specType] {
 		return fmt.Errorf("unknown spec type %q (want project|feature|task|adr|idea)", specType)
+	}
+	var extra map[string][]string
+	if specType == "task" {
+		if kind == "" {
+			kind = "chore"
+		}
+		if !validTaskKinds[kind] {
+			return fmt.Errorf("unknown task kind %q (want bug|refactor|migration|investigation|chore)", kind)
+		}
+		extra = map[string][]string{"kind": {kind}}
+	} else if kind != "" {
+		return fmt.Errorf("--kind only applies to task specs")
 	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
-	s, err := st.Create(specType, title, templateFor(specType, title), nil)
+	s, err := st.Create(specType, title, templateFor(specType, title), extra)
 	if err != nil {
 		return err
 	}
@@ -1207,6 +1223,13 @@ func cmdValidate(out, errOut io.Writer) error {
 		if !cfg.validStatusFor(s.Type(), s.Status()) {
 			fail("%s (%s): unknown status %q (valid for %s: %s)", rel, s.ID(), s.Status(), s.Type(), strings.Join(cfg.statusesFor(s.Type()), ", "))
 		}
+		if s.Type() == "task" {
+			for _, kind := range s.Field("kind") {
+				if !validTaskKinds[kind] {
+					fail("%s (%s): unknown task kind %q (want bug|refactor|migration|investigation|chore)", rel, s.ID(), kind)
+				}
+			}
+		}
 		for _, sec := range requiredSections[s.Type()] {
 			found := false
 			for _, have := range s.Sections() {
@@ -1486,6 +1509,7 @@ type applyOpts struct {
 	Yes      bool // skip the confirmation for implicit (no-id) runs
 	NoVerify bool // skip verify commands after an agent run
 	NoReview bool // skip the post-apply drift review of other affected specs
+	Worktree bool // run one explicit target in a temporary git worktree
 }
 
 // stdinIsTerminal reports whether stdin is interactive; a var so tests can
@@ -1528,6 +1552,14 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 				return fmt.Errorf("%s is %s (type %s) — apply targets accepted/proposed projects, features, or tasks (use --force to override)", s.ID(), s.Status(), s.Type())
 			}
 			targets = append(targets, *s)
+		}
+	}
+	if opts.Worktree {
+		if opts.Print {
+			return fmt.Errorf("--worktree cannot be combined with --print")
+		}
+		if len(ids) != 1 || len(targets) != 1 {
+			return fmt.Errorf("--worktree requires exactly one explicit project, feature, or task id")
 		}
 	}
 
@@ -1593,11 +1625,19 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	for _, s := range targets {
 		prompt := applyPrompt(st, s, verifyNote)
 		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
-		snap := snapshotTree(st.Root)
-		_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)
-		outcome, ok := applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
+		var outcome string
+		var changed []string
+		var ok bool
+		if opts.Worktree {
+			outcome, ok, changed = applyInWorktree(st, cfg, ag, s, prompt, opts, out, errOut)
+		} else {
+			snap := snapshotTree(st.Root)
+			_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)
+			outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
+			changed = changedSince(st.Root, snap)
+		}
 		fmt.Fprintf(out, "\n%s: %s\n", s.ID(), outcome)
-		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changedSince(st.Root, snap), ok)...)
+		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)
 		results = append(results, result{s.ID(), outcome, ok})
 	}
 	failed := 0

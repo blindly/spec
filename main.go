@@ -31,7 +31,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"persona":  cmdPersona,
 	"fact":     func(a []string, o, e io.Writer) error { return cmdFact(o, e, a) },
 	"remind":   func(a []string, o, e io.Writer) error { return cmdRemind(o, e, a) },
-	"check":    func(a []string, o, e io.Writer) error { return cmdCheck(o, e) },
+	"check":    func(a []string, o, e io.Writer) error { return cmdCheckArgs(o, e, a) },
 	"verify":   func(a []string, o, e io.Writer) error { return cmdVerify(o, e) },
 	"precheck": func(a []string, o, e io.Writer) error { return cmdPrecheck(o, e) },
 	"build":    func(a []string, o, e io.Writer) error { return cmdBuild(o, e) },
@@ -62,16 +62,35 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"promote":   func(a []string, o, e io.Writer) error { return cmdPromote(o, a) },
 	"demote":    func(a []string, o, e io.Writer) error { return cmdDemote(o, a) },
 	"accept":    func(a []string, o, e io.Writer) error { return cmdAccept(o, a) },
+	"done":      func(a []string, o, e io.Writer) error { return cmdDone(o, e, a) },
 	"drift":     func(a []string, o, e io.Writer) error { return cmdDrift(os.Stdin, o, e, a) },
 	"covers":    func(a []string, o, e io.Writer) error { return cmdCovers(o, a) },
 	"verified":  func(a []string, o, e io.Writer) error { return cmdVerified(o, a) },
 	"skill":     func(a []string, o, e io.Writer) error { return cmdSkill(o, e, a) },
 	"sync":      func(a []string, o, e io.Writer) error { return cmdSync(o, e, a) },
 	"new": func(a []string, o, e io.Writer) error {
-		if len(a) < 2 {
-			return fmt.Errorf("usage: spec new <project|feature|task|adr|idea> <title>")
+		var positional []string
+		kind := ""
+		for i := 0; i < len(a); i++ {
+			switch {
+			case a[i] == "--kind":
+				i++
+				if i >= len(a) {
+					return fmt.Errorf("--kind requires bug|refactor|migration|investigation|chore")
+				}
+				kind = a[i]
+			case strings.HasPrefix(a[i], "--kind="):
+				kind = strings.TrimPrefix(a[i], "--kind=")
+			case strings.HasPrefix(a[i], "--"):
+				return fmt.Errorf("unknown flag %s", a[i])
+			default:
+				positional = append(positional, a[i])
+			}
 		}
-		return cmdNew(o, e, a[0], strings.Join(a[1:], " "))
+		if len(positional) < 2 {
+			return fmt.Errorf("usage: spec new <project|feature|task|adr|idea> [--kind <kind>] <title>")
+		}
+		return cmdNewWithKind(o, e, positional[0], strings.Join(positional[1:], " "), kind)
 	},
 	"import": func(a []string, o, e io.Writer) error {
 		if len(a) < 1 {
@@ -117,6 +136,8 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 				opts.NoVerify = true
 			case "--no-review":
 				opts.NoReview = true
+			case "--worktree":
+				opts.Worktree = true
 			default:
 				if strings.HasPrefix(arg, "--") {
 					return fmt.Errorf("unknown flag %s", arg)

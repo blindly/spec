@@ -6,7 +6,7 @@ id: FEAT-008
 status: implemented
 title: Inbox for untyped ideas
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 ---
 
 # Inbox for untyped ideas

@@ -736,19 +736,25 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 // outdated (or no) skill guidance. Returns the problem count;
 // equal-content copies awaiting link upgrade only warn.
 func checkSkillInstalls(st Store, out io.Writer) int {
+	return checkSkillInstallsScoped(st, out, checkAll)
+}
+
+func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 	cfg := loadConfig(st.Root)
 	repoSet := stringSet(configFileSkills(repoConfigPath(st.Root)))
 	globalSet := stringSet(configFileSkills(globalConfigPath()))
 	targets := skillTargets(cfg)
 	problems := 0
-	if !isDir(repoSkillDir(st.Root, "spec")) {
+	if scope != checkRepo && !isDir(repoSkillDir(st.Root, "spec")) {
 		if status := specLibraryStatus(); status != "current" {
 			problems++
 			fmt.Fprintf(out, "FAIL  %s %s — run 'spec sync --global'\n", librarySkillDir("spec"), status)
 		}
 	}
-	for _, n := range unknownSkillAgents(cfg) {
-		fmt.Fprintf(out, "WARN  skill_agents entry %q has no known skill dir\n", n)
+	if scope != checkGlobal {
+		for _, n := range unknownSkillAgents(cfg) {
+			fmt.Fprintf(out, "WARN  skill_agents entry %q has no known skill dir\n", n)
+		}
 	}
 	for _, name := range skillNames(st, cfg) {
 		src := resolveSkill(st, cfg, name)
@@ -766,8 +772,12 @@ func checkSkillInstalls(st Store, out io.Writer) int {
 		// global-scope skills live in the user dirs — check those, and
 		// point fixes at the --global sync
 		rowTargets, verb := targets, "spec sync"
-		if skillUsesGlobalTargets(st, repoSet, globalSet, name) {
+		globalSkill := skillUsesGlobalTargets(st, repoSet, globalSet, name)
+		if globalSkill {
 			rowTargets, verb = skillGlobalTargets(), "spec sync --global"
+		}
+		if (scope == checkRepo && globalSkill) || (scope == checkGlobal && !globalSkill) {
+			continue
 		}
 		for _, t := range rowTargets {
 			dst := joinTarget(st.Root, t, name)
