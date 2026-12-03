@@ -1,7 +1,7 @@
 # spec
 
 Offline-first specification management CLI written in Go (stdlib only, no
-dependencies). Manages project specs, feature specs, and ADRs as Markdown
+dependencies). Manages project specs, feature specs, executable tasks, and ADRs as Markdown
 files with frontmatter under `specs/`.
 
 ## Install
@@ -10,6 +10,19 @@ files with frontmatter under `specs/`.
 go build -o spec .
 ```
 
+## Tasks and feature specs
+
+Use `spec new task "Fix validate panic"` for a bug fix, investigation, refactor,
+migration, or chore. Tasks live in `specs/tasks/` as `TASK-xxx` records with a
+Problem, Plan, Spec Impact, and Acceptance Criteria. Refine and accept a task
+before adding it to the approved execution queue, or apply a proposed task
+explicitly with `spec apply TASK-xxx`.
+
+Use project and feature specs to describe durable behavior. For spec-neutral
+work, say so in the task's Spec Impact. If a task changes behavior, create
+or update the relevant PROJ/FEAT spec in the same change. Implemented tasks
+remain searchable execution history and can be archived without force.
+
 ## Commands
 
 | Command | Description |
@@ -17,12 +30,12 @@ go build -o spec .
 | `spec init` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs the repo-scope skills — built-in `spec` plus repo `skills:` — into the repo's agent skill dirs, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass) |
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived |
-| `spec promote <IDEA-id> [project\|feature\|adr] [--force]` | Turn an idea into a spec (defaults to its suggested type); the idea's notes go into the first section, `depends_on` references are updated, and the idea file is deleted |
+| `spec promote <IDEA-id> [project\|feature\|task\|adr] [--force]` | Turn an idea into a spec (defaults to its suggested type); the idea's notes go into the first section, `depends_on` references are updated, and the idea file is deleted |
 | `spec demote <SPEC-id>...` | Return a draft/proposed/accepted spec to the inbox as a refined idea (`demoted_from:` stamped, dependents' `depends_on` rewritten; a promoted spec's original IDEA id is restored if free). Implemented and deprecated/rejected specs refuse |
 | `spec discard <IDEA-id>…` | Mark ideas discarded (kept, hidden in the inbox) |
-| `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) and discarded ideas to `specs/archive/<type dir>/`, stamped `archived:`. Implemented specs are living documentation and need `--force`. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
+| `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) plus discarded ideas and implemented tasks to `specs/archive/<type dir>/`, stamped `archived:`. Implemented project and feature specs need `--force` by default. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
 | `spec unarchive <id>…` | Move archived specs back |
-| `spec new project\|feature\|adr\|idea <title>` | Create a specification |
+| `spec new project\|feature\|task\|adr\|idea <title>` | Create a specification, task, or idea |
 | `spec bootstrap` | Generate a project spec from an existing repo |
 | `spec import <file>` | Import existing documentation |
 | `spec analyze` | Analyze the repository |
@@ -36,7 +49,7 @@ go build -o spec .
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
 | `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and offers to promote; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
 | `spec accept <id>…` | Mark specs `accepted` — the human approval that lets bare `spec apply` (no ids) run them |
-| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--force] [id…]` | Run the configured agent to implement specs. Named ids may be accepted or proposed; with no ids, all accepted specs after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s) |
+| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--force] [id…]` | Run the configured agent to implement specs. Named project, feature, and task ids may be accepted or proposed. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s) |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps` prints just the `In flight:` queue of specs not yet done |
 | `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
@@ -164,6 +177,10 @@ executable snapshot. It deliberately does not symlink or execute
 behavior; after pulling hook changes, run `spec sync` to activate them.
 Pointing `core.hooksPath` directly at `.spec/hooks` is unsupported: spec
 will not use the source directory as its own generated install target.
+A null-device hooks path (`/dev/null`, or Windows `NUL` forms) means hooks
+are disabled: spec installs nothing, while status/check report that hook
+enforcement is inactive. If an older version created accidental generated
+output under `<repo>/dev/null`, spec warns but leaves deletion to the user.
 Foreign pre-existing hooks are never overwritten. `spec status` and
 `spec check` report missing, outdated, unmanaged, ignored, or unknown hook
 entries.

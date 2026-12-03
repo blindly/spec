@@ -37,7 +37,7 @@ Addresses: REQ-011
   statuses last), then id, via `inFlightSpecs`. For non-feature
   (record) types — adr, imported — `accepted` is additionally settled:
   a proposed ADR awaits a decision, an accepted one is a settled
-  record, not in-flight work; accepted features stay in flight until
+  record, not in-flight work; accepted features and tasks stay in flight until
   implemented. Empty queue prints
   `In flight: none`; otherwise the header carries the count. Columns:
   id, type, status, title.
@@ -53,7 +53,7 @@ Addresses: REQ-011
 - [x] `spec ps` prints `In flight:` entries for each non-archived,
   non-idea spec whose status is neither done nor `implemented` —
   `accepted` counts as settled for record types (adr, imported), not
-  for features — sorted by status order then id; nothing else but the
+  for features and tasks — sorted by status order then id; nothing else but the
   repo header
 - [x] `In flight: none` when the queue is empty
 - [x] `spec status` shows a `Git:` block — branch · remote URL

@@ -35,10 +35,11 @@ return direction of the same lifecycle).
 
 - `demoteSpec(st, id)` in inbox.go beside `promoteIdea`, mirroring
   its structure:
-  - Target must be a live spec (type project|feature|adr), not an idea,
+  - Target must be a live spec (type project|feature|task|adr), not an idea,
     not archived (→ "run spec unarchive first").
   - Status gate: `draft`, `proposed`, `accepted` demote freely — they're
-    not-yet-real work. `implemented` is refused outright: it describes
+    pending work. Implemented tasks record completed work and can be archived.
+    For living specs, `implemented` is refused outright: it describes
     code that exists, so demoting it would orphan live behavior from its
     documentation (if it was marked implemented in error, fix the
     status). `deprecated`/`rejected` are refused too; their path is
@@ -69,7 +70,7 @@ return direction of the same lifecycle).
       IDEA-007, not a fresh number
 - [x] dependents' `depends_on` rewritten spec id → idea id; `spec
       validate` clean afterward
-- [x] implemented spec → hard refusal explaining it's living
+- [x] implemented living spec → hard refusal explaining it's living
       documentation (fix the status if it was marked in error)
 - [x] deprecated/rejected/archived spec → refusal naming `spec archive`/
       `spec unarchive`

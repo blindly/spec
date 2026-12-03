@@ -69,7 +69,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"sync":      func(a []string, o, e io.Writer) error { return cmdSync(o, e, a) },
 	"new": func(a []string, o, e io.Writer) error {
 		if len(a) < 2 {
-			return fmt.Errorf("usage: spec new <project|feature|adr|idea> <title>")
+			return fmt.Errorf("usage: spec new <project|feature|task|adr|idea> <title>")
 		}
 		return cmdNew(o, e, a[0], strings.Join(a[1:], " "))
 	},

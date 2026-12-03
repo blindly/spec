@@ -11,7 +11,7 @@ type: project
 ## Overview
 
 `spec` is an offline-first specification management CLI written in Go
-(stdlib only). It manages project specs, feature specs, and ADRs as markdown
+(stdlib only). It manages project specs, feature specs, executable tasks, and ADRs as markdown
 files with YAML frontmatter under `specs/`, validates them, traces
 requirements to features, and can drive an LLM agent CLI to draft, refine,
 and implement specs. A local web UI provides browsing and editing.
@@ -33,11 +33,11 @@ and implement specs. A local web UI provides browsing and editing.
 ## Requirements
 
 - REQ-001: Specs are markdown files with frontmatter under `specs/`, typed
-  `project`, `feature`, `adr`, `imported`, or `idea`. The type determines the
-  id prefix (PROJ/FEAT/ADR/DOC/IDEA), the directory, and the required
+  `project`, `feature`, `task`, `adr`, `imported`, or `idea`. The type determines the
+  id prefix (PROJ/FEAT/TASK/ADR/DOC/IDEA), the directory, and the required
   sections, and these must stay consistent.
 - REQ-002: `spec validate` enforces required sections, configured statuses,
-  references to defined `REQ-xxx` ids, and the absence of dependency cycles.
+  feature references to defined `REQ-xxx` ids, and the absence of dependency cycles.
 - REQ-003: All operations other than agent commands work offline. Agents
   run only when configured. The single networked non-agent operation is
   `spec skill import <git-url>`, which clones only when the user passes
@@ -73,18 +73,18 @@ and implement specs. A local web UI provides browsing and editing.
   with literal secret placeholders. Agent context names secret keys and
   credentials are retrieved at the point of use.
 - REQ-010: `spec trace` and `spec status` report REQ → feature coverage.
-- REQ-011: Default views (the web UI, `spec status`, `spec ls`) show every spec that
-  is still valid — including implemented specs, which are the living
-  description of the system and have their own view, separate from work in
-  progress. Only specs that are no longer valid (deprecated, rejected) are
-  kept out of the way. Untyped ideas are not specs yet: `spec ls` excludes
-  them and `spec inbox` is their view.
+- REQ-011: Default views separate living documentation from work in progress.
+  The system view shows current system specs. The board and queue show
+  active tasks. Implemented tasks remain available through lookup and
+  `spec ls` until archived. Untyped ideas appear in `spec inbox`.
 - REQ-012: Specs that are no longer valid can be archived out of all active
-  views while remaining in the repo, searchable, and referenceable. Valid
-  (implemented) specs are not archived.
+  views while remaining in the repo, searchable, and referenceable. Completed
+  tasks may also be archived. Living implemented project and feature specs
+  require force by default.
 - REQ-013: Users can capture an idea without choosing a spec type, and turn
-  it into a typed spec later, with the tool suggesting the type.
-- REQ-014: Implemented specs stay accurate. A change that alters behavior
+  it into a typed spec or task later, with the tool suggesting the type.
+- REQ-014: Living specs stay accurate. A behavior-changing task requires a
+  PROJ/FEAT update in the same change. A change that alters behavior
   described by an existing spec updates that spec as part of the same
   change, so specs don't silently go stale after implementation.
 - REQ-015: Recurring obligations described by specs are tracked in

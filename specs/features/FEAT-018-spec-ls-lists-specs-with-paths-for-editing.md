@@ -12,7 +12,8 @@ verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
 
 ## Summary
 
-`spec ls` (alias `spec list`) prints one aligned line per spec — id, type,
+`spec ls` (alias `spec list`) prints one aligned line per typed object —
+project, feature, task, ADR, or imported doc — with id, type,
 status, title, and file path — so users can quickly find the id for
 `spec edit <id>` or the path for `$EDITOR`. `--paths` prints paths only,
 for piping to `xargs` or scripts; `--all` also lists archived specs.
@@ -41,8 +42,8 @@ Addresses: REQ-011
 
 ## Acceptance Criteria
 
-- [x] `spec ls` lists every non-archived spec with id, type, status, title,
-  and repo-relative path; ideas are excluded (see `spec inbox`, FEAT-024)
+- [x] `spec ls` lists every non-archived typed object with id, type,
+  status, title, and repo-relative path; ideas are excluded (see `spec inbox`, FEAT-024)
 - [x] `spec ls --all` also lists archived specs, marked `(archived)` —
   still no ideas
 - [x] `spec ls --paths` prints only paths, one per line

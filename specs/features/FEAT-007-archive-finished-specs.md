@@ -40,7 +40,8 @@ Addresses: REQ-012, REQ-011
 - **`spec archive <id>...`** sets frontmatter `archived: <date>` and moves
   the file. Only specs whose status is in `done_statuses` (default
   deprecated, rejected) can be archived, plus ideas whose status is
-  `discarded` (FEAT-008); anything else needs `--force`. Archiving an
+  `discarded` (FEAT-008) and implemented tasks (FEAT-055). Other statuses
+  need `--force`. Archiving an
   implemented spec explains that it's living documentation and should be
   updated or deprecated instead.
 - **`spec unarchive <id>...`** removes `archived:` and moves the file back.
@@ -70,7 +71,7 @@ Addresses: REQ-012, REQ-011
 
 - [x] `spec archive FEAT-002` moves the file to `specs/archive/features/` and sets `archived:`
 - [x] Archiving a non-done spec fails without `--force`; deprecated/rejected specs and discarded ideas can be archived
-- [x] Archiving an implemented spec fails without `--force`, explaining it's living documentation
+- [x] Archiving an implemented project or feature fails without `--force`, explaining it's living documentation
 - [x] `spec unarchive` restores the original location and removes `archived:`
 - [x] Archived specs don't appear on the board, even with `?all=1`
 - [x] `/archive` lists archived specs with links to their pages

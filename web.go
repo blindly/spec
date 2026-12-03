@@ -127,7 +127,7 @@ func promoteForm(s Spec, token string) string {
 	if suggested == "" {
 		b.WriteString(`<option value="" selected disabled>type…</option>`)
 	}
-	for _, t := range []string{"project", "feature", "adr"} {
+	for _, t := range []string{"project", "feature", "task", "adr"} {
 		sel := ""
 		if t == suggested {
 			sel = " selected"
@@ -338,7 +338,11 @@ func webHandler(st Store, cfg Config, token string) http.Handler {
 	mux.HandleFunc("/system", func(w http.ResponseWriter, r *http.Request) {
 		groups := map[string][]Spec{}
 		var all []Spec
+		tasks := map[string]bool{}
 		for _, s := range st.Specs() {
+			if s.Type() == "task" {
+				tasks[s.ID()] = true
+			}
 			if inSystem(cfg, s) {
 				groups[s.Type()] = append(groups[s.Type()], s)
 				all = append(all, s)
@@ -367,6 +371,9 @@ func webHandler(st Store, cfg Config, token string) http.Handler {
 				id := html.EscapeString(s.ID())
 				var deps []string
 				for _, d := range s.Field("depends_on") {
+					if tasks[d] {
+						continue
+					}
 					d = html.EscapeString(d)
 					deps = append(deps, fmt.Sprintf(`<a href="/spec/%s">%s</a>`, d, d))
 				}
@@ -427,6 +434,8 @@ func webHandler(st Store, cfg Config, token string) http.Handler {
 				archived++
 			case inSystem(cfg, s):
 				system++
+			case s.isCompletedTask():
+				// Completed tasks are available through direct and history views.
 			case s.IsIdea():
 				if s.Status() == ideaRefined {
 					ready = append(ready, s)
@@ -554,7 +563,7 @@ func webHandler(st Store, cfg Config, token string) http.Handler {
 <input type="hidden" name="token" value="%s">
 <p><select name="type">`, token)
 		// typed specs only; ideas go to the inbox (FEAT-013)
-		for _, t := range []string{"project", "feature", "adr"} {
+		for _, t := range []string{"project", "feature", "task", "adr"} {
 			sel := ""
 			if t == "feature" {
 				sel = " selected"

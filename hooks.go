@@ -71,20 +71,25 @@ func validSpecHookName(name string) bool {
 	return true
 }
 
+func cleanFilePath(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	return filepath.Clean(path)
+}
+
+func sameFilePath(a, b string) bool {
+	return cleanFilePath(a) == cleanFilePath(b)
+}
+
 // specHookDirIsSource reports whether git's hooks dir is the repo source dir
 // itself. That configuration would make generated install output and source
 // the same files, so spec refuses to manage it: snapshots are deliberate.
 func specHookDirIsSource(root, hooksDir string) bool {
-	clean := func(path string) string {
-		if abs, err := filepath.Abs(path); err == nil {
-			path = abs
-		}
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
-			path = resolved
-		}
-		return filepath.Clean(path)
-	}
-	return clean(hooksDir) == clean(filepath.Join(root, configDir, "hooks"))
+	return sameFilePath(hooksDir, filepath.Join(root, configDir, "hooks"))
 }
 
 // knownGitHookNames is documentary, not a gate: well-formed unknown names
@@ -183,10 +188,14 @@ func hookFileState(dir, name string, want []byte, entries map[string]specHookMan
 // specHooksSummary reports all resolved hooks for `spec status`:
 // "pre-push: installed, post-checkout: missing (repo)" — "" outside git repos.
 func specHooksSummary(root string) string {
-	dir, ok := gitHooksDir(root)
+	info, ok := resolveGitHooksDir(root)
 	if !ok {
 		return ""
 	}
+	if info.Disabled {
+		return "hooks disabled by core.hooksPath=" + info.Raw
+	}
+	dir := info.Dir
 	if specHookDirIsSource(root, dir) {
 		return "hooks dir is .spec/hooks — generated hook installs disabled"
 	}
@@ -234,19 +243,52 @@ func hookNeedsHiddenCommand(name string) bool {
 	return name == "pre-push" || name == "commit-msg"
 }
 
+// accidentalNullHookOutput finds output older Windows binaries wrote after
+// joining the absolute POSIX null device onto the repo root. The directory
+// name is "null" (two l's); Windows' NUL device is a different spelling.
+func accidentalNullHookOutput(root, activeHooksDir string) string {
+	dir := filepath.Join(root, "dev", "null")
+	if activeHooksDir != "" && sameFilePath(activeHooksDir, dir) {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, specHookManifestFile)); err == nil {
+		return dir
+	}
+	for _, h := range specHookScripts {
+		data, err := os.ReadFile(filepath.Join(dir, h.name))
+		if err == nil && bytes.Contains(data, []byte(specHookMarker)) {
+			return dir
+		}
+	}
+	return ""
+}
+
+func noteAccidentalNullHookOutput(root, activeHooksDir string, out io.Writer) {
+	if dir := accidentalNullHookOutput(root, activeHooksDir); dir != "" {
+		fmt.Fprintf(out, "note: %s contains accidental spec-generated hook output from the null-hooksPath bug — remove it manually after inspection\n", dir)
+	}
+}
+
 // ensureSpecHooks materializes the resolved hook set into git's hooks dir.
 // Repo sources are copied, never linked or executed in place, so a checkout
 // cannot silently change hook behavior; sync is the explicit activation step.
 // Foreign hooks are left alone, while hooks spec provably installed refresh.
 func ensureSpecHooks(root string, out io.Writer) {
-	hooksDir, ok := gitHooksDir(root)
+	info, ok := resolveGitHooksDir(root)
 	if !ok {
 		return
 	}
+	if info.Disabled {
+		fmt.Fprintf(out, "note: git hooks disabled by core.hooksPath=%s — not installing spec hooks\n", info.Raw)
+		noteAccidentalNullHookOutput(root, "", out)
+		return
+	}
+	hooksDir := info.Dir
 	if specHookDirIsSource(root, hooksDir) {
 		fmt.Fprintln(out, "note: git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
 		return
 	}
+	noteAccidentalNullHookOutput(root, hooksDir, out)
 	hooks, ignored := resolveSpecHooks(root)
 	for _, name := range ignored {
 		fmt.Fprintf(out, "note: .spec/hooks/%s ignored — not a git hook filename\n", name)

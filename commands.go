@@ -150,7 +150,7 @@ func ensureGitignore(root string, targets []string) error {
 
 func cmdNew(out, errOut io.Writer, specType, title string) error {
 	if !validTypes[specType] {
-		return fmt.Errorf("unknown spec type %q (want project|feature|adr|idea)", specType)
+		return fmt.Errorf("unknown spec type %q (want project|feature|task|adr|idea)", specType)
 	}
 	st, err := mustStore()
 	if err != nil {
@@ -797,9 +797,8 @@ func cmdPs(out, errOut io.Writer) error {
 
 // inFlightSpecs returns non-idea, non-archived specs whose status is
 // neither done nor settled, sorted by configured status order then id.
-// Settled means implemented for features — and accepted for record
-// types (adr, imported, …): a proposed ADR awaits a decision, an
-// accepted one is a settled record, not in-flight work.
+// Accepted features and tasks are in flight until implemented. Other types
+// are settled once accepted for queue purposes.
 func inFlightSpecs(st Store, cfg Config) []Spec {
 	var flight []Spec
 	for _, s := range st.Specs() {
@@ -809,7 +808,7 @@ func inFlightSpecs(st Store, cfg Config) []Spec {
 		if cfg.isDone(s.Status()) || s.Status() == "implemented" {
 			continue
 		}
-		if s.Type() != "feature" && s.Status() == "accepted" {
+		if s.Type() != "feature" && s.Type() != "task" && s.Status() == "accepted" {
 			continue
 		}
 		flight = append(flight, s)
@@ -943,7 +942,7 @@ func statusReport(out, errOut io.Writer) error {
 		fmt.Fprintf(out, "Inbox: %d idea(s) (%s) — spec inbox\n\n", ideas, strings.Join(parts, ", "))
 	}
 	fmt.Fprintf(out, "Specs: %d\n", len(specs)-ideas-archived)
-	for _, t := range []string{"project", "feature", "adr", "imported"} {
+	for _, t := range []string{"project", "feature", "task", "adr", "imported"} {
 		if byType[t] > 0 {
 			fmt.Fprintf(out, "  %-10s %d\n", t, byType[t])
 		}
@@ -1298,8 +1297,8 @@ func cmdRoadmap(out, errOut io.Writer, file string) error {
 	cfg := loadConfig(st.Root)
 	groups := map[string][]Spec{}
 	for _, s := range st.Specs() {
-		if s.IsIdea() || s.Archived {
-			continue // ideas aren't on the roadmap until promoted; archived specs are history
+		if s.IsIdea() || s.Archived || s.isCompletedTask() {
+			continue
 		}
 		groups[s.Status()] = append(groups[s.Status()], s)
 	}
@@ -1474,10 +1473,10 @@ func cmdTrace(out, errOut io.Writer) error {
 }
 
 // applyableStatus reports whether a spec is eligible for `spec apply`
-// without --force: accepted/proposed feature or project specs.
+// without --force: accepted/proposed projects, features, or tasks.
 func applyableStatus(s Spec) bool {
 	t := s.Type()
-	return (t == "feature" || t == "project") &&
+	return (t == "feature" || t == "project" || t == "task") &&
 		(s.Status() == "accepted" || s.Status() == "proposed")
 }
 
@@ -1510,7 +1509,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 			}
 		}
 		if len(targets) == 0 {
-			fmt.Fprintln(out, "No accepted feature or project specs to apply (name proposed specs explicitly: spec apply <id>).")
+			fmt.Fprintln(out, "No accepted projects, features, or tasks to apply (name proposed specs explicitly: spec apply <id>).")
 			return nil
 		}
 	} else {
@@ -1523,10 +1522,10 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 				return fmt.Errorf("%s is archived — run spec unarchive %s first", s.ID(), s.ID())
 			}
 			if s.IsIdea() {
-				return fmt.Errorf("%s is an idea — promote it to a spec first (spec promote %s <project|feature|adr>)", s.ID(), s.ID())
+				return fmt.Errorf("%s is an idea — promote it to a spec first (spec promote %s <project|feature|task|adr>)", s.ID(), s.ID())
 			}
 			if !applyableStatus(*s) && !opts.Force {
-				return fmt.Errorf("%s is %s (type %s) — apply targets accepted/proposed feature or project specs (use --force to override)", s.ID(), s.Status(), s.Type())
+				return fmt.Errorf("%s is %s (type %s) — apply targets accepted/proposed projects, features, or tasks (use --force to override)", s.ID(), s.Status(), s.Type())
 			}
 			targets = append(targets, *s)
 		}
@@ -1578,7 +1577,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	}
 	if opts.Print {
 		for _, s := range targets {
-			prompt := fmt.Sprintf(applyPromptFmt, s.ID(), s.Title(), s.Body, verifyNote, repoContext(st, 50))
+			prompt := applyPrompt(st, s, verifyNote)
 			fmt.Fprintf(out, "# ---- apply prompt for %s ----\n\n%s\n\n", s.ID(), prompt)
 		}
 		fmt.Fprintln(out, "# Paste the prompt(s) above into your agent CLI, or drop --print to run the configured agent directly.")
@@ -1592,7 +1591,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	var results []result
 	var affected []string
 	for _, s := range targets {
-		prompt := fmt.Sprintf(applyPromptFmt, s.ID(), s.Title(), s.Body, verifyNote, repoContext(st, 50))
+		prompt := applyPrompt(st, s, verifyNote)
 		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
 		snap := snapshotTree(st.Root)
 		_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)

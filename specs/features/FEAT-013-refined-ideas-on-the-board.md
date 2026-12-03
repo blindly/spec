@@ -16,7 +16,7 @@ verified: a33dc388d4e1ed03f312baf415d45b586dafc305
 Refined ideas (fleshed out, with a suggested type) appear on the board as a
 first "ready" column, so the board shows the whole pipeline from "ready to
 start" through accepted work. Raw ideas stay in the inbox. The web "new spec"
-form becomes typed-only (project, feature, adr): ideas are captured from the
+form becomes typed-only (project, feature, task, adr): ideas are captured from the
 inbox, so there's one place to add them.
 
 ## Motivation
@@ -40,7 +40,7 @@ Addresses: REQ-013, REQ-011
   board's "No work in progress" message.
 - **Inbox:** unchanged. It still lists all ideas, refined ones included,
   since it's where ideas are captured and triaged.
-- **New spec form:** offers project, feature, and adr only, with feature
+- **New spec form:** offers project, feature, task, and adr only, with feature
   selected by default, plus a hint: "Not sure what it is yet? Add it to the
   inbox." Posting `type=idea` to `/new` is rejected.
 - **CLI unchanged:** `spec idea` is the documented way to capture;
@@ -50,8 +50,8 @@ Addresses: REQ-013, REQ-011
 
 - [x] The board shows a "ready" column first with refined ideas, each with a suggested-type badge and a promote form
 - [x] New and discarded ideas don't appear on the board; the column is omitted when there are no refined ideas
-- [x] Promoting from the board creates the spec and opens its edit page
-- [x] The new spec form offers only project, feature, and adr, with feature selected, and links to the inbox
+- [x] Promoting from the board creates the typed object and opens its edit page
+- [x] The new spec form offers only project, feature, task, and adr, with feature selected, and links to the inbox
 - [x] Posting an idea to `/new` is rejected
 - [x] Tests cover the ready column, its exclusions, promote from the board, and the form
 - [x] Docs and FEAT-008/FEAT-011 updated

@@ -69,3 +69,6 @@ Alternatives considered:
   view (`/system`), and the board holds only work in progress. The decision
   stands: implemented specs are never hidden as finished. Found by
   `spec drift` (FEAT-012).
+- **2026-12-02:** ADR-005 and FEAT-055 introduce executable tasks. An
+  implemented task records completed work and may be archived without force.
+  Implemented project and feature specs continue to describe the system.

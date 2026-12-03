@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Spec-driven development with the `spec` CLI — how to work in repos that have a .spec/ directory (project/feature specs, ADRs, REQ traceability, verify)
+description: Spec-driven development with the `spec` CLI — how to work in repos that have a .spec/ directory (project/feature specs, executable tasks, ADRs, REQ traceability, verify)
 allowed-tools:
   - read
   - exec
@@ -16,6 +16,7 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 
 - `specs/project/` — project spec(s); own the `REQ-xxx` requirement ids
 - `specs/features/` — feature specs; reference REQs they implement
+- `specs/tasks/` — transient executable work items (`TASK-xxx`)
 - `specs/adr/` — architecture decision records
 - `specs/imported/` — imported docs
 - `specs/inbox/` — untyped ideas (`IDEA-xxx`, statuses new/refined/discarded);
@@ -41,13 +42,16 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 3. **New behavior** → `spec new feature <title>` (or `spec draft feature
    <title>` for an LLM/heuristic draft) — specs are mandatory: no behavior
    change ships without a spec describing it. Set status
-   `proposed`/`accepted` per repo convention. There is NO bug spec type:
-   - code violates spec → just fix the code (no spec needed)
+   `proposed`/`accepted` per repo convention. Use `spec new task <title>`
+   for fixes, investigations, refactors, migrations, or chores. Record the problem, plan, spec impact, and acceptance criteria.
+   If the task changes behavior, create or update a PROJ/FEAT spec in the same
+   change. Completed tasks are execution history.
+   - code violates spec → use a spec-neutral task if you want a reviewed work item
    - spec is wrong/ambiguous → edit the spec, or `spec new adr` if it's a real
      decision
    - bug exposed a missing requirement → add the REQ, write a feature spec
    - not sure what it is yet → `spec idea <title>`; `spec refine <IDEA-id>`
-     suggests a type; then `spec promote <IDEA-id> [project|feature|adr]`
+     suggests a type; then `spec promote <IDEA-id> [project|feature|task|adr]`
      (defaults to the suggestion; deletes the idea; the new spec gets
      `promoted_from`). Promotion is ALWAYS `spec promote` — never hand-set
      `status:`/`promoted_to:` on the idea file; `spec validate` rejects
@@ -56,8 +60,8 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    "Addresses:" line — features citing undefined REQs fail `spec validate`.
 5. **After implementing**: set frontmatter `status: implemented`, then run
    `spec validate`, `spec check`, and `spec verify`.
-6. **Keep specs current.** Implemented specs are the living documentation of
-   the system, not finished history. If your change alters behavior another
+6. **Keep specs current.** Implemented project and feature specs describe the
+   current system. If your change alters behavior another
    spec describes, update that spec's text in the same change (don't change
    its status). If a spec no longer describes the system at all, mark it
    `deprecated` — don't leave it silently stale. Accepted ADRs are the
@@ -108,7 +112,10 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    hook names add repo hooks (for example `post-checkout` or
    `prepare-commit-msg`). Installed hooks are copied snapshots in git's
    hooks dir, not live links into `.spec/hooks/`; after editing or pulling
-   hook sources, run `spec sync` to activate them.
+   hook sources, run `spec sync` to activate them. A null-device
+   `core.hooksPath` (`/dev/null` or Windows `NUL` forms) means hooks are
+   disabled: sync installs nothing and status/check report enforcement as
+   inactive.
 10. **Releases are stamped, not numbered.** A `VERSION` file at the repo
    root opts the repo in: `spec commit` refreshes the
    `<major>.<yy>.<mm>-build-<ddhhmm>` stamp on every commit, and
@@ -139,8 +146,8 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   [--spec <id>]`; mark it `spec remind done <id>` after doing it. Due
   reminders in your context are real repo obligations — do the task or
   flag it to the user, don't ignore it.
-- `spec apply <id>` runs the configured agent on an accepted/proposed spec.
-  With no ids it targets all accepted specs and asks first (`--yes` to skip,
+- `spec apply <id>` runs the configured agent on an accepted/proposed project,
+  feature, or task. With no ids it targets accepted projects, features, and tasks and asks first (`--yes` to skip,
   required when non-interactive). `spec apply --print` outputs the prompts.
 - `spec accept <id>…` marks specs accepted — the human approval bare
   `spec apply` (no ids) consumes. Refine first, read the result, then

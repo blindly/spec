@@ -30,11 +30,11 @@ Addresses: REQ-005, REQ-004
 
 ## Design
 
-- **Default scope is `accepted` only.** With no ids, `apply` targets feature
-  and project specs with status `accepted`. `proposed` specs are no longer
+- **Default scope is `accepted` only.** With no ids, `apply` targets features,
+  projects, and tasks with status `accepted`. `proposed` specs are no longer
   picked up implicitly.
 - **Explicit ids keep working.** `spec apply FEAT-001` runs on an accepted
-  or proposed spec without confirmation, as today. Other statuses still
+  or proposed feature, project, or task without confirmation, as today. Other statuses still
   need `--force`.
 - **Confirm implicit runs.** With no ids (and not `--print`), `apply`
   lists the targets and their titles, then asks

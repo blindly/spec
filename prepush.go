@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -243,17 +244,64 @@ func hookCommitMsg(root, messageFile string, errOut io.Writer) {
 	fmt.Fprintln(errOut, "      commit adds one (see: spec new feature, or spec commit --exempt).")
 }
 
-// gitHooksDir resolves the repo's hooks dir via git (worktree-aware).
-func gitHooksDir(root string) (string, bool) {
+type gitHooksDirResolution struct {
+	Dir      string
+	Raw      string
+	Disabled bool
+}
+
+// nullHooksPath reports whether raw is a documented/implicit null-device
+// hooks path. /dev/null is the documented cross-platform spelling; NUL is
+// Windows-only. In particular, relative dev/null is a valid (if unusual)
+// hooks directory and must not be treated as the absolute null device.
+func nullHooksPath(raw, goos string) bool {
+	path := strings.TrimRight(strings.TrimSpace(raw), `/\`)
+	if path == "/dev/null" {
+		return true
+	}
+	if goos != "windows" {
+		return false
+	}
+	norm := strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
+	if norm == "/dev/null" {
+		return true
+	}
+	base := norm
+	if i := strings.LastIndex(norm, "/"); i >= 0 {
+		base = norm[i+1:]
+	}
+	return base == "nul" || base == "nul:"
+}
+
+// resolveGitHooksDir resolves the repo's hooks dir via git (worktree-aware).
+// Git already knows how to canonicalize relative hooks paths; asking it for
+// an absolute path also avoids treating POSIX-rooted values as repo-relative
+// on Windows. Null-device paths mean hooks are deliberately disabled.
+func resolveGitHooksDir(root string) (gitHooksDirResolution, bool) {
 	cmd := exec.Command("git", "rev-parse", "--git-path", "hooks")
 	cmd.Dir = root
 	b, err := cmd.Output()
 	if err != nil {
-		return "", false
+		return gitHooksDirResolution{}, false
 	}
-	dir := strings.TrimSpace(string(b))
-	if !filepath.IsAbs(dir) {
+	raw := strings.TrimSpace(string(b))
+	if raw == "" {
+		return gitHooksDirResolution{}, false
+	}
+	info := gitHooksDirResolution{Raw: raw}
+	if nullHooksPath(raw, runtime.GOOS) {
+		info.Disabled = true
+		return info, true
+	}
+
+	dir := raw
+	absCmd := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+	absCmd.Dir = root
+	if absOut, absErr := absCmd.Output(); absErr == nil && strings.TrimSpace(string(absOut)) != "" {
+		dir = strings.TrimSpace(string(absOut))
+	} else if !filepath.IsAbs(dir) {
 		dir = filepath.Join(root, dir)
 	}
-	return dir, true
+	info.Dir = dir
+	return info, true
 }

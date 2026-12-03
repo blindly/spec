@@ -33,7 +33,9 @@ Addresses: REQ-014
   hooks are embedded in the binary (`prepush.go`) and written to
   `.git/hooks/` by `ensureSpecHooks`, called from `syncSkills` — so
   `spec init`, `spec sync`, `spec skill sync`, and `spec update` all
-  install or refresh them. Installed hooks remain generated output, but
+  install or refresh them — unless git reports a null-device
+  `core.hooksPath`, which means hooks are disabled and nothing is installed.
+  Installed hooks remain generated output, but
   FEAT-054 adds committed repo sources under `.spec/hooks/`: a same-named
   source replaces the embedded default wholesale, and other valid hook
   names extend the managed set. A replacement `pre-push` must invoke
@@ -110,8 +112,8 @@ Addresses: REQ-014
 - **Observable.** `spec status` prints
   `Spec hooks: <name>: installed|outdated|missing|unmanaged` for each
   resolved hook (non-git repos omit the line), and `spec check` WARNs
-  on any unenforced state — missing, outdated, or unmanaged hooks all
-  mean the rule isn't active.
+  on any unenforced state — disabled, missing, outdated, or unmanaged hooks
+  all mean the rule isn't active.
 
 ## Acceptance Criteria
 

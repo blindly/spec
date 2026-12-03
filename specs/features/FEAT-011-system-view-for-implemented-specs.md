@@ -45,7 +45,7 @@ Addresses: REQ-011
   - imported doc whose status isn't in `done_statuses`
 - **Board:** shows every non-archived, non-idea spec that isn't in the
   system and isn't a done status (or is a done status, with `?all=1`). So:
-  draft/proposed/accepted features and projects, and draft/proposed ADRs,
+  draft/proposed/accepted features, projects, and tasks, and draft/proposed ADRs,
   plus a first "ready" column of refined ideas (FEAT-013).
   `?all=1` reveals deprecated/rejected only. Below the board: "N specs in
   the system — view system".
@@ -57,7 +57,9 @@ Addresses: REQ-011
   "Nothing in the system yet — specs appear here once implemented (ADRs once
   accepted)."
 - **Nav:** inbox · board · system · new spec · readme · agents · help.
-- **No CLI changes.** `spec status` already lists implemented with active
+- Completed tasks are excluded from the board. The system view excludes
+  tasks from its rows and dependency links.
+- **CLI status.** `spec status` already lists implemented with active
   statuses.
 - Update the help page, README, and SKILL.md, and FEAT-006 and FEAT-008
   where they describe the board and nav.

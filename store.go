@@ -20,15 +20,15 @@ const (
 )
 
 var prefixes = map[string]string{
-	"project": "PROJ", "feature": "FEAT", "adr": "ADR", "imported": "DOC", "idea": "IDEA",
+	"project": "PROJ", "feature": "FEAT", "task": "TASK", "adr": "ADR", "imported": "DOC", "idea": "IDEA",
 }
 
 // validTypes are the types users can create with spec new / the web form.
-var validTypes = map[string]bool{"project": true, "feature": true, "adr": true, "idea": true}
+var validTypes = map[string]bool{"project": true, "feature": true, "task": true, "adr": true, "idea": true}
 
-// specTypes are the real spec types an idea can be promoted to (and that
+// specTypes are the typed objects an idea can be promoted to (and that
 // refine may suggest).
-var specTypes = map[string]bool{"project": true, "feature": true, "adr": true}
+var specTypes = map[string]bool{"project": true, "feature": true, "task": true, "adr": true}
 
 type Spec struct {
 	Path     string
@@ -55,6 +55,8 @@ func (s Spec) Type() string {
 	switch filepath.Base(filepath.Dir(s.Path)) {
 	case "features":
 		return "feature"
+	case "tasks":
+		return "task"
 	case "inbox":
 		return "idea"
 	case "adr", "project", "imported":
@@ -66,6 +68,8 @@ func (s Spec) Status() string { return metaGet(s.Meta, "status", initialStatus(s
 
 // IsIdea reports whether s is an untyped inbox idea.
 func (s Spec) IsIdea() bool { return s.Type() == "idea" }
+
+func (s Spec) isCompletedTask() bool { return s.Type() == "task" && s.Status() == "implemented" }
 
 // initialStatus is the status a new spec of the given type starts with.
 func initialStatus(specType string) string {
@@ -297,6 +301,8 @@ func typeDir(specType string) string {
 	switch specType {
 	case "feature":
 		return "features"
+	case "task":
+		return "tasks"
 	case "idea":
 		return "inbox"
 	}

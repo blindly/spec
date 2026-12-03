@@ -35,7 +35,7 @@ Addresses: REQ-001, REQ-007, REQ-002
 - **Server:** the edit POST ignores any submitted `type` and keeps the
   spec's current type. Required-section checks use the current type.
 - **Validate:** `spec validate` fails when a spec's `type` doesn't match its
-  id prefix (`PROJ`/`FEAT`/`ADR`/`DOC`) or its directory, naming the spec
+  id prefix (`PROJ`/`FEAT`/`TASK`/`ADR`/`DOC`/`IDEA`) or its directory, naming the spec
   and both values.
 - The `imported` type keeps working as it does today.
 

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -118,11 +119,11 @@ func promoteIdea(st Store, id, typ string, force bool) (Spec, error) {
 	}
 	if typ == "" {
 		if typ = metaGet(s.Meta, "suggested_type", ""); typ == "" {
-			return Spec{}, fmt.Errorf("%s has no suggested type — pass one: spec promote %s <project|feature|adr>", id, id)
+			return Spec{}, fmt.Errorf("%s has no suggested type — pass one: spec promote %s <project|feature|task|adr>", id, id)
 		}
 	}
 	if !specTypes[typ] {
-		return Spec{}, fmt.Errorf("can't promote to %q (want project|feature|adr)", typ)
+		return Spec{}, fmt.Errorf("can't promote to %q (want project|feature|task|adr)", typ)
 	}
 	body := templateFor(typ, s.Title())
 	if notes := ideaNotes(s.Body); notes != "" {
@@ -160,11 +161,12 @@ func promoteIdea(st Store, id, typ string, force bool) (Spec, error) {
 
 var (
 	adrSignals     = []string{"instead of", "chose", "choose", "alternative", " vs ", " vs.", "versus", "should we", "trade-off", "tradeoff", "decide", "decision"}
+	taskSignal     = regexp.MustCompile(`\b(bugs?|fix(?:es|ing)?|regressions?|investigat(?:e|ion)|refactor(?:ing)?|migrat(?:e|ion)|upgrades?|chores?|cleanups?|clean up)\b`)
 	featureSignals = []string{"- [ ]", "- [x]", " should ", " must ", "users can", "add support", "allow "}
 )
 
 // suggestTypeHeuristic is the offline fallback for refining an idea: it
-// counts decision words (→ adr) against behavior words (→ feature). No clear
+// looks for decisions, new behavior, and maintenance work. No clear
 // winner → no suggestion.
 func suggestTypeHeuristic(body string) (typ, reason string) {
 	text := " " + strings.ToLower(strings.ReplaceAll(body, ideaTodo, "")) + " "
@@ -183,6 +185,9 @@ func suggestTypeHeuristic(body string) (typ, reason string) {
 	switch {
 	case adrN > featN:
 		return "adr", "heuristic: mentions " + strings.Join(adrFound, ", ")
+	case taskSignal.MatchString(text) && !strings.Contains(text, "users can") &&
+		!strings.Contains(text, "add support") && !strings.Contains(text, "allow "):
+		return "task", "heuristic: mentions " + taskSignal.FindString(text)
 	case featN > adrN:
 		return "feature", "heuristic: mentions " + strings.Join(featFound, ", ")
 	}
@@ -419,7 +424,7 @@ func cmdPromote(out io.Writer, args []string) error {
 		}
 	}
 	if len(pos) < 1 || len(pos) > 2 {
-		return fmt.Errorf("usage: spec promote <IDEA-id> [project|feature|adr] [--force]")
+		return fmt.Errorf("usage: spec promote <IDEA-id> [project|feature|task|adr] [--force]")
 	}
 	typ := ""
 	if len(pos) == 2 {
@@ -475,9 +480,11 @@ func demoteSpec(st Store, id string) (Spec, error) {
 		return Spec{}, fmt.Errorf("%s is archived — run spec unarchive %s first", id, id)
 	}
 	if !specTypes[s.Type()] {
-		return Spec{}, fmt.Errorf("can't demote %s (type %q — want project|feature|adr)", id, s.Type())
+		return Spec{}, fmt.Errorf("can't demote %s (type %q — want project|feature|task|adr)", id, s.Type())
 	}
 	switch {
+	case s.isCompletedTask():
+		return Spec{}, fmt.Errorf("%s is implemented — it records completed work; archive it with spec archive %s", id, id)
 	case s.Status() == "implemented":
 		return Spec{}, fmt.Errorf("%s is implemented — it documents code that exists; "+
 			"if it was marked implemented in error, fix the status (spec edit %s)", id, id)

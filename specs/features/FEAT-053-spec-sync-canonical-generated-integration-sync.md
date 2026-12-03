@@ -38,7 +38,8 @@ Addresses: REQ-014, REQ-017
   generated state. It runs the same repo sync machinery as `spec skill
   sync`: skill installs plus the repo housekeeping that sync already owns
   (`.gitignore` entries, agent pointer files, and the resolved managed
-  git hooks).
+  git hooks). The hook step installs nothing and reports the disabled state
+  when git reports a null-device `core.hooksPath`.
 - `spec sync --global` is the canonical user-level spelling for the global
   skill sync currently exposed as `spec skill sync --global`; it refreshes
   the managed `spec` skill library copy and user-level installs.
@@ -57,7 +58,8 @@ Addresses: REQ-014, REQ-017
 
 - [x] `spec sync` regenerates repo skill installs and installs/refreshes
   the resolved managed git hooks in a git repository (the three built-in
-  defaults plus any `.spec/hooks/` additions/overrides); refreshed hidden-command
+  defaults plus any `.spec/hooks/` additions/overrides), unless hooks are
+  disabled through a null-device `core.hooksPath`; refreshed hidden-command
   trampolines include explicit version-skew handling for older spec binaries,
   and sync defers replacement of non-delegating legacy hooks those binaries cannot run
 - [x] `spec sync --force` and `--quiet` preserve the existing repo sync

@@ -10,7 +10,7 @@ A spec is a markdown file under ` + "`specs/`" + ` with YAML frontmatter:
 ` + "```" + `
 ---
 id: FEAT-001
-type: feature          # project | feature | adr | imported | idea
+type: feature          # project | feature | task | adr | imported | idea
 status: proposed       # valid values come from .spec/config.yml (statuses:)
 depends_on: [FEAT-000] # optional; spec graph shows these, cycles fail validate
 ---
@@ -49,12 +49,11 @@ Without an agent, refine only guesses the type from keywords, labelled
 Promoting deletes the idea file — the new spec records ` + "`promoted_from`" + `,
 and git keeps the history. ` + "`spec demote`" + ` reverses it: a
 draft/proposed/accepted spec goes back to the inbox as a refined idea
-(implemented and deprecated/rejected specs refuse — they're documentation
-or archive-bound). Ideas are never applied. Refined ideas also show
+(implemented and deprecated/rejected objects are ineligible). Ideas are never applied. Refined ideas also show
 on the board, in a first **ready** column with a promote button: they're
 the candidates for what to work on next. New and discarded ideas stay in the
 inbox, which is the one place to add ideas (the new spec form is for
-project, feature, and adr specs).
+project, feature, task, and adr objects).
 
 ## Inbox, board, system
 
@@ -66,7 +65,7 @@ The web UI has three views, one per stage:
 | [board](/board) | refined ideas (ready), then work in progress: draft/proposed/accepted features, draft/proposed ADRs | What's next, and what are we working on? |
 | [system](/system) | implemented features and projects, accepted ADRs, imported docs | What does the system do today? |
 
-**Implemented specs are living documentation.** An implemented spec
+**Implemented project and feature specs describe the system.** An implemented behavior spec
 describes how the system works today, so it stays in the system view for as
 long as it's true. When later work changes behavior a spec describes, that
 spec is updated in the same change (` + "`spec apply`" + ` tells agents to do this).
@@ -102,7 +101,7 @@ spec archive FEAT-002 FEAT-004     # → specs/archive/features/, stamped archiv
 spec unarchive FEAT-002            # moves it back
 ` + "```" + `
 
-Implemented specs can't be archived without ` + "`--force`" + ` — they're still valid.
+Implemented project and feature specs require ` + "`--force`" + ` by default. Implemented tasks can be archived directly.
 Archived specs keep their ids, stay searchable (` + "`spec search`" + ` marks them),
 still count as REQ coverage in ` + "`spec trace`" + `, and are listed on the
 [archive](/archive) page — but they're off the board, the inbox, ` + "`status`" + `
@@ -116,6 +115,7 @@ Pick by the question the document answers:
 |---|---|---|
 | **project** | What is this system, and what must it do? | Describing the whole system and its ` + "`REQ-xxx`" + ` requirements — usually one per repo |
 | **feature** | What should we build? | Adding or changing behavior; ` + "`spec apply`" + ` implements it |
+| **task** | What work needs doing? | Planning fixes, investigations, refactors, migrations, and chores with explicit spec impact |
 | **adr** | Why X instead of Y? | Recording a decision and the alternatives rejected; nothing to implement |
 | **imported** | — | Bringing in existing docs as reference (` + "`spec import`" + `) |
 | **idea** | Not sure yet | Capturing a thought before you know which of the above it is |
@@ -123,7 +123,7 @@ Pick by the question the document answers:
 Quick tests:
 
 - **Not sure yet?** → idea (promote it later)
-- **Can you write a checkbox that proves it's done?** → feature
+- **Are you defining new system behavior?** → feature
 - **Did you reject an alternative someone might later ask about?** → adr
 - **Is the decision hard to reverse or costly to get wrong?** → adr
 
@@ -131,13 +131,15 @@ Features and ADRs often come in pairs: the feature is the work, the ADR
 records why it was done that way. Don't write an ADR for every choice —
 only ones a future reader would question.
 
-There is no bug type:
+Use a task to track a fix that restores documented behavior. If a task changes
+behavior, update or create the appropriate PROJ/FEAT spec in the same change.
+Completed tasks are execution history.
 
 - code violates a spec → fix the code
 - spec is wrong or ambiguous → edit the spec (or write an adr if it's a real decision)
 - bug reveals a missing requirement → add the REQ to the project spec, then a feature
 
-A spec's type is fixed once created. It sets the id prefix (PROJ/FEAT/ADR/DOC/IDEA),
+A spec's type is fixed once created. It sets the id prefix (PROJ/FEAT/TASK/ADR/DOC/IDEA),
 the directory, the required sections, and whether ` + "`spec apply`" + ` picks it up —
 changing it later means a new spec, not an edit. ` + "`spec refine`" + ` warns
 when a spec's content looks like a different type, but never changes it.
@@ -222,7 +224,7 @@ spec ls         # list specs: id, type, status, title, path (--all: archived too
 spec role       # show the effective development role (edit|refine|adopt to change it)
 spec persona    # shared persona library (~/.config/spec/personas/): new|edit|refine <name>, use <name|none>, view [name]
 spec idea <title>                 # capture an idea (type decided later)
-spec promote <IDEA-id> [type]     # idea → project|feature|adr (default: suggested type)
+spec promote <IDEA-id> [type]     # idea → project|feature|task|adr (default: suggested type)
 spec demote <SPEC-id>...          # not-yet-real spec → back to the inbox as an idea
 spec discard <IDEA-id>
 spec archive <id>...              # deprecated/rejected specs, discarded ideas → specs/archive/
@@ -279,14 +281,15 @@ type commandDoc struct {
 var commandDocs = []commandDoc{
 	{"init", `  spec init                          Initialize repository`},
 	{"idea", `  spec idea <title>                  Capture an untyped idea in the inbox (not sure of the type yet)`},
-	{"promote", `  spec promote <id> [type] [--force] Turn an idea into a project|feature|adr spec (deletes the idea)`},
+	{"promote", `  spec promote <id> [type] [--force] Turn an idea into a project|feature|task|adr spec (deletes the idea)`},
 	{"demote", `  spec demote <id>...                 Return a draft/proposed/accepted spec to the inbox as an
-                                       idea (implemented/done specs refuse — they're documentation
-                                       or archive-bound)`},
+                                       idea (implemented and done-status objects are ineligible)`},
 	{"discard", `  spec discard <id>...               Mark ideas as discarded`},
-	{"archive", `  spec archive <id>... [--force]     Move no-longer-valid specs (deprecated/rejected) and discarded ideas to specs/archive/`},
+	{"archive", `  spec archive <id>... [--force]     Move deprecated/rejected specs, implemented tasks, and discarded ideas to specs/archive/`},
 	{"unarchive", `  spec unarchive <id>...             Move archived specs back`},
-	{"new", `  spec new <project|feature|adr|idea> <title>   Create a specification`},
+	{"new", `  spec new <project|feature|task|adr|idea> <title>   Create a specification, task, or idea
+                                       Use tasks for fixes, investigations, refactors, migrations, and chores.
+                                       Behavior-changing tasks require a PROJ/FEAT update.`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
 	{"import", `  spec import <file>                 Import existing documentation`},
 	{"analyze", `  spec analyze                       Analyze repository`},
@@ -305,11 +308,12 @@ var commandDocs = []commandDoc{
                                        suggests a type and offers to promote (--force: discarded ideas)`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
                                        bare 'spec apply' (no ids) run them`},
-	{"apply", `  spec apply [flags] [id...]         Run agent to implement specs (no ids: all accepted, after confirmation)
+	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks
+                                       (no ids: accepted work, after confirmation)
                                        --print outputs prompts · --yes skips confirmation (and applies
                                        stale-verdict spec rewrites without prompting)
                                        --no-verify skips verify · --no-review skips the post-apply
-                                       drift review of other affected specs · --force allows any status`},
+                                       drift review of other affected specs · --force overrides eligibility for typed objects`},
 	{"role", `  spec role [edit|refine|adopt]      Show/edit/refine the effective role (.spec/role.md or persona);
                                        adopt copies the active persona into .spec/role.md`},
 	{"persona", `  spec persona [new|edit|refine <name>|use <name|none>|view [name]]   Manage the shared

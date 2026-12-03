@@ -31,10 +31,11 @@ func TestHookTrampolinesHandleSpecWithoutHookCommand(t *testing.T) {
 	}
 	st := setupRepo(t)
 	gitInit(t, st)
-	hooksDir, ok := gitHooksDir(st.Root)
+	hooksInfo, ok := resolveGitHooksDir(st.Root)
 	if !ok {
 		t.Fatal("no git hooks dir")
 	}
+	hooksDir := hooksInfo.Dir
 	fakeSpecWithoutHookCommand(t)
 
 	prePush := filepath.Join(hooksDir, "pre-push")
@@ -131,10 +132,11 @@ func TestSyncPreservesLegacyHookWhenPathSpecLacksHookCommand(t *testing.T) {
 	}
 	st := setupRepo(t)
 	gitInit(t, st)
-	hooksDir, ok := gitHooksDir(st.Root)
+	hooksInfo, ok := resolveGitHooksDir(st.Root)
 	if !ok {
 		t.Fatal("no git hooks dir")
 	}
+	hooksDir := hooksInfo.Dir
 	fakeSpecWithoutHookCommand(t)
 
 	legacy := specHookMarker + "\n# legacy self-contained hook\n"
@@ -202,7 +204,7 @@ func TestSpecSyncCommand(t *testing.T) {
 func TestPrePushHookReporting(t *testing.T) {
 	st := setupRepo(t)
 	gitInit(t, st)
-	hooksDir, _ := gitHooksDir(st.Root)
+	hooksDir := mustGitHooksDir(t, st.Root)
 
 	var out bytes.Buffer
 	cmdStatus(&out, io.Discard)

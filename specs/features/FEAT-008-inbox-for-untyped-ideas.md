@@ -13,11 +13,11 @@ verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
 
 ## Summary
 
-`spec new` forces you to pick a type (project, feature, adr) before you know
+`spec new` forces you to pick a type (project, feature, task, adr) before you know
 what the thing is, and since FEAT-003 that choice is permanent. This
 feature adds an inbox of untyped ideas. Capturing an idea is the default way
 to start, the inbox is the web UI's landing page, and `spec promote` turns
-an idea into a typed spec once you know what it is.
+an idea into a typed project, feature, task, or ADR once you know what it is.
 
 ## Motivation
 
@@ -73,7 +73,7 @@ Addresses: REQ-013, REQ-001
   `/board`. Nav: **inbox**, board, system (FEAT-011), new spec, readme, agents, help.
 - One row per idea, newest first: id, title, status, the suggested-type
   badge (FEAT-009), and created date. Each row has:
-  - a **promote** form: a type select (project/feature/adr) preselected to
+  - a **promote** form: a type select (project/feature/task/adr) preselected to
     the suggested type, if any
   - a **discard** button
 - Discarded ideas are hidden by default behind "N discarded — show".
@@ -86,20 +86,20 @@ Addresses: REQ-013, REQ-001
 
 ### Promoting
 
-- `spec promote <IDEA-id> [type]`, where `type` is `project`, `feature`, or
+- `spec promote <IDEA-id> [type]`, where `type` is `project`, `feature`, `task`, or
   `adr`. If omitted, the idea's `suggested_type` is used; if there's none,
   promote errors and asks for a type.
-- It creates a new spec of that type with the next id and the type's
+- It creates a new object of that type with the next id and the type's
   template. The idea's notes replace the `TODO` text of the template's
-  first section (Overview/Summary/Context). The new spec gets
+  first section (Overview/Summary/Problem/Context). The new object gets
   `promoted_from: IDEA-xxx` and status `draft`.
 - **The idea file is deleted.** Git keeps its history, and `promoted_from`
-  links the new spec back to it.
+  links the new object back to it.
 - Any `depends_on` references to the idea in other specs are rewritten to
   the new id.
 - Discarded ideas can't be promoted without `--force`.
-- Output: the new spec's path, plus a reminder to fill in its sections. The
-  web promote redirects to the new spec's edit page.
+- Output: the new object's path, plus a reminder to fill in its sections.
+  The web promote redirects to the new object's edit page.
 
 ### Cleanup
 

@@ -11,6 +11,18 @@ import (
 	"testing"
 )
 
+func mustGitHooksDir(t *testing.T, root string) string {
+	t.Helper()
+	info, ok := resolveGitHooksDir(root)
+	if !ok {
+		t.Fatal("no git hooks dir")
+	}
+	if info.Disabled {
+		t.Fatalf("git hooks disabled by core.hooksPath=%s", info.Raw)
+	}
+	return info.Dir
+}
+
 func readRepoHook(t *testing.T, st Store, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(st.Root, ".git", "hooks", name))
@@ -120,7 +132,7 @@ func TestRepoHookRefreshAndRemoval(t *testing.T) {
 	ensureSpecHooks(st.Root, io.Discard)
 
 	writeFile(t, st, ".spec/hooks/post-checkout", "#!/bin/sh\necho two\n")
-	hooksDir, _ := gitHooksDir(st.Root)
+	hooksDir := mustGitHooksDir(t, st.Root)
 	hooks, _ := resolveSpecHooks(st.Root)
 	manifest := loadSpecHookManifest(hooksDir)
 	var hook resolvedSpecHook
@@ -221,5 +233,116 @@ func TestRepoHookSourceDirIsNotInstallTarget(t *testing.T) {
 	_ = cmdCheck(&check, io.Discard)
 	if !strings.Contains(check.String(), "git hooks dir is .spec/hooks") {
 		t.Fatalf("check does not report source-dir collision:\n%s", check.String())
+	}
+}
+
+func TestNullHooksPathRecognition(t *testing.T) {
+	tests := []struct {
+		raw  string
+		goos string
+		want bool
+	}{
+		{"/dev/null", "linux", true},
+		{"/dev/null/", "linux", true},
+		{"dev/null", "linux", false},
+		{"nul", "linux", false},
+		{"/dev/null", "windows", true},
+		{`\\.\NUL`, "windows", true},
+		{`\\?\nul`, "windows", true},
+		{"NUL", "windows", true},
+		{`C:\dev\NUL`, "windows", true},
+		{"dev/null", "windows", false},
+		{`C:\dev\null`, "windows", false},
+	}
+	for _, tt := range tests {
+		if got := nullHooksPath(tt.raw, tt.goos); got != tt.want {
+			t.Errorf("nullHooksPath(%q, %q) = %v, want %v", tt.raw, tt.goos, got, tt.want)
+		}
+	}
+}
+
+// A transient core.hooksPath=/dev/null override must disable hook install
+// cleanly instead of being joined onto the repo root on Windows.
+func TestNullHooksPathDisablesHookInstall(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	t.Setenv("GIT_CONFIG_PARAMETERS", "'core.hooksPath=/dev/null'")
+
+	var out bytes.Buffer
+	ensureSpecHooks(st.Root, &out)
+	if !strings.Contains(out.String(), "git hooks disabled by core.hooksPath=/dev/null") {
+		t.Fatalf("disabled hooks not narrated: %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "dev")); !os.IsNotExist(err) {
+		t.Fatalf("null hooks path created repo-local dev directory: %v", err)
+	}
+	for _, h := range specHookScripts {
+		if _, err := os.Stat(filepath.Join(st.Root, ".git", "hooks", h.name)); !os.IsNotExist(err) {
+			t.Fatalf("%s installed despite disabled hooks: %v", h.name, err)
+		}
+	}
+	if got := specHooksSummary(st.Root); !strings.Contains(got, "hooks disabled") {
+		t.Fatalf("status does not report disabled hooks: %q", got)
+	}
+	var check bytes.Buffer
+	_ = cmdCheck(&check, io.Discard)
+	if !strings.Contains(check.String(), "WARN  git hooks disabled") {
+		t.Fatalf("check does not warn about disabled hooks:\n%s", check.String())
+	}
+	if strings.Contains(check.String(), "pre-push hook missing") {
+		t.Fatalf("disabled hooks reported as ordinary missing hooks:\n%s", check.String())
+	}
+
+	// Older binaries may already have written generated output to the wrongly
+	// joined path. Surface it, but leave deletion to the user.
+	writeFile(t, st, "dev/null/pre-push", prePushHook)
+	out.Reset()
+	ensureSpecHooks(st.Root, &out)
+	if !strings.Contains(out.String(), "accidental spec-generated hook output") {
+		t.Fatalf("accidental generated output not narrated by sync: %q", out.String())
+	}
+	check.Reset()
+	_ = cmdCheck(&check, io.Discard)
+	if !strings.Contains(check.String(), "accidental spec-generated hook output") {
+		t.Fatalf("accidental generated output not reported by check:\n%s", check.String())
+	}
+}
+
+func TestPersistentNullHooksPathDisablesHookInstall(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	if out, err := exec.Command("git", "-C", st.Root, "config", "core.hooksPath", "/dev/null").CombinedOutput(); err != nil {
+		t.Fatalf("git config core.hooksPath: %v\n%s", err, out)
+	}
+
+	var out bytes.Buffer
+	ensureSpecHooks(st.Root, &out)
+	if !strings.Contains(out.String(), "git hooks disabled by core.hooksPath=/dev/null") {
+		t.Fatalf("persistent disabled hooks not narrated: %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "dev")); !os.IsNotExist(err) {
+		t.Fatalf("persistent null hooks path created repo-local dev directory: %v", err)
+	}
+}
+
+// A relative dev/null hooks path is unusual but valid configuration; only
+// the absolute/documented null-device forms mean hooks are disabled.
+func TestRelativeDevNullHooksPathIsNotDisabled(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	if out, err := exec.Command("git", "-C", st.Root, "config", "core.hooksPath", "dev/null").CombinedOutput(); err != nil {
+		t.Fatalf("git config core.hooksPath: %v\n%s", err, out)
+	}
+
+	var out bytes.Buffer
+	ensureSpecHooks(st.Root, &out)
+	if strings.Contains(out.String(), "hooks disabled") {
+		t.Fatalf("relative dev/null treated as disabled: %q", out.String())
+	}
+	if strings.Contains(out.String(), "accidental spec-generated hook output") {
+		t.Fatalf("active relative hooks path misreported as accidental output: %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "dev", "null", "pre-push")); err != nil {
+		t.Fatalf("relative hooks path not used: %v", err)
 	}
 }

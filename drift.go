@@ -53,7 +53,7 @@ const sharedFileCoverers = 5
 func countCoverers(st Store, file string) int {
 	n := 0
 	for _, s := range st.Specs() {
-		if coveredBy(s.Field("covers"), file) {
+		if s.Type() != "task" && coveredBy(s.Field("covers"), file) {
 			n++
 		}
 	}
@@ -67,7 +67,9 @@ func (g *gitRepo) isSharedFile(file string) bool {
 		g.covererMemo = map[string]int{}
 		g.coverLists = [][]string{}
 		for _, s := range (Store{Root: g.root}).Specs() {
-			g.coverLists = append(g.coverLists, s.Field("covers"))
+			if s.Type() != "task" {
+				g.coverLists = append(g.coverLists, s.Field("covers"))
+			}
 		}
 	}
 	n, ok := g.covererMemo[file]
@@ -133,6 +135,9 @@ func loadGit(root string) *gitRepo {
 	paths := []string{specDir}
 	seen := map[string]bool{}
 	for _, s := range (Store{Root: root}).Specs() {
+		if s.Type() == "task" {
+			continue
+		}
 		for _, c := range s.Field("covers") {
 			if !seen[c] {
 				seen[c] = true

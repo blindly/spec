@@ -14,7 +14,7 @@ verified: 99366a711074422fad86702d3ba9ed5be0d2b5bb
 
 Recurring obligations (monthly blog post, quarterly dependency review,
 …) are tracked in `.spec/reminders.yml` — a small committed state file
-listing each task, its cadence, and when it was last done. `spec remind`
+listing each reminder, its cadence, and when it was last done. `spec remind`
 manages entries; `spec status`, `spec check`, and agent prompts surface
 tasks that are due.
 
@@ -24,8 +24,9 @@ Specs describe the system, not the calendar — but some requirements are
 periodic obligations rather than one-time work ("publish a blog post
 every month"). The spec documents the obligation (the why); a state file
 tracks the operational when (last done, due now), so neither humans nor
-agents forget a due task. Splitting why/when keeps reminders out of the
-spec status lifecycle, which has no notion of "resets every month".
+agents forget a due obligation. Recurring reminders are separate from
+executable `TASK-xxx` work items: they do not enter the spec/task status
+lifecycle, which has no notion of "resets every month".
 
 ## Requirements
 

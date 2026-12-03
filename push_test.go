@@ -13,10 +13,11 @@ import (
 
 func installIncompatibleSpecHook(t *testing.T, st Store) {
 	t.Helper()
-	hooksDir, ok := gitHooksDir(st.Root)
+	hooksInfo, ok := resolveGitHooksDir(st.Root)
 	if !ok {
 		t.Fatal("no git hooks dir")
 	}
+	hooksDir := hooksInfo.Dir
 	hook := filepath.Join(hooksDir, "pre-push")
 	if err := os.WriteFile(hook, []byte(prePushHook), 0o755); err != nil {
 		t.Fatal(err)

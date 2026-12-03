@@ -15,13 +15,13 @@ func relPath(st Store, path string) string {
 }
 
 // archivable reports whether s may be archived without --force: specs that
-// are no longer valid (done_statuses) and discarded ideas. Implemented specs
+// are no longer valid (done_statuses), completed tasks, and discarded ideas. Implemented specs
 // are living documentation and aren't archivable by default (ADR-003).
 func archivable(cfg Config, s Spec) bool {
 	if s.IsIdea() {
 		return s.Status() == ideaDiscarded
 	}
-	return cfg.isDone(s.Status())
+	return s.isCompletedTask() || cfg.isDone(s.Status())
 }
 
 // archiveArgs splits ids from a --force flag.

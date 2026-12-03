@@ -15,7 +15,7 @@ verified: 9b9fd8602ea058213c1a7c43e488902638685610
 `spec inbox [--all] [--paths]` lists inbox ideas in the same column format
 as `spec ls` — id, status, suggested type when set, title, path — giving
 ideas their own view. `spec ls` stops listing ideas entirely, so it shows
-only typed specs (project, feature, adr), matching the inbox/board split
+only typed objects (including tasks), matching the inbox/board split
 the web UI already enforces.
 
 ## Motivation
@@ -41,8 +41,8 @@ Addresses: REQ-013, REQ-011
   `(archived)` after the status, same as `spec ls --all`). `--paths`
   prints paths only, for scripting.
 - `cmdList` skips `IsIdea()` entries unconditionally — `ls` means typed
-  specs; `--all` still means "include archived", it does not bring ideas
-  back.
+  objects, including tasks; `--all` still means "include archived", it does
+  not bring ideas back.
 - `spec inbox` is registered in `commands`, usage, and `help.go`. An
   empty inbox prints a hint to capture with `spec idea <title>`.
 
@@ -52,6 +52,6 @@ Addresses: REQ-013, REQ-011
   status, suggested type (when set), title, and path
 - [x] `spec inbox --all` also shows discarded and archived ideas
 - [x] `spec inbox --paths` prints idea paths only
-- [x] `spec ls` and `spec ls --all` list no ideas, only typed specs
+- [x] `spec ls` and `spec ls --all` list no ideas, only typed objects
 - [x] `spec inbox` on an empty inbox prints a capture hint
 - [x] Unit tests cover both commands' filtering

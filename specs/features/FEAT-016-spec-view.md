@@ -32,9 +32,9 @@ Addresses: REQ-011
 
 ## Design
 
-- `spec view [--cmd CMD] <id>...` takes one or more spec ids, resolved the
-  same way as `spec edit` (`st.Get`) — any spec works, including archived
-  ones.
+- `spec view [--cmd CMD] <id>...` takes one or more spec-managed object
+  ids, resolved the same way as `spec edit` (`st.Get`) — any typed object
+  works, including archived ones.
 - **Default output** (no viewer configured): each spec prints as a header
   line, e.g. `FEAT-016 · feature · proposed — spec view`, a separator,
   then the body. Multiple specs are separated by a blank line.

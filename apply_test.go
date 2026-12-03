@@ -21,7 +21,7 @@ func fakeApplyAgent(t *testing.T, st Store, extraConfig string) {
 	}
 	fake := filepath.Join(st.Root, "fakeagent.sh")
 	os.WriteFile(fake, []byte(`#!/bin/sh
-id=$(sed -n 's/^Spec \([A-Z]*-[0-9]*\) (.*/\1/p' | head -n 1)
+id=$(sed -n 's/^Spec \([A-Z]*-[0-9]*\) (.*/\1/p; s/^Task \([A-Z]*-[0-9]*\) (.*/\1/p' | head -n 1)
 case " $FAKE_IMPLEMENT " in *" $id "*)
   for f in specs/*/"$id"-*.md; do
     sed 's/^status: .*/status: implemented/' "$f" > "$f.t" && mv "$f.t" "$f"

@@ -58,6 +58,9 @@ Addresses: REQ-019
   `~/.zfunc` in `fpath`) and reports the path written.
 - Documented in the main help and README (how to install per shell).
 
+Type completion includes tasks in both creation and promotion. Promotion
+completion offers project, feature, task, and ADR.
+
 ## Acceptance Criteria
 
 - [x] `spec completion bash|zsh|fish` each print a working script; bad shell errors

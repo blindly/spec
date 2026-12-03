@@ -63,6 +63,16 @@ Addresses: REQ-014, REQ-021
   `spec status`/`spec check` surface that state. If `core.hooksPath` points
   directly at `.spec/hooks`, sync refuses to use the source directory as its
   own install target and status/check warn instead.
+- **Null-device hooks paths mean disabled hooks.** Git documents
+  `core.hooksPath=/dev/null` as a way to disable hooks. Spec recognizes that
+  spelling — including transient config injected through git's environment —
+  plus Windows `NUL` device forms, reports hooks as disabled, and installs
+  nothing. Hook-path resolution asks git for an absolute canonical path so a
+  POSIX-rooted value is never re-joined beneath the repo on Windows. A
+  relative `dev/null` remains a valid custom hooks directory and is not a
+  null device. If an older spec already wrote generated hooks to the wrongly
+  joined `<repo>/dev/null` path, sync/check warn that the output should be
+  removed manually; spec does not delete it automatically.
 - **Non-destructive ownership.** Existing foreign hooks are still never
   clobbered. Spec records a hash of each hook payload it installs in local
   metadata under the git hooks directory; legacy embedded hook trampolines are
@@ -98,6 +108,13 @@ Addresses: REQ-014, REQ-021
   well-formed hook names produce a check warning but still install
 - [x] A `core.hooksPath` pointing at `.spec/hooks` is reported and not used
   as spec's generated install target
+- [x] A transient or persistent null-device `core.hooksPath` disables hook
+  installation cleanly: sync/status/check report the disabled state and no
+  repo-local `dev/null` directory is created
+- [x] Windows `NUL` device spellings are recognized while a relative
+  `dev/null` hooks directory remains valid configuration
+- [x] Provable accidental generated output under `<repo>/dev/null` is
+  reported for manual cleanup, never deleted automatically
 - [x] Existing built-in hook behavior, status/check reporting, and the
   `spec skill sync` compatibility spelling remain covered by tests
 - [x] The embedded `spec` skill documents what the built-in hooks do and

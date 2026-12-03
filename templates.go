@@ -51,6 +51,26 @@ TODO
 - [ ] TODO
 `
 
+const taskTemplate = `# %s
+
+## Problem
+
+TODO: what needs doing and why.
+
+## Plan
+
+1. TODO
+
+## Spec Impact
+
+TODO: state whether this is spec-neutral, or name the PROJ/FEAT specs
+that must be created or updated when behavior changes.
+
+## Acceptance Criteria
+
+- [ ] TODO
+`
+
 const adrTemplate = `# %s
 
 ## Context
@@ -77,6 +97,8 @@ func templateFor(specType, title string) string {
 	switch specType {
 	case "project":
 		return fmt.Sprintf(projectTemplate, title)
+	case "task":
+		return fmt.Sprintf(taskTemplate, title)
 	case "adr":
 		return fmt.Sprintf(adrTemplate, title)
 	case "idea":
@@ -90,15 +112,17 @@ const agentsTemplate = `# Agent instructions
 
 This repository uses spec for spec-driven development.
 
-- Specs live in specs/ (project/, features/, adr/, imported/); untyped
+- Specs live in specs/ (project/, features/, tasks/, adr/, imported/); untyped
   ideas live in specs/inbox/ until promoted (spec promote).
 - Each spec is markdown with YAML frontmatter (type, status, depends_on).
 - Valid statuses are configured in .spec/config.yml (statuses:).
 - .spec/facts.yml holds definite project facts, referenced as {fact:key}.
 - Run spec check to validate specs and spec verify to run configured checks.
 - When implementing a spec, update its frontmatter status to implemented.
-- Implemented specs are living documentation: if a change alters behavior
-  another spec describes, update that spec in the same change.
+- Use tasks (TASK-xxx) for fixes, investigations, refactors, migrations, and
+  chores. Record the intended Spec Impact before execution. Behavior-changing
+  tasks require a PROJ/FEAT update in the same change. Completed tasks are
+  execution history. Keep living specs accurate as behavior changes.
 - Run spec drift to find specs whose covered code changed since they were
   last updated; fix them, or spec verified <id> if still accurate. Never
   remove covers: entries to silence a drift flag — covers list what the
@@ -143,5 +167,6 @@ var specSkill string
 var requiredSections = map[string][]string{
 	"project": {"Overview", "Requirements"},
 	"feature": {"Summary", "Design", "Acceptance Criteria"},
+	"task":    {"Problem", "Plan", "Spec Impact", "Acceptance Criteria"},
 	"adr":     {"Context", "Decision", "Consequences"},
 }

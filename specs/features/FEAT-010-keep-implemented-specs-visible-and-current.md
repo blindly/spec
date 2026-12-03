@@ -31,14 +31,14 @@ Addresses: REQ-011, REQ-012, REQ-014
 
 - **`done_statuses` default** changes from
   `[implemented, deprecated, rejected]` to `[deprecated, rejected]`, so
-  implemented specs are never hidden as "finished". They're shown in the
+  implemented project and feature specs remain visible. They're shown in the
   system view (`/system`, FEAT-011) rather than on the board, which holds
   only work in progress; the board's `?all=1` still reveals deprecated and
   rejected ones. Repos that set `done_statuses` explicitly are unaffected.
 - **`spec status`** follows the same split: implemented counts as active,
   and only deprecated and rejected appear under "finished".
-- **Archive eligibility:** unchanged in code (done statuses plus discarded
-  ideas), so with the new default implemented specs need `--force`. The
+- **Archive eligibility:** done statuses, discarded ideas, and implemented tasks.
+  Implemented project and feature specs require `--force` by default. The
   error for an implemented spec explains that implemented specs are living
   documentation and should be updated or deprecated rather than archived.
 - **Apply prompt:** replace "do not edit the spec files under specs/" with:
@@ -51,8 +51,8 @@ Addresses: REQ-011, REQ-012, REQ-014
 - **Prompt spec list** (`repoContext`): mark archived specs, e.g.
   `FEAT-002 (feature, deprecated, archived — history, may be outdated)`.
 - **Docs:** the help page, README, config templates, SKILL.md, and the
-  seeded AGENTS.md describe implemented specs as living documentation and
-  archive as being for invalid specs.
+  seeded AGENTS.md explain how to maintain living specs and distinguish
+  completed task history.
 - **This repo:** update FEAT-006 and FEAT-007, whose text describes the old
   behavior.
 
@@ -61,7 +61,7 @@ Addresses: REQ-011, REQ-012, REQ-014
 - [x] The default `done_statuses` is `[deprecated, rejected]`
 - [x] Implemented specs are visible by default (in `/system`, FEAT-011); deprecated and rejected ones are hidden
 - [x] `spec status` lists implemented as active, with only deprecated and rejected under "finished"
-- [x] `spec archive` on an implemented spec fails without `--force`, with an explanation; deprecated and rejected specs archive without `--force`
+- [x] `spec archive` on an implemented project or feature fails without `--force`, with an explanation; deprecated and rejected specs archive without `--force`
 - [x] The apply prompt tells agents to update other specs they affect, and not to change their status
 - [x] The prompt's spec list marks archived specs
 - [x] Docs updated (help, README, config templates, SKILL.md, AGENTS template)

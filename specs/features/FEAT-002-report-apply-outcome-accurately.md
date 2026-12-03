@@ -16,7 +16,7 @@ verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
 `spec apply` currently prints "FEAT-001 done" whenever the agent process
 exits 0, even if the agent did nothing. It also reports a timeout as a plain
 failure, even when the agent finished the work before being killed. This
-feature makes `apply` judge the outcome by the spec's status and the repo's
+feature makes `apply` judge the outcome by the object's status and the repo's
 verify commands, not by the agent's exit code.
 
 ## Motivation
@@ -41,14 +41,14 @@ result:
 |---|---|---|---|
 | exit 0 | `implemented` | passes or not configured | **implemented** |
 | exit 0 | `implemented` | fails | **verify failed** |
-| exit 0 | anything else | — | **not implemented** ("agent finished but FEAT-001 is still accepted") |
+| exit 0 | anything else | — | **not implemented** ("agent finished but the object is still accepted") |
 | timeout | `implemented` | passes or not configured | **implemented (agent timed out after finishing)**, as a warning |
 | timeout | anything else | — | **timed out** |
 | other error | — | — | **failed** with the agent's error |
 
 - Verify runs the `verify:` commands from config (same as `spec verify`)
-  only when the spec reached `implemented`. `--no-verify` skips it.
-- `apply` never changes spec status itself; it only reports.
+  only when the object reached `implemented`. `--no-verify` skips it.
+- `apply` never changes object status itself; it only reports.
 - With multiple targets, `apply` continues after a failure, then prints a
   summary line per spec.
 - Exit code is 0 only if every target is reported as implemented

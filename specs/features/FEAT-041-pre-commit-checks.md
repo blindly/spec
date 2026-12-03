@@ -43,7 +43,9 @@ can additionally run on demand with `--verify`.
   as the other managed hooks. A committed `.spec/hooks/pre-commit` source
   (FEAT-054) is the supported repo override and replaces the embedded
   trampoline wholesale; it must invoke `spec precheck` itself if these
-  checks should remain active.
+  checks should remain active. Hook installation follows the shared
+  null-device `core.hooksPath` behavior: when git reports disabled hooks,
+  no pre-commit hook is installed and check reports enforcement inactive.
 - Distinction from `verify:` is deliberate: `pre_commit` is fast checks
   worth paying per commit; `verify` is the heavyweight suite (tests) run
   by `spec verify`, post-apply, or `spec commit --verify`.

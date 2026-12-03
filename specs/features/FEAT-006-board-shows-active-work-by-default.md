@@ -42,7 +42,8 @@ Addresses: REQ-011
 - **Empty columns** stay hidden in both views.
 - **`spec status`** shows counts for every status, but lists done statuses
   under a "finished" heading, after active and implemented ones.
-- **No change** to `spec apply`, `validate`, `trace`, or `roadmap`.
+- Active tasks appear in their status columns. Implemented tasks are
+  available through direct lookup and history views.
 
 ## Acceptance Criteria
 

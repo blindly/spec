@@ -43,7 +43,8 @@ Addresses: REQ-014
 - **Recorded by `spec apply`:** spec snapshots the working tree (HEAD plus a
   hash of each dirty file) before the agent runs and diffs it afterwards. Code
   files the agent changed are merged into the applied spec's `covers` when
-  the outcome is implemented.
+  the outcome is implemented. Task covers record execution history and
+  do not contribute to drift detection or shared-file thresholds.
 - **`spec covers --infer [id...]`** fills `covers` for system specs that have
   none, from the code files changed in the commits that touched each spec.
 - **`spec covers [id...]`** lists coverage.

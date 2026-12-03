@@ -33,7 +33,7 @@ Addresses: REQ-013
 
 - **Prompt for ideas:** refine an idea's notes for clarity and completeness
   without forcing a spec structure, then always end with
-  `SPEC-TYPE-SUGGESTION: <project|feature|adr>: <reason>`. The prompt
+  `SPEC-TYPE-SUGGESTION: <project|feature|task|adr>: <reason>`. The prompt
   includes the "choosing a type" guidance from the help page.
 - **Recording:** a valid suggestion is saved to the idea's frontmatter as
   `suggested_type` and `suggested_reason`, replacing any earlier one. The
@@ -54,6 +54,8 @@ Addresses: REQ-013
   `suggested_reason: "heuristic: …"`:
   - decision words ("instead of", "chose", "alternatives", "vs") lean adr
   - checkbox lists and "should"/"must" lean feature
+  - bug fixes, investigations, refactors, migrations, and chores lean task
+    unless decision or new-behavior wording takes precedence
   - otherwise, no suggestion
 - **Typed specs:** no change. Refine still only warns on a mismatch and
   never changes the type.

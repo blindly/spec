@@ -325,7 +325,7 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 
 # Lifecycle
 # statuses: [draft, proposed, accepted, implemented, deprecated, rejected]
-# done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default (implemented specs stay visible)
+# done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default
 # idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas
 
 # Verification — run by spec verify and after spec apply (no shell; quotes group args)
@@ -376,7 +376,7 @@ const repoConfigTemplate = `version: 1
 
 # Lifecycle
 # statuses: [draft, proposed, accepted, implemented, deprecated, rejected]
-# done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default (implemented specs stay visible)
+# done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default
 # idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas
 
 # Verification — run by spec verify and after spec apply (no shell; quotes group args)

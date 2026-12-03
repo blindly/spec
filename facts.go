@@ -299,45 +299,55 @@ func cmdCheck(out, errOut io.Writer) error {
 	// skills (FEAT-031): a stale or missing install means the harness
 	// reads outdated guidance — fail like `spec skill` does
 	problems += checkSkillInstalls(st, out)
-	// spec hooks (FEAT-036, FEAT-054): missing/outdated/unmanaged all mean
-	// the resolved hook set isn't active — warn, never fail
-	if dir, ok := gitHooksDir(st.Root); ok {
-		hooksDirIsSource := specHookDirIsSource(st.Root, dir)
-		if hooksDirIsSource {
-			fmt.Fprintln(out, "WARN  git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
-		}
-		hooks, ignored := resolveSpecHooks(st.Root)
-		manifest := loadSpecHookManifest(dir)
-		for _, name := range ignored {
-			fmt.Fprintf(out, "WARN  .spec/hooks/%s ignored — not a git hook filename\n", name)
-		}
-		for _, h := range hooks {
-			if h.sourceKind == "repo" && !knownGitHookNames[h.name] {
-				fmt.Fprintf(out, "WARN  .spec/hooks/%s is not a recognized git hook name — git may not invoke it\n", h.name)
+	// spec hooks (FEAT-036, FEAT-054): disabled, missing, outdated, or
+	// unmanaged hooks all mean the resolved hook set isn't active — warn, never fail
+	activeHooksDir := ""
+	if info, ok := resolveGitHooksDir(st.Root); ok {
+		if info.Disabled {
+			fmt.Fprintf(out, "WARN  git hooks disabled by core.hooksPath=%s — spec hook enforcement inactive in this environment\n", info.Raw)
+		} else {
+			dir := info.Dir
+			activeHooksDir = dir
+			hooksDirIsSource := specHookDirIsSource(st.Root, dir)
+			if hooksDirIsSource {
+				fmt.Fprintln(out, "WARN  git hooks dir is .spec/hooks — spec does not install generated hooks into the repo source dir")
 			}
-			if h.sourceKind == "repo" {
-				payload := string(h.payload)
-				switch h.name {
-				case "pre-push":
-					if !strings.Contains(payload, "spec hook pre-push") {
-						fmt.Fprintln(out, "WARN  .spec/hooks/pre-push replaces the coverage hook without invoking 'spec hook pre-push'")
+			hooks, ignored := resolveSpecHooks(st.Root)
+			manifest := loadSpecHookManifest(dir)
+			for _, name := range ignored {
+				fmt.Fprintf(out, "WARN  .spec/hooks/%s ignored — not a git hook filename\n", name)
+			}
+			for _, h := range hooks {
+				if h.sourceKind == "repo" && !knownGitHookNames[h.name] {
+					fmt.Fprintf(out, "WARN  .spec/hooks/%s is not a recognized git hook name — git may not invoke it\n", h.name)
+				}
+				if h.sourceKind == "repo" {
+					payload := string(h.payload)
+					switch h.name {
+					case "pre-push":
+						if !strings.Contains(payload, "spec hook pre-push") {
+							fmt.Fprintln(out, "WARN  .spec/hooks/pre-push replaces the coverage hook without invoking 'spec hook pre-push'")
+						}
+					case "pre-commit":
+						if !strings.Contains(payload, "spec precheck") {
+							fmt.Fprintln(out, "WARN  .spec/hooks/pre-commit replaces the pre_commit hook without invoking 'spec precheck'")
+						}
+					case "commit-msg":
+						if !strings.Contains(payload, "spec hook commit-msg") {
+							fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the advisory hook without invoking 'spec hook commit-msg'")
+						}
 					}
-				case "pre-commit":
-					if !strings.Contains(payload, "spec precheck") {
-						fmt.Fprintln(out, "WARN  .spec/hooks/pre-commit replaces the pre_commit hook without invoking 'spec precheck'")
-					}
-				case "commit-msg":
-					if !strings.Contains(payload, "spec hook commit-msg") {
-						fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the advisory hook without invoking 'spec hook commit-msg'")
+				}
+				if !hooksDirIsSource {
+					if s := hookFileState(dir, h.name, h.payload, manifest.Hooks); s != "installed" {
+						fmt.Fprintf(out, "WARN  %s hook %s — 'spec sync' installs/refreshes\n", h.name, s)
 					}
 				}
 			}
-			if !hooksDirIsSource {
-				if s := hookFileState(dir, h.name, h.payload, manifest.Hooks); s != "installed" {
-					fmt.Fprintf(out, "WARN  %s hook %s — 'spec sync' installs/refreshes\n", h.name, s)
-				}
-			}
 		}
+	}
+	if dir := accidentalNullHookOutput(st.Root, activeHooksDir); dir != "" {
+		fmt.Fprintf(out, "WARN  %s contains accidental spec-generated hook output from the null-hooksPath bug — remove it manually after inspection\n", dir)
 	}
 	// drift (FEAT-012): warn, never fail
 	if g := loadGit(st.Root); g != nil {
