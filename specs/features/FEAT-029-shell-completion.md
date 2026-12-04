@@ -47,7 +47,8 @@ Addresses: REQ-019
   `archive`, `unarchive`, `discard`, `promote`, `covers`, `verified`,
   `drift`); skill names (`skill use|unuse|adopt|push|rm|edit|view|
   refine|which|diff`); persona names (`persona use|edit|refine|view`);
-  fact keys (`fact get|unset`); spec types for `new`/`promote`;
+  repository fact keys (`fact get|unset`), global secret keys
+  (`fact link`), and linked secret keys (`fact unlink`); spec types for `new`/`promote`;
   `global|repo` for `config init|edit`.
 - Output is plain script to stdout, fully offline; the script reflects
   the binary that generated it, so it never drifts from the CLI.

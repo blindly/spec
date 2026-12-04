@@ -181,7 +181,10 @@ variables plus essentials. Use ` + "`NAME`" + ` to pass a variable through or
 ` + "`NAME=key`" + ` to inject a secret fact. An empty or absent list inherits the
 whole environment.
 
-Manage facts from the CLI: ` + "`spec fact list|get|set|unset|discover [--yes]`" + `.
+Create or rotate a shared credential with ` + "`spec fact set --secret --global <key> <value>`" + `.
+Run ` + "`spec fact link <key>`" + ` in each repository that needs it and
+` + "`spec fact unlink <key>`" + ` to remove repository access.
+Use ` + "`spec fact list --global`" + ` to see masked entries in the user store.
 
 ` + "`spec fact discover`" + ` seeds missing placeholders and proposes repository values
 for confirmation; ` + "`--yes`" + ` accepts all proposals. Token-shaped values are proposed as secrets.
@@ -368,7 +371,7 @@ var commandDocs = []commandDoc{
                                        commit it alone, push, and tag v<stamp> without
                                        depending on hook trampolines — requires
                                        release: true in repo config`},
-	{"fact", `  spec fact [list|get <key>|set [--secret] <key> <value>|unset <key>|discover [--yes]]     Manage public and secret project facts`},
+	{"fact", "  " + strings.TrimPrefix(factUsage, "usage: ") + "     Manage public and secret facts"},
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, and skill installs;

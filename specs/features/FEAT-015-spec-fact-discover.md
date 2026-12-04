@@ -34,7 +34,7 @@ Addresses: REQ-004, REQ-006, REQ-009
 ## Design
 
 - New `spec fact` subcommand; usage becomes
-  `spec fact [list|get <key>|set [--secret] <key> <value>|unset <key>|discover [--yes]]`.
+  `spec fact discover [--yes]`.
 - **Placeholder seeding (always, offline):** collect `{fact:<key>}`
   references from the same spec set `spec check` audits (`st.Specs()`,
   including archived specs) and append missing keys to `.spec/facts.yml`
@@ -52,6 +52,8 @@ Addresses: REQ-004, REQ-006, REQ-009
   in either tier are preserved. A conflicting proposal is reported and skipped.
   Recognized token shapes are proposed as secrets with masked values.
   Accepted secret proposals go to `.spec/secrets.yml` with mode `0600`.
+  Discovery preserves repository links to global secrets and skips
+  proposals for those keys.
   Discovery seeds only public placeholders.
 - **Heuristic fallback:** with `agent: none` (or an agent failure —
   warn and fall back, like `spec draft`), only placeholder seeding plus

@@ -187,10 +187,11 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 
 ## Facts and credentials
 
-Credentials (tokens, keys, passwords) always go in `.spec/secrets.yml` —
-never in `facts.yml`, spec bodies, or skill files, all of which are
-committed. Use `spec fact set --secret <key> <value>` to store one. In a
-spec, `{secret:key}` stays literal. Agent context lists secret key names,
+Use `spec fact set --secret <key> <value>` to store credentials in
+`.spec/secrets.yml`. Use `spec fact set --secret --global <key> <value>`
+to create or rotate a user-level credential and `spec fact link <key>`
+in each repository that needs access. Keep credential values in these
+secret stores. In a spec, `{secret:key}` stays literal. Agent context lists secret key names,
 and `spec fact list` masks secret values. Retrieve the credential where it
 is needed using `spec fact get <key>` or an environment variable granted
 to the agent. `spec check` audits both types of reference and warns about

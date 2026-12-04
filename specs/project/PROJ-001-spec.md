@@ -69,7 +69,8 @@ and implement specs. A local web UI provides browsing and editing.
   values from structured files or the configured agent for confirmation.
   Existing keys are preserved. `--yes` accepts all new candidates and
   stores token-shaped values in the secret tier.
-  Credentials live in gitignored `.spec/secrets.yml` and are referenced
+  Credentials live in gitignored `.spec/secrets.yml` or in the user-level
+  secret store with per-key repository opt-in. Specs reference credentials
   with literal secret placeholders. Agent context names secret keys and
   credentials are retrieved at the point of use.
 - REQ-010: `spec trace` and `spec status` report REQ → feature coverage.

@@ -48,9 +48,9 @@ var completionTable = map[string]cmdComp{
 	"view": {flags: []string{"--cmd"}, flagArgs: map[string]string{"--cmd": "shell-cmd"},
 		args: []string{"spec-id"}},
 	"fact": {
-		subs:     []string{"list", "get", "set", "unset", "discover"},
-		subArgs:  map[string][]string{"get": {"fact-key"}, "set": {"fact-key"}, "unset": {"fact-key"}},
-		subFlags: map[string][]string{"set": {"--secret"}, "discover": {"--yes"}},
+		subs:     []string{"list", "get", "set", "unset", "link", "unlink", "discover"},
+		subArgs:  map[string][]string{"get": {"fact-key"}, "set": {"fact-key"}, "unset": {"fact-key"}, "link": {"global-secret-key"}, "unlink": {"linked-secret-key"}},
+		subFlags: map[string][]string{"set": {"--secret", "--global"}, "list": {"--global"}, "discover": {"--yes"}},
 	},
 	"skill": {
 		subs:  []string{"library", "check", "sync", "update", "view", "which", "diff", "new", "edit", "refine", "use", "unuse", "adopt", "push", "import", "rm"},
@@ -172,6 +172,19 @@ func completeCandidates(kind string) []string {
 		return names
 	case "persona-or-none":
 		return append(completeCandidates("persona"), "none")
+	case "global-secret-key", "linked-secret-key":
+		var facts []Fact
+		if kind == "global-secret-key" {
+			facts, _ = readGlobalSecrets()
+		} else if st, err := mustStore(); err == nil {
+			facts = readFacts(secretLinksPath(st.Root))
+		}
+		keys := make([]string, 0, len(facts))
+		for key := range factsMap(facts) {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		return keys
 	case "fact-key":
 		st, err := mustStore()
 		if err != nil {

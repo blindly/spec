@@ -12,7 +12,7 @@ verified: 0bb9d23a0135561ac83eb5d91585e3ed6195341d
 
 ## Summary
 
-Facts gain a secret tier: `.spec/secrets.yml` holds credential values in
+Facts gain a secret tier: `.spec/secrets.yml` holds local credential values in
 the same flat `key: value` format as `facts.yml` but is gitignored and
 never expanded into committed files or agent prompts. Committed text
 references secrets with a distinct `{secret:<key>}` placeholder that
@@ -49,22 +49,24 @@ Addresses: REQ-009, REQ-004
   FAILs when a `secrets.yml` exists but is not ignored by git (tracked
   or would-be-committed). Values are file-permission protected only —
   `0600` on write.
-- **One namespace, two tiers.** `loadFacts` gains a secret view: a key
-  defined in `secrets.yml` is a *secret fact*. `spec fact get <key>`
+- **One namespace, two tiers.** A key defined in `.spec/secrets.yml` or
+  resolved through a repository link to the user store (FEAT-061) is a
+  *secret fact*. `spec fact get <key>`
   resolves the merged namespace and prints the raw value to stdout —
   this is the sanctioned point-of-use retrieval for scripts and agents.
   `spec fact set --secret <key> <value>` writes to `secrets.yml`
   and moves any existing public definition out of `facts.yml`. Without
   `--secret`, new keys go to `facts.yml` and existing keys stay in their
-  tier. `unset` removes all definitions of the key. `spec fact list` shows secret
-  keys with the value masked as `<secret>`. A key defined in both files
-  is a `check` warning (the secret wins).
+  tier. For linked keys, rotate with `set --secret --global` or remove the
+  link with `unlink`. For unlinked keys, `unset` removes all definitions.
+  `spec fact list` masks secret values as `<secret>` and labels their
+  source. A key defined in both tiers is a `check` warning (the secret wins).
 - **Two placeholder spellings.** `{fact:<key>}` keeps a single meaning:
   bake a non-secret value into the file at `Create`. `{secret:<key>}`
   names a secret fact and never expands — it stays literal in committed
   output, where it documents the credential's existence without
   exposing the value. `spec check` resolves `{secret:<key>}` against
-  `secrets.yml` (undefined key → FAIL, same as `{fact:}`) and FAILs a
+  the effective repository secrets (undefined key → FAIL, same as `{fact:}`) and FAILs a
   `{fact:<key>}` that names a secret key with a "use `{secret:…}`"
   hint — the expanding syntax can never touch a secret value, so no
   substitution code path can leak one.
@@ -85,7 +87,7 @@ Addresses: REQ-009, REQ-004
 - **Leak detection in `spec check`.** WARN on: a secret-looking value
   committed in `facts.yml` (known token shapes — `ghp_`, `sk-`, `AKIA`,
   `-----BEGIN`, plus a high-entropy heuristic), and literal secret
-  values — matching the token patterns or equal to a `secrets.yml`
+  values — matching the token patterns or equal to an effective secret
   value — appearing in spec bodies or `.spec/skills/` files.
   `{secret:<key>}` placeholders in committed text are expected and
   never flagged. Warnings only — scanning is heuristic, never a FAIL on
@@ -109,7 +111,7 @@ Addresses: REQ-009, REQ-004
   when a `secrets.yml` exists unignored, and WARNs on duplicate keys
   across the two files
 - [x] `{secret:<key>}` never expands into files and counts as a defined
-  reference when the key exists in `secrets.yml`; a `{fact:<key>}`
+  reference when the key is available to the repository; a `{fact:<key>}`
   naming a secret key FAILs `spec check` with a `{secret:…}` hint; an
   undefined `{secret:<key>}` FAILs like an undefined `{fact:<key>}`
 - [x] Agent prompts (`repoContext`) contain secret key names and the

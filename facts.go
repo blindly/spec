@@ -27,7 +27,8 @@ func secretsPath(root string) string {
 }
 
 func loadSecretFacts(root string) []Fact {
-	return readFacts(secretsPath(root))
+	local, linked := repoSecretFacts(root)
+	return append(local, linked...)
 }
 
 // loadFacts returns only public facts that are not shadowed by a secret.
@@ -48,9 +49,17 @@ func publicFacts(facts []Fact, secrets map[string]string) []Fact {
 var quotedFactValue = regexp.MustCompile(`^("(?:[^"\\]|\\.)*")(?:[ \t]+#.*)?$`)
 
 func readFacts(path string) []Fact {
+	facts, _ := readFactsFile(path)
+	return facts
+}
+
+func readFactsFile(path string) ([]Fact, error) {
 	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var facts []Fact
 	for _, line := range strings.Split(string(data), "\n") {
@@ -68,7 +77,7 @@ func readFacts(path string) []Fact {
 			facts = append(facts, Fact{Key: k, Value: parseFactValue(v)})
 		}
 	}
-	return facts
+	return facts, nil
 }
 
 func parseFactValue(value string) string {
@@ -185,31 +194,56 @@ func encodeSecret(value string) string {
 var secretRefPattern = regexp.MustCompile(`\{secret:([a-zA-Z0-9_.-]+)\}`)
 var factKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
 
+const factUsage = "usage: spec fact [list [--global]|get <key>|set [--secret [--global]] <key> <value>|unset <key>|link <key>|unlink <key>|discover [--yes]]"
+
 func cmdFact(out, errOut io.Writer, args []string) error {
+	if len(args) == 2 && args[0] == "list" && args[1] == "--global" {
+		global, err := readGlobalSecrets()
+		if err != nil {
+			return err
+		}
+		printMaskedSecrets(out, global, "global")
+		return nil
+	}
+	if len(args) > 1 && args[0] == "set" && (args[1] == "--global" || args[1] == "--secret") {
+		if len(args) > 2 && ((args[1] == "--global" && args[2] == "--secret") ||
+			(args[1] == "--secret" && args[2] == "--global")) {
+			if len(args) < 5 || !factKeyPattern.MatchString(args[3]) {
+				return fmt.Errorf("%s", factUsage)
+			}
+			return setGlobalSecret(out, args[3], strings.Join(args[4:], " "))
+		}
+		if args[1] == "--global" {
+			return fmt.Errorf("%s", factUsage)
+		}
+	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
 	if len(args) == 0 || args[0] == "list" {
-		secrets := loadSecretFacts(st.Root)
-		facts := publicFacts(readFacts(factsPath(st.Root)), factsMap(secrets))
-		if len(facts) == 0 && len(secrets) == 0 {
+		if len(args) > 1 {
+			return fmt.Errorf("%s", factUsage)
+		}
+		local, linked := repoSecretFacts(st.Root)
+		facts := publicFacts(readFacts(factsPath(st.Root)), factsMap(append(local, linked...)))
+		if len(facts) == 0 && len(local) == 0 && len(linked) == 0 {
 			fmt.Fprintln(out, "No facts defined (.spec/facts.yml or .spec/secrets.yml).")
 			return nil
 		}
 		for _, f := range facts {
 			fmt.Fprintf(out, "%-20s %s\n", f.Key, f.Value)
 		}
-		seen := map[string]bool{}
-		for _, f := range secrets {
-			if !seen[f.Key] {
-				fmt.Fprintf(out, "%-20s <secret>\n", f.Key)
-				seen[f.Key] = true
-			}
-		}
+		printMaskedSecrets(out, local, "repository-local")
+		printMaskedSecrets(out, linked, "linked global")
 		return nil
 	}
 	switch args[0] {
+	case "link", "unlink":
+		if len(args) != 2 || !factKeyPattern.MatchString(args[1]) {
+			return fmt.Errorf("usage: spec fact %s <key>", args[0])
+		}
+		return changeSecretLink(out, st.Root, args[0], args[1])
 	case "discover":
 		if len(args) > 2 || (len(args) == 2 && args[1] != "--yes") {
 			return fmt.Errorf("usage: spec fact discover [--yes]")
@@ -240,7 +274,10 @@ func cmdFact(out, errOut io.Writer, args []string) error {
 		if !factKeyPattern.MatchString(key) {
 			return fmt.Errorf("invalid fact key %q", key)
 		}
-		_, alreadySecret := factsMap(loadSecretFacts(st.Root))[key]
+		if err := rejectLinkedSecret(st.Root, key); err != nil {
+			return err
+		}
+		_, alreadySecret := factsMap(readFacts(secretsPath(st.Root)))[key]
 		if forceSecret || alreadySecret {
 			if err := setFactIn(secretsPath(st.Root), 0o600, key, value); err != nil {
 				return err
@@ -257,6 +294,9 @@ func cmdFact(out, errOut io.Writer, args []string) error {
 		if len(args) < 2 {
 			return fmt.Errorf("usage: spec fact unset <key>")
 		}
+		if err := rejectLinkedSecret(st.Root, args[1]); err != nil {
+			return err
+		}
 		// Remove the public entry first so a shadowed value cannot become visible.
 		removed, err := unsetFactIn(factsPath(st.Root), 0o644, args[1])
 		if err != nil {
@@ -271,7 +311,7 @@ func cmdFact(out, errOut io.Writer, args []string) error {
 		}
 		fmt.Fprintf(out, "Removed %s\n", args[1])
 	default:
-		return fmt.Errorf("usage: spec fact [list|get <key>|set [--secret] <key> <value>|unset <key>|discover [--yes]]")
+		return fmt.Errorf("%s", factUsage)
 	}
 	return nil
 }

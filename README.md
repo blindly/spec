@@ -60,7 +60,7 @@ remain searchable execution history and can be archived without force.
 | `spec commit [-m msg] [--exempt R] [--agent\|--no-agent] [--no-check] [--verify]` | Stage all and commit, conventional-commit style; an uncovered commit needs attestation — a non-`feat:` subject or a `Spec-Exempt:` trailer (`--exempt` adds it) — or it warns the push will fail; `--agent` asks the configured agent to write the message and pick the attestation from the staged diff (a configured agent is the default; `commit_agent: false` or `--no-agent` overrides); runs the repo's `pre_commit:` checks first (`--no-check` skips; `--verify` also runs the `verify:` list); refreshes `VERSION` when the repo has one (`version_stamp: false` opts out) |
 | `spec push` | Push the current branch to `origin` after running the spec-coverage gate in-process — same rule as the `pre-push` hook, but native (no hook or bash needed); the spec-managed hook duplicate is skipped in the child push so a stale trampoline cannot block it; `SPEC_SKIP=1` bypasses; `--force` both force-pushes and bypasses the gate once; `push_command:` in config redirects the push (`{ref}`/`{branch}` placeholders) — also used by `spec release`; child push output streams through and the confirmation names source, target, and remote when parseable |
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |
-| `spec fact [list\|get\|set\|unset\|discover [--yes]]` | Manage public and secret project facts (`set --secret <key> <value>`) |
+| `spec fact [list\|get\|set\|unset\|link\|unlink\|discover [--yes]]` | Manage public and secret project facts (`set --secret <key> <value>`) |
 | `spec remind [list\|add <title> --every <period> [--spec <id>]\|done <id>\|remove <id>]` | Track recurring obligations in `.spec/reminders.yml` (`--every`: `7d`, `30d`, … or `weekly`/`monthly`/`quarterly`/`yearly`); `spec status`/`spec check` and agent prompts surface due items |
 | `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks and drift; scope to repository state or user-level skills when needed |
 | `spec drift [--review [--yes]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation. Needs git |
@@ -187,6 +187,15 @@ and warns about possible leaks. Use `{secret:key}` to document a credential
 in a spec. This placeholder stays literal and agent context shows secret
 keys with a retrieval hint. `spec fact list` masks secret values. Use
 `spec fact get <key>` to retrieve a credential at the point of use.
+
+Create or rotate a shared credential with
+`spec fact set --secret --global <key> <value>`. The secret is stored beside
+the user config file. In each repository that needs it, run
+`spec fact link <key>`. Repositories record only key names in
+`.spec/secret-links.yml` and use the current global value for lookups and
+`agent_env` mappings. Use `spec fact unlink <key>` to remove a link and
+`spec fact list --global` to see masked entries in the user store.
+Repository listings label masked secrets by source.
 
 `spec fact discover` seeds missing placeholder keys with empty values and
 proposes values from structured repository files, or from the configured

@@ -1,8 +1,9 @@
 ---
+covers: [facts.go, globalsecrets.go, globalsecrets_test.go, factcheck.go, factdiscover.go, agent.go]
 created: 2026-12-03
 id: FEAT-061
 promoted_from: IDEA-001
-status: accepted
+status: implemented
 title: Global secret store for shared credentials
 type: feature
 ---
@@ -34,12 +35,14 @@ Reject a link if the repository already has a local secret with that key. Reject
 
 Apply the same repository-scoped lookup rules to secret placeholders, `spec fact get`, and `agent_env`. Preserve the existing safeguards for secret placeholders in generated content. Pass a linked value to an agent process through its configured `agent_env` mapping without including it in prompt text.
 
-The exact opt-in syntax and the listing format for indicating a key’s source remain open.
+- Create or rotate with `spec fact set --secret --global <key> <value>`, including outside a repository. Values live in `secrets.yml` beside the user config file, with mode `0600`.
+- Run `spec fact link <key>` in each repository that needs a key. The repository records a YAML key with a null value for that key in `.spec/secret-links.yml`. Use `spec fact unlink <key>` to remove access without changing the global value.
+- `spec fact list` labels masked values as `repository-local` or `linked global`. `spec fact list --global` inventories the user store with values masked.
 
 ## Acceptance Criteria
 
-- [ ] After a global secret is created through `spec fact`, a repository with neither a link nor a local secret for that key cannot resolve it through secret placeholders, `spec fact get`, or `agent_env`.
-- [ ] After a repository links a global key, all three lookup paths recognize it under their existing secret-handling rules. Other repositories still need their own links.
-- [ ] Two repositories linked to the same key use the rotated value on subsequent lookups without changes to either repository.
-- [ ] Linking a global key that already exists locally fails, and creating a local secret for an already-linked key fails. Both failures preserve the previous state.
-- [ ] Listings distinguish repository-local and linked global keys while masking their values. Generated specs and agent prompts contain no secret values.
+- [x] After a global secret is created through `spec fact`, a repository with neither a link nor a local secret for that key cannot resolve it through secret placeholders, `spec fact get`, or `agent_env`.
+- [x] After a repository links a global key, all three lookup paths recognize it under their existing secret-handling rules. Other repositories still need their own links.
+- [x] Two repositories linked to the same key use the rotated value on subsequent lookups without changes to either repository.
+- [x] Linking a global key that already exists locally fails, and creating a local secret for an already-linked key fails. Both failures preserve the previous state.
+- [x] Listings distinguish repository-local and linked global keys while masking their values. Generated specs and agent prompts contain no secret values.
