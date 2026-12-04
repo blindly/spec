@@ -319,7 +319,7 @@ var commandDocs = []commandDoc{
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},
-	{"roadmap", `  spec roadmap [file.md]             Generate roadmap`},
+	{"roadmap", `  spec roadmap [--inventory] [file.md] Show active work as ready or blocked; refined ideas ready to promote`},
 	{"graph", `  spec graph [--mermaid]             Dependency graph`},
 	{"trace", `  spec trace                         Requirements traceability`},
 	{"draft", `  spec draft feature <title>         Generate feature draft (LLM agent if configured)`},

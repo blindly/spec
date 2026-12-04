@@ -237,8 +237,8 @@ func TestStatusAndRoadmapSeparateIdeas(t *testing.T) {
 	}
 	buf.Reset()
 	cmdRoadmap(&buf, io.Discard, "")
-	if strings.Contains(buf.String(), "IDEA-") {
-		t.Fatalf("roadmap should exclude ideas:\n%s", buf.String())
+	if strings.Contains(buf.String(), "IDEA-001") || !strings.Contains(buf.String(), "IDEA-002") {
+		t.Fatalf("roadmap should include only refined ideas in Ready to promote:\n%s", buf.String())
 	}
 }
 

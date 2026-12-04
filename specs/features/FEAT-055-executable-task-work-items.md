@@ -158,9 +158,11 @@ Addresses: REQ-001, REQ-004, REQ-005, REQ-011, REQ-013
   the board's existing finished-status visibility rules.
 - `spec ls`, search, view, and edit treat tasks as first-class objects;
   no separate task-listing command is introduced.
-- `spec roadmap` lists unimplemented tasks under their statuses and omits
+- `spec roadmap` treats unimplemented tasks as active work and omits
   implemented tasks because they are completed execution history rather
-  than future or current behavior documentation.
+  than future or current behavior documentation. Since FEAT-063, active
+  tasks are grouped by dependency readiness rather than status in the
+  default roadmap.
 - Web creation/editing understands the task type and validates its
   required sections against the task template. The type remains fixed in
   the editor.

@@ -116,10 +116,22 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	},
 	"roadmap": func(a []string, o, e io.Writer) error {
 		file := ""
-		if len(a) > 0 {
-			file = a[0]
+		inventory := false
+		for _, arg := range a {
+			switch arg {
+			case "--inventory":
+				inventory = true
+			default:
+				if strings.HasPrefix(arg, "--") {
+					return fmt.Errorf("unknown flag %s", arg)
+				}
+				if file != "" {
+					return fmt.Errorf("usage: spec roadmap [--inventory] [file.md]")
+				}
+				file = arg
+			}
 		}
-		return cmdRoadmap(o, e, file)
+		return cmdRoadmapMode(o, e, file, inventory)
 	},
 	"apply": func(a []string, o, e io.Writer) error {
 		// extract flags manually: Go's flag pkg stops at the first

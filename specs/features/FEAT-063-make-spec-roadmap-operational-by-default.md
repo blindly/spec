@@ -1,8 +1,9 @@
 ---
+covers: [commands.go, main.go, completion.go, help.go, roadmap_test.go, inbox_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-063
 promoted_from: IDEA-004
-status: draft
+status: implemented
 title: Make spec roadmap operational by default
 type: feature
 ---
@@ -83,16 +84,16 @@ Entries retain links to their spec files and include type and status. Dependency
 
 ## Acceptance Criteria
 
-- [ ] The default roadmap excludes implemented projects, features, and tasks, plus done statuses, archived specs, accepted ADRs, imported documents, and new or discarded ideas.
-- [ ] Draft, proposed, and accepted projects, features, tasks, and unresolved ADRs appear as ready or blocked as appropriate.
-- [ ] Refined ideas appear only in `Ready to promote`.
-- [ ] Dependency satisfaction follows the type-aware matrix, including the archived-completed-task case and the implemented-ADR anomaly.
-- [ ] Documentation states that `depends_on` is a prerequisite, not a loose related-to reference.
-- [ ] Missing, rejected, deprecated, archived, active, and idea dependencies are unsatisfied and reported distinctly enough for a user to act.
-- [ ] Blocking uses direct dependencies only, and blocked entries show blocker id, title, type, and status.
-- [ ] Empty sections are omitted; an empty roadmap prints `No active work.`.
-- [ ] Typed entries are sorted nearest-completion-first according to configured lifecycle order, then id; refined ideas use the board's newest-first ordering.
-- [ ] `spec roadmap --inventory` preserves the prior status-grouped inventory output.
-- [ ] Both default and `--inventory` modes can write to a Markdown file.
-- [ ] `spec ps` and `spec graph` output are unchanged.
-- [ ] Help, completion, README, and tests are updated.
+- [x] The default roadmap excludes implemented projects, features, and tasks, plus done statuses, archived specs, accepted ADRs, imported documents, and new or discarded ideas.
+- [x] Draft, proposed, and accepted projects, features, tasks, and unresolved ADRs appear as ready or blocked as appropriate.
+- [x] Refined ideas appear only in `Ready to promote`.
+- [x] Dependency satisfaction follows the type-aware matrix, including the archived-completed-task case and the implemented-ADR anomaly.
+- [x] Documentation states that `depends_on` is a prerequisite, not a loose related-to reference.
+- [x] Missing, rejected, deprecated, archived, active, and idea dependencies are unsatisfied and reported distinctly enough for a user to act.
+- [x] Blocking uses direct dependencies only, and blocked entries show blocker id, title, type, and status.
+- [x] Empty sections are omitted; an empty roadmap prints `No active work.`.
+- [x] Typed entries are sorted nearest-completion-first according to configured lifecycle order, then id; refined ideas use the board's newest-first ordering.
+- [x] `spec roadmap --inventory` preserves the prior status-grouped inventory output.
+- [x] Both default and `--inventory` modes can write to a Markdown file.
+- [x] `spec ps` and `spec graph` output are unchanged.
+- [x] Help, completion, README, and tests are updated.

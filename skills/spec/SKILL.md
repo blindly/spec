@@ -145,8 +145,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   that restores behavior a spec already documents.
 - Statuses come from `.spec/config.yml` (`statuses:`); default lifecycle is
   draft → proposed → accepted → implemented (plus deprecated/rejected).
-- Declare inter-spec dependencies with `depends_on:` frontmatter; `spec graph`
-  shows them and `spec validate` fails on unknown ids and cycles.
+- Declare prerequisites with `depends_on:` frontmatter (not loose
+  related-to references). `spec roadmap` uses direct dependencies to show
+  ready versus blocked work, `spec graph` shows the raw graph, and
+  `spec validate` fails on unknown ids and cycles. Satisfaction is
+  type-aware: implemented unarchived projects/features, implemented tasks
+  (even when archived as execution history), accepted unarchived ADRs, and
+  active unarchived imported documents.
 - Never invent definite values (domain, phone, company name) — use
   `{fact:key}`; add missing facts with `spec fact set key value`.
 - `spec trace` shows REQ→feature coverage.

@@ -23,7 +23,8 @@ the web UI already enforces.
 `spec ls` was the only CLI listing that showed ideas — mixed into the spec
 list with type `idea`, discarded ones included — while the web UI keeps
 inbox and board strictly separate (FEAT-008, FEAT-013) and `spec roadmap`
-excludes ideas until promoted. The CLI had no equivalent of the web
+keeps new and discarded ideas out of typed work (refined ideas later gained
+their own Ready to promote section in FEAT-063). The CLI had no equivalent of the web
 inbox page, and no way to hide raw/discarded ideas from the spec listing.
 
 ## Requirements

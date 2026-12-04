@@ -15,7 +15,7 @@ verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
 
 Add `spec archive <id>...`, which moves specs that are no longer valid
 (deprecated, rejected) and discarded ideas into `specs/archive/`. Archived
-specs disappear from the board, `apply`, `status`, and `roadmap`, but stay
+specs disappear from the board, `apply`, `status`, and roadmap entries, but stay
 in the repo, so they remain searchable, referenceable, and in git history.
 `spec unarchive` moves them back. Implemented specs are living
 documentation and are not archived (ADR-003).
@@ -52,7 +52,9 @@ Addresses: REQ-012, REQ-011
 - **Excluded from:** the board (even with `?all=1`),
   `spec apply` (naming an archived id is an error suggesting `unarchive`),
   `spec status` counts (it prints a single "archived: N" line instead), and
-  `spec roadmap`.
+  roadmap entries. Since FEAT-063, an archived spec can still be named in a
+  blocked entry's direct-blocker row when active work depends on it; that
+  reference explains the blocker without making the archived spec active.
 - **Inbox (FEAT-008):** archived ideas are hidden by default and appear with
   `spec inbox --all` (or `-a`) or with `?all=1` in the web inbox.
 - **Still included in:**

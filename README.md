@@ -47,7 +47,7 @@ remain searchable execution history and can be archived without force.
 | `spec search <query>` | Search specifications |
 | `spec validate` | Validate specs (sections, ids, links, requirements) |
 | `spec export [file.json]` | Export metadata as JSON |
-| `spec roadmap [file.md]` | Generate a roadmap grouped by status |
+| `spec roadmap [--inventory] [file.md]` | Show active work as ready to advance or blocked by unsatisfied direct dependencies; refined ideas appear as ready to promote. `--inventory` writes the legacy status-grouped inventory |
 | `spec graph [--mermaid]` | Dependency graph from `depends_on` frontmatter |
 | `spec trace` | Requirements traceability matrix (REQ → features) |
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
@@ -88,6 +88,8 @@ remain searchable execution history and can be archived without force.
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080). Prints ephemeral Basic Auth credentials; all routes require them |
 | `spec <command> --help` / `spec help <command>` | Print one command's usage block (same text as the main help) |
 | `spec completion <bash\|zsh\|fish>` | Print a shell completion script — commands, subcommands, flags, and dynamic args (spec ids, skill/persona names, fact keys). Install: `source <(spec completion bash)`, `spec completion zsh > ~/.zfunc/_spec`, `spec completion fish > ~/.config/fish/completions/spec.fish` |
+
+`depends_on` means a prerequisite: the depending spec is blocked until the dependency reaches its type-specific settled state. It is not a loose “related to” reference. The operational `spec roadmap` report uses direct dependencies only: project and feature dependencies are satisfied when implemented and unarchived, completed task dependencies remain satisfied when archived, ADR dependencies when accepted and unarchived, and imported documents while active and unarchived.
 
 All operations are filesystem-only; no network access is required. LLM
 agent commands (`draft`, `bootstrap`, `refine`) only run if you configure

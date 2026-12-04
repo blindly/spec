@@ -42,7 +42,7 @@ var completionTable = map[string]cmdComp{
 	"verified": {args: []string{"spec-id"}},
 	"import":   {args: []string{"file"}},
 	"export":   {args: []string{"file"}},
-	"roadmap":  {args: []string{"file"}},
+	"roadmap":  {flags: []string{"--inventory"}, args: []string{"file"}},
 	"graph":    {flags: []string{"--mermaid"}},
 	"web":      {flags: []string{"--port", "--host"}},
 	"view": {flags: []string{"--cmd"}, flagArgs: map[string]string{"--cmd": "shell-cmd"},
