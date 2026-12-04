@@ -1032,6 +1032,9 @@ func TestSkillLint(t *testing.T) {
 	writeLibrarySkill(t, "bad", map[string]string{
 		"SKILL.md": "---\nname: wrong\n---\n\nbody",
 	})
+	writeLibrarySkill(t, "racadm-cli", map[string]string{
+		"SKILL.md": "---\nname: RACADM CLI\ndescription: Remote access controller CLI guidance\n---\n\nbody",
+	})
 	os.MkdirAll(librarySkillDir("empty"), 0o755)
 
 	// lint of non-enabled library entries is notes only — check still passes
@@ -1044,6 +1047,9 @@ func TestSkillLint(t *testing.T) {
 	}
 	if !strings.Contains(errs.String(), "no SKILL.md") {
 		t.Fatalf("empty library entry not linted:\n%s", errs.String())
+	}
+	if strings.Contains(errs.String(), "racadm-cli") {
+		t.Fatalf("display name differing from directory should not lint:\n%s", errs.String())
 	}
 
 	// an enabled skill's lint surfaces in spec check as WARN

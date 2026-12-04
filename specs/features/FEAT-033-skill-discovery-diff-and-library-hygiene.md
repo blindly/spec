@@ -29,7 +29,7 @@ With a dozen skills in the library, bare names tell the user nothing —
 `spec skill view` per name is the only way to browse. `--force`
 decisions (`sync`, `push`, `unuse`, `rm`) are currently blind: the user
 knows a copy differs but cannot see how. Library entries can drift out
-of shape (missing SKILL.md, mismatched frontmatter name) with no audit.
+of shape (missing SKILL.md or description) with no audit.
 Removing a library entry leaves every enabled repo `orphaned` — a fair
 model, but the removal should warn while the information is still known.
 And the library is designed to be shared via git (FEAT-026) yet `import`
@@ -69,12 +69,13 @@ Addresses: REQ-003, REQ-017
   behavior on Windows. File-level add/remove is shown for
   non-comparable files (binary or absent on one side).
 - **Library lint.** `spec skill check` warns on errOut for every
-  library entry that is malformed: no SKILL.md, frontmatter `name:`
-  present but not matching the directory name, or `description:` absent
-  or empty. Warnings are notes — they do not affect the exit code or
-  the `bad` count. `spec check` WARNs the same way, but only for the
-  resolved (enabled) set — the un-enabled remainder of the library is
-  not the repo's problem.
+  library entry that is malformed: no SKILL.md or `description:` absent
+  or empty. Frontmatter `name:` is display metadata, not identity — the
+  directory remains the identity — so a display name that differs from
+  the directory is valid and not linted. Warnings are notes — they do
+  not affect the exit code or the `bad` count. `spec check` WARNs the
+  same way, but only for the resolved (enabled) set — the un-enabled
+  remainder of the library is not the repo's problem.
 - **Repo registry.** Repo-level `syncSkills` (which `spec init`, every
   repo `spec skill sync`, and `spec update`'s resync all run) records
   the repo's absolute root in `~/.config/spec/repos`, one path per
@@ -118,11 +119,10 @@ Addresses: REQ-003, REQ-017
 - [x] `spec skill diff` shows a unified diff of installed vs source per
   target and `--library` diffs repo vs library — all in-process, no
   external diff tool
-- [x] `spec skill check` lints every library entry (SKILL.md present,
-  `name:` flagged only when set-but-mismatched with the dir — the dir
-  is the identity and `name:` is optional — `description:` non-empty)
-  as non-fatal notes; `spec check` applies the same lint to the
-  resolved set as WARN
+- [x] `spec skill check` lints every library entry (SKILL.md present and
+  `description:` non-empty; `name:` may be a display label that differs
+  from the directory) as non-fatal notes; `spec check` applies the same
+  lint to the resolved set as WARN
 - [x] `spec init` / repo `spec skill sync` register the repo in
   `~/.config/spec/repos`; `rm --library` names registered repos and the
   global list that will go orphaned; `push` notes the enabled-repo count

@@ -534,20 +534,16 @@ func skillDesc(dir string) string {
 }
 
 // lintSkillDir reports how a skill dir falls short of the SKILL.md
-// contract: missing file, frontmatter name present but not matching
-// the directory, missing description. name: is optional — the dir is
-// the identity; a set-but-different name is drift. Notes, never
-// hard failures.
-func lintSkillDir(name, dir string) []string {
+// contract: missing file or missing description. name: is display
+// metadata and need not match the directory, which remains the identity.
+// Notes, never hard failures.
+func lintSkillDir(dir string) []string {
 	data, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
 	if err != nil {
 		return []string{"no SKILL.md"}
 	}
 	meta, _ := parseFrontmatter(string(data))
 	var problems []string
-	if n := metaGet(meta, "name", ""); n != "" && n != name {
-		problems = append(problems, fmt.Sprintf("SKILL.md name %q != dir %q", n, name))
-	}
 	if metaGet(meta, "description", "") == "" {
 		problems = append(problems, "SKILL.md has no description:")
 	}
@@ -769,7 +765,7 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 		}
 		srcFiles, _ := skillFiles(src.dir)
 		if src.dir != "" {
-			for _, p := range lintSkillDir(name, src.dir) {
+			for _, p := range lintSkillDir(src.dir) {
 				fmt.Fprintf(out, "WARN  %s: %s\n", src.dir, p)
 			}
 		}
@@ -1079,14 +1075,14 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		for _, name := range names {
 			if src := resolveSkill(st, cfg, name); src.dir != "" && !linted[src.dir] {
 				linted[src.dir] = true
-				for _, p := range lintSkillDir(name, src.dir) {
+				for _, p := range lintSkillDir(src.dir) {
 					fmt.Fprintf(errOut, "note: skill %s: %s\n", src.dir, p)
 				}
 			}
 		}
 		for _, n := range skillDirNames(skillLibraryDir()) {
 			if d := librarySkillDir(n); !linted[d] {
-				for _, p := range lintSkillDir(n, d) {
+				for _, p := range lintSkillDir(d) {
 					fmt.Fprintf(errOut, "note: skill %s: %s\n", d, p)
 				}
 			}
