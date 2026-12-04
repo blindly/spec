@@ -11,35 +11,35 @@ type: feature
 
 ## Summary
 
-When several repos use the same credential, rotating it means updating every copy in `.spec/secrets.yml`. Environment variables can pass credentials to agents, but `spec fact` has no shared store to manage.
-
-Add a user-level secret store so a credential can be set or rotated once through `spec fact` and reused across repos. Keep values masked in listings and out of generated specs and agent prompts.
+Add a user-level secret store managed through `spec fact`. Repositories can opt in to individual global keys so a shared credential can be rotated once and used on subsequent lookups by every linked repository. Keep secret values masked in listings and out of generated specs and agent prompts.
 
 ## Motivation
 
-TODO
+Repositories that share a credential currently keep separate copies in `.spec/secrets.yml`. Rotation requires updating every copy, and a missed update can leave a repository using an expired credential. A shared store centralizes rotation while letting each repository choose which keys it can use.
 
 ## Requirements
 
-Addresses: TODO (list REQ-xxx ids this feature implements)
+Addresses: REQ-009.
+
+- Support creating and rotating user-level secrets through `spec fact`.
+- Require explicit per-key repository opt-in before a global secret is available through secret placeholder resolution, `spec fact get`, or `agent_env` mappings.
+- Preserve existing repository-local secret behavior and allow only one effective secret per key in each repository.
+- Mask secret values in listings, distinguish repository-local and linked global keys, and keep secret values out of generated specs and agent prompts.
 
 ## Design
 
-A global secret is available to a repository only after the repo explicitly
-opts in to that key, following the per-repo selection model used for shared
-personas. Apply the same opt-in rule to secret placeholders, `spec fact get`,
-and `agent_env` mappings.
+Follow the per-repository selection model used for shared personas. A repository records the global keys it links to. Each link stores only the key, and subsequent lookups read the current value from the user-level store. Repositories without a link continue to resolve their local secrets as before.
 
-Each repository has one effective secret per key. Reject linking a global
-secret when the key already exists locally, and reject creating a local secret
-with a key already linked to a global secret.
+Reject a link if the repository already has a local secret with that key. Reject creation of a local secret if the repository already links the same key globally. In either case, identify the conflicting key without exposing a value and leave the existing configuration and secret values intact.
 
-Open decisions include the opt-in syntax and how the CLI shows the source
-while keeping values masked.
+Apply the same repository-scoped lookup rules to secret placeholders, `spec fact get`, and `agent_env`. Preserve the existing safeguards for secret placeholders in generated content. Pass a linked value to an agent process through its configured `agent_env` mapping without including it in prompt text.
+
+The exact opt-in syntax and the listing format for indicating a key’s source remain open.
 
 ## Acceptance Criteria
 
-- [ ] A global key is unavailable through all three lookup paths until the
-  repository opts in to that key.
-- [ ] Linking a global key or adding a repo-local key fails if it would
-  introduce a duplicate in the repository.
+- [ ] After a global secret is created through `spec fact`, a repository with neither a link nor a local secret for that key cannot resolve it through secret placeholders, `spec fact get`, or `agent_env`.
+- [ ] After a repository links a global key, all three lookup paths recognize it under their existing secret-handling rules. Other repositories still need their own links.
+- [ ] Two repositories linked to the same key use the rotated value on subsequent lookups without changes to either repository.
+- [ ] Linking a global key that already exists locally fails, and creating a local secret for an already-linked key fails. Both failures preserve the previous state.
+- [ ] Listings distinguish repository-local and linked global keys while masking their values. Generated specs and agent prompts contain no secret values.
