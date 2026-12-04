@@ -233,6 +233,7 @@ repo (outside ` + "`spec apply`" + `) adopt the same persona.
 
 ` + "```" + `
 spec status     # inbox + spec counts, REQ coverage
+spec advise     # read-only next-action advice (--no-agent deterministic, --json machine-readable)
 spec ls         # list specs: id, type, status, title, path (--all: archived too; --paths: paths only)
 spec role       # show the effective development role (edit|refine|adopt to change it)
 spec persona    # shared persona library (~/.config/spec/personas/): new|edit|refine <name>, use <name|none>, view [name]
@@ -351,6 +352,11 @@ var commandDocs = []commandDoc{
                                        built-in defaults), or user-level installs (--global);
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
+	{"advise", `  spec advise [--agent|--no-agent] [--all] [--json]
+                                       Read-only next-action advice from deterministic repository signals.
+                                       A configured agent interprets the bounded snapshot by default;
+                                       --no-agent is deterministic, --json prints machine-readable state,
+                                       --all shows implementation/maintenance/triage lane candidates`},
 	{"commit", `  spec commit [-m msg] [--exempt R] [--agent|--no-agent] [--no-check] [--verify]
                                        Stage all and commit, conventional-commit
                                        style; an uncovered commit needs a non-feat: subject or a

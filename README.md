@@ -48,6 +48,7 @@ remain searchable execution history and can be archived without force.
 | `spec validate` | Validate specs (sections, ids, links, requirements) |
 | `spec export [file.json]` | Export metadata as JSON |
 | `spec roadmap [--inventory] [file.md]` | Show active work as ready to advance or blocked by unsatisfied direct dependencies; refined ideas appear as ready to promote. `--inventory` writes the legacy status-grouped inventory |
+| `spec advise [--agent\|--no-agent] [--all] [--json]` | Read-only orientation: builds a cheap deterministic snapshot, recommends one next action with evidence and an exact command, shows implementation/maintenance/triage lanes with `--all`, and optionally asks the configured agent to interpret the bounded snapshot. Never runs hooks, `verify:`, tests, or the recommended command |
 | `spec graph [--mermaid]` | Dependency graph from `depends_on` frontmatter |
 | `spec trace` | Requirements traceability matrix (REQ → features) |
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
@@ -92,9 +93,35 @@ remain searchable execution history and can be archived without force.
 `depends_on` means a prerequisite: the depending spec is blocked until the dependency reaches its type-specific settled state. It is not a loose “related to” reference. The operational `spec roadmap` report uses direct dependencies only: project and feature dependencies are satisfied when implemented and unarchived, completed task dependencies remain satisfied when archived, ADR dependencies when accepted and unarchived, and imported documents while active and unarchived.
 
 All operations are filesystem-only; no network access is required. LLM
-agent commands (`draft`, `bootstrap`, `refine`) only run if you configure
-or have an agent CLI installed; without one they fall back to offline
-heuristics (`refine` has no fallback and reports an error).
+agent commands only run when an agent is configured; offline commands and
+deterministic fallbacks remain available where documented.
+
+## Advisory orientation
+
+`spec advise` answers "what should I look at next?" without pretending that
+spec metadata encodes business priority. It is read-only and cheap: it never
+edits files, invokes hooks, runs `verify:` or tests, or executes the command
+it recommends. The deterministic baseline uses fixed precedence:
+
+1. `spec validate` failures
+2. `spec check --repo` failures
+3. dirty worktree (including untracked files) → `git status --short`
+4. drift → `spec drift <id>`
+5. accepted dependency-ready, apply-eligible work → `spec apply <id>`
+6. due reminders → `spec remind list`
+7. template placeholders → `spec edit <id>`
+8. refined ideas → `spec promote <id> <type>`
+
+Global user-environment failures are shown separately as environment
+advisories, never as the primary repository recommendation. `spec advise
+--all` also shows the top implementation, maintenance, and triage lane
+candidates. `--json` emits the deterministic snapshot and baseline without
+invoking an agent.
+
+When an agent is configured, default mode sends only the bounded structured
+snapshot — not spec bodies — for interpretation and falls back to
+deterministic output with a warning if the agent fails. `--agent` makes agent
+use mandatory, while `--no-agent` forces deterministic output.
 
 ## Web authentication
 

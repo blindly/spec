@@ -34,9 +34,11 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 
 ## Workflow
 
-1. **Orient first**: run `spec status` (spec counts, REQ→feature coverage,
-   due reminders, configured agent) and read the project spec's
-   Requirements section.
+1. **Orient first**: run `spec advise` for a read-only next-action
+   recommendation when you need orientation, then `spec status` (spec
+   counts, REQ→feature coverage, due reminders, configured agent) and read
+   the project spec's Requirements section. Treat advice as a mechanical
+   starting point, not business priority.
 2. **Track behavior changes in a spec before implementation.** Run
    `spec search <topic>`. Update the governing PROJ/FEAT spec, or create a
    feature spec if the behavior is new and has no spec. Record the behavior
@@ -177,6 +179,15 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   `spec apply --print` outputs the prompts without running hooks;
   `spec apply --worktree <id>` runs one target in a temporary clean git
   worktree and imports only a successful diff.
+- `spec advise` is read-only orientation: it inspects validation/check
+  state, git dirtiness, drift, dependency-ready accepted work, due
+  reminders, placeholders, and refined ideas, then prints one deterministic
+  baseline recommendation with evidence and the exact command. It never
+  edits files, runs hooks or `verify:`, or executes the recommendation.
+  `--all` shows implementation/maintenance/triage lanes; `--json` emits the
+  deterministic snapshot; `--agent` requires agent interpretation;
+  `--no-agent` forces deterministic output. Global integration failures are
+  environment advisories, not primary repository work.
 - `spec check` audits repository and user-level integrations; use
   `--repo` or `--global` only when isolating which side is stale.
 - `spec accept <id>…` marks specs accepted — the human approval bare

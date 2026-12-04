@@ -132,6 +132,10 @@ and implement specs. A local web UI provides browsing and editing.
   `spec apply` constructs or runs agent prompts, the hooks for configured
   skills run with repository and target context; hook failures stop the
   apply, and prompt construction uses any spec edits the hooks made.
+- REQ-024: Users can request read-only guidance on the next repository
+  action. The guidance must use cheap deterministic repository state,
+  explain its evidence and mode, preserve offline operation without an
+  agent, and never execute the recommended action implicitly.
 
 ## Architecture
 

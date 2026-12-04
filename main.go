@@ -21,6 +21,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	},
 	"status":   func(a []string, o, e io.Writer) error { return cmdStatus(o, e) },
 	"ps":       func(a []string, o, e io.Writer) error { return cmdPs(o, e) },
+	"advise":   func(a []string, o, e io.Writer) error { return cmdAdvise(o, e, a) },
 	"commit":   func(a []string, o, e io.Writer) error { return cmdCommit(o, e, a) },
 	"push":     func(a []string, o, e io.Writer) error { return cmdPush(o, e, a) },
 	"release":  func(a []string, o, e io.Writer) error { return cmdRelease(o, e, a) },
