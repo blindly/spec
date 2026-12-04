@@ -328,7 +328,8 @@ var commandDocs = []commandDoc{
 	{"refine", `  spec refine <id> [--force]         LLM agent improves an existing spec; for ideas, also
                                        suggests a type (--force: discarded ideas)`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
-                                       bare 'spec apply' (no ids) run them`},
+                                       bare 'spec apply' (no ids) run them; refuses specs
+                                       with unresolved template placeholders`},
 	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks
                                        (no ids: accepted work, after confirmation)
                                        --print outputs prompts · --yes skips confirmation (and applies
@@ -336,7 +337,7 @@ var commandDocs = []commandDoc{
                                        --no-verify skips verify · --no-review skips the post-apply
                                        drift review of other affected specs · --worktree runs one
                                        explicit target in a temporary clean git worktree and imports
-                                       only a successful diff · --force overrides eligibility`},
+                                       only a successful diff · --force overrides eligibility and placeholder refusal`},
 	{"role", `  spec role [edit|refine|adopt]      Show/edit/refine the effective role (.spec/role.md or persona);
                                        adopt copies the active persona into .spec/role.md`},
 	{"persona", `  spec persona [new|edit|refine <name>|use <name|none>|view [name]]   Manage the shared
@@ -374,7 +375,7 @@ var commandDocs = []commandDoc{
 	{"fact", "  " + strings.TrimPrefix(factUsage, "usage: ") + "     Manage public and secret facts"},
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
-	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, and skill installs;
+	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
                                        --repo limits to repository state, --global to user skills`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update`},

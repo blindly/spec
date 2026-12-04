@@ -125,6 +125,9 @@ and implement specs. A local web UI provides browsing and editing.
   files can replace spec's built-in managed hooks or add additional git hooks;
   `spec sync` materializes the resolved hooks as generated output without
   clobbering foreign hooks, and status/check report stale or missing installs.
+- REQ-022: Typed specs must not enter approval or agent implementation with
+  unresolved template placeholder content. Drafts are exempt working space;
+  detection must tolerate prose mentions and quoted template examples.
 
 ## Architecture
 

@@ -26,6 +26,9 @@ deserves a named command.
   or already-finished (`implemented`/`done_statuses`) specs, and when
   the repo's configured statuses don't include `accepted` for the
   spec's type; `already accepted` is a no-op note, not a failure
+- Refuses specs that still contain unresolved template placeholders
+  (FEAT-064), printing the findings; there is no override because the
+  fix is always to write the content
 - Non-zero exit naming failures when any id fails
 
 ## Design
@@ -37,7 +40,8 @@ agent refining a spec doesn't self-approve; the human reads the
 refined spec and accepts it. Transitions the other direction
 (accepted → draft) stay a manual frontmatter edit — demotion is rare
 enough not to need a command. No `--force`: accepting an implemented
-object is a mistake, not a choice to permit.
+object is a mistake, not a choice to permit — and the same logic applies
+to accepting a spec whose template placeholders were never filled in.
 
 ## Acceptance Criteria
 
@@ -45,3 +49,4 @@ object is a mistake, not a choice to permit.
 - [x] Missing, archived, idea, and finished specs are refused per-id
 - [x] `accepted` missing from the type's configured statuses is refused
 - [x] Registered as a first-class command (help, completion, README)
+- [x] Specs with unresolved template placeholders are refused, status unchanged

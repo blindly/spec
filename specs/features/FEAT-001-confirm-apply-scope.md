@@ -35,7 +35,10 @@ Addresses: REQ-005, REQ-004
   picked up implicitly.
 - **Explicit ids keep working.** `spec apply FEAT-001` runs on an accepted
   or proposed feature, project, or task without confirmation, as today. Other statuses still
-  need `--force`.
+  need `--force`. Since FEAT-064, an explicit target with unresolved template
+  placeholders is refused unless `--force`, and the implicit sweep skips
+  accepted specs carrying placeholders with a warning rather than blocking
+  the batch.
 - **Confirm implicit runs.** With no ids (and not `--print`), `apply`
   lists the targets and their titles, then asks
   `Apply N spec(s) via <agent>? [y/N]`. Anything other than `y`/`yes` aborts

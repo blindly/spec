@@ -219,7 +219,7 @@ func testApplyWorktreeSuccess(t *testing.T, commitChanges, writeAfterCommit bool
 	t.Helper()
 	st := setupRepo(t)
 	commit := gitInit(t, st)
-	s, err := st.Create("task", "Fix parser", templateFor("task", "Fix parser"), map[string][]string{"status": {"accepted"}})
+	s, err := st.Create("task", "Fix parser", filledTemplate("task", "Fix parser"), map[string][]string{"status": {"accepted"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func testApplyWorktreeSuccess(t *testing.T, commitChanges, writeAfterCommit bool
 func TestApplyWorktreeFailureAndEligibility(t *testing.T) {
 	st := setupRepo(t)
 	commit := gitInit(t, st)
-	s, err := st.Create("task", "Try fix", templateFor("task", "Try fix"), map[string][]string{"status": {"accepted"}})
+	s, err := st.Create("task", "Try fix", filledTemplate("task", "Try fix"), map[string][]string{"status": {"accepted"}})
 	if err != nil {
 		t.Fatal(err)
 	}

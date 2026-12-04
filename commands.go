@@ -1732,6 +1732,12 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		// implicit scope: only approved (accepted) specs, never proposed
 		for _, s := range st.Specs() {
 			if !s.Archived && applyableStatus(s) && s.Status() == "accepted" {
+				if !opts.Force {
+					if findings := unresolvedPlaceholders(s.Body); len(findings) > 0 {
+						fmt.Fprintf(out, "skipping %s: %d unresolved template placeholder(s) (see spec check)\n", s.ID(), len(findings))
+						continue
+					}
+				}
 				targets = append(targets, s)
 			}
 		}
@@ -1753,6 +1759,9 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 			}
 			if !applyableStatus(*s) && !opts.Force {
 				return fmt.Errorf("%s is %s (type %s) — apply targets accepted/proposed projects, features, or tasks (use --force to override)", s.ID(), s.Status(), s.Type())
+			}
+			if findings := unresolvedPlaceholders(s.Body); len(findings) > 0 && !opts.Force {
+				return fmt.Errorf("%s has unresolved template placeholder(s) — fix them or use --force:%s", s.ID(), formatPlaceholderFindings(findings))
 			}
 			targets = append(targets, *s)
 		}
@@ -2045,6 +2054,11 @@ func cmdAccept(out io.Writer, ids []string) error {
 			fmt.Fprintf(out, "%s: %s — can't accept a finished spec\n", id, s.Status())
 			failed++
 		default:
+			if findings := unresolvedPlaceholders(s.Body); len(findings) > 0 {
+				fmt.Fprintf(out, "%s: unresolved template placeholder(s) — fix them before accepting:%s\n", id, formatPlaceholderFindings(findings))
+				failed++
+				continue
+			}
 			prev := s.Status()
 			if err := setSpecMeta(s, map[string][]string{"status": {"accepted"}}); err != nil {
 				fmt.Fprintf(out, "%s: %v\n", id, err)

@@ -359,6 +359,16 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	problems := 0
 	if scope != checkGlobal {
 		problems += checkFacts(st, out)
+		// template placeholders (FEAT-064): warn, never fail
+		checkCfg := loadConfig(st.Root)
+		for _, s := range st.Specs() {
+			if !placeholderScanSpec(checkCfg, s) {
+				continue
+			}
+			for _, f := range unresolvedPlaceholders(s.Body) {
+				fmt.Fprintf(out, "WARN  %s: unresolved template placeholder in %s (line %d): %s\n", s.ID(), f.section, f.line, f.text)
+			}
+		}
 		// reminders (FEAT-023): warn on due entries and misconfig, never fail
 		now := time.Now()
 		for _, r := range loadReminders(st.Root) {

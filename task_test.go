@@ -11,9 +11,16 @@ import (
 	"testing"
 )
 
+// filledTemplate renders a built-in template with real content replacing the
+// placeholder markers, since accepted/proposed work must not carry them
+// (FEAT-064).
+func filledTemplate(specType, title string) string {
+	return strings.ReplaceAll(templateFor(specType, title), "TODO", "work")
+}
+
 func taskWithStatus(t *testing.T, st Store, title, status string) Spec {
 	t.Helper()
-	s, err := st.Create("task", title, templateFor("task", title), map[string][]string{"status": {status}})
+	s, err := st.Create("task", title, filledTemplate("task", title), map[string][]string{"status": {status}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +94,7 @@ func TestTaskInboxWorkflow(t *testing.T) {
 	if err != nil || st.Get(idea.ID()) != nil || !strings.Contains(s.Body, "## Problem") {
 		t.Fatalf("promotion failed: %+v, %v", s, err)
 	}
+	writeBody(t, st, s.ID(), filledTemplate("task", s.Title()))
 	if err := cmdAccept(io.Discard, []string{s.ID()}); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +113,7 @@ func TestTaskApplyScopeAndPrompt(t *testing.T) {
 	accepted := taskWithStatus(t, st, "Fix crash", "accepted")
 	proposed := taskWithStatus(t, st, "Refactor parser", "proposed")
 	feature := featureWithStatus(t, st, "Add export", "accepted")
-	project, err := st.Create("project", "Example", templateFor("project", "Example"), map[string][]string{"status": {"accepted"}})
+	project, err := st.Create("project", "Example", filledTemplate("project", "Example"), map[string][]string{"status": {"accepted"}})
 	if err != nil {
 		t.Fatal(err)
 	}
