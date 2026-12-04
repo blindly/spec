@@ -5,7 +5,7 @@ id: FEAT-057
 status: implemented
 title: Task completion metadata and spec done
 type: feature
-verified: 09c3a297cc784506fe7564ee2082237267451cd9
+verified: 771b1765871e1653856dda69f909c8ee0cc9e61b
 ---
 
 # Task completion metadata and spec done
