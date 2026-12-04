@@ -504,7 +504,7 @@ func TestApplyPromptListsStaleSpecs(t *testing.T) {
 // newTestServer serves st's web UI and returns its base URL.
 func newTestServer(t *testing.T, st Store) string {
 	t.Helper()
-	srv := httptest.NewServer(webHandler(st, loadConfig(st.Root), "t"))
+	srv := httptest.NewServer(testWebHandler(st, loadConfig(st.Root), "t"))
 	t.Cleanup(srv.Close)
 	return srv.URL
 }

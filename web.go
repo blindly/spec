@@ -2,8 +2,10 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"html"
@@ -15,10 +17,48 @@ import (
 	"sync"
 )
 
-func webToken() string {
-	b := make([]byte, 16)
-	rand.Read(b)
-	return hex.EncodeToString(b)
+const webAuthUsername = "spec"
+
+type webSecrets struct {
+	csrfToken    string
+	authPassword string
+}
+
+func randomHex(r io.Reader, size int) (string, error) {
+	b := make([]byte, size)
+	if _, err := io.ReadFull(r, b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+func newWebSecrets(r io.Reader) (webSecrets, error) {
+	csrf, err := randomHex(r, 16)
+	if err != nil {
+		return webSecrets{}, fmt.Errorf("generate CSRF token: %w", err)
+	}
+	auth, err := randomHex(r, 16)
+	if err != nil {
+		return webSecrets{}, fmt.Errorf("generate web auth password: %w", err)
+	}
+	if csrf == auth {
+		return webSecrets{}, errors.New("generated identical CSRF and auth tokens")
+	}
+	return webSecrets{csrfToken: csrf, authPassword: auth}, nil
+}
+
+func requireWebAuth(next http.Handler, password string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, ok := r.BasicAuth()
+		userOK := subtle.ConstantTimeCompare([]byte(user), []byte(webAuthUsername))
+		passOK := subtle.ConstantTimeCompare([]byte(pass), []byte(password))
+		if !ok || userOK != 1 || passOK != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="spec"`)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // projectIdent returns the repo's display name (see projectName) plus a
@@ -195,7 +235,8 @@ func mdBlock(markdown string) string {
 }
 
 // webHandler builds the mux; extracted from cmdWeb so tests can use httptest.
-func webHandler(st Store, cfg Config, token string) http.Handler {
+func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
+	token := secrets.csrfToken
 	statuses := cfg.Statuses
 	var writeMu sync.Mutex
 	var gits gitCache                 // git state reused across requests until the repo changes
@@ -740,7 +781,7 @@ autoDownloadFontAwesome: false, spellChecker: false, status: ['lines','words','c
 		}
 		http.Redirect(w, r, "/spec/"+id, http.StatusSeeOther)
 	})
-	return mux
+	return requireWebAuth(mux, secrets.authPassword)
 }
 
 func cmdWeb(out, errOut io.Writer, host string, port int) error {
@@ -755,7 +796,11 @@ func cmdWeb(out, errOut io.Writer, host string, port int) error {
 	if host == "" {
 		host = cfg.WebHost
 	}
+	secrets, err := newWebSecrets(rand.Reader)
+	if err != nil {
+		return err
+	}
 	addr := fmt.Sprintf("%s:%d", host, port)
-	fmt.Fprintf(out, "Serving on http://%s:%d\n", host, port)
-	return http.ListenAndServe(addr, webHandler(st, cfg, webToken()))
+	fmt.Fprintf(out, "Serving on http://%s:%d\nWeb auth: user %q, password %q\n", host, port, webAuthUsername, secrets.authPassword)
+	return http.ListenAndServe(addr, webHandler(st, cfg, secrets))
 }

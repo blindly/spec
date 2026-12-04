@@ -56,6 +56,15 @@ the candidates for what to work on next. New and discarded ideas stay in the
 inbox, which is the one place to add ideas (the new spec form is for
 project, feature, task, and adr objects).
 
+## Web authentication
+
+` + "`spec web`" + ` requires HTTP Basic Auth on every route, including static
+assets. Startup prints an ephemeral password for username ` + "`spec`" + `;
+it changes on every restart and is never written to config or spec files.
+The independent form token still protects writes against CSRF. Basic Auth is
+not encryption over plain HTTP — use SSH tunneling or a TLS proxy on
+untrusted networks.
+
 ## Inbox, board, system
 
 The web UI has three views, one per stage:
@@ -405,7 +414,8 @@ var commandDocs = []commandDoc{
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends
                                        missing keys to .spec/config.yml`},
-	{"web", `  spec web [--port N] [--host ADDR]   Web interface (defaults: web_port/web_host from config)`},
+	{"web", `  spec web [--port N] [--host ADDR]   Web interface — prints ephemeral Basic Auth credentials
+                                       (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
                                        the post-update sync reports problems only
                                        (--verbose shows every install)`},

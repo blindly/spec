@@ -85,7 +85,7 @@ remain searchable execution history and can be archived without force.
 | `spec config` | Show effective configuration and resolved agent |
 | `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`agent`/`release` entries with evidence — a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs); `--apply` appends missing keys to `.spec/config.yml` |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
-| `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080) |
+| `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080). Prints ephemeral Basic Auth credentials; all routes require them |
 | `spec <command> --help` / `spec help <command>` | Print one command's usage block (same text as the main help) |
 | `spec completion <bash\|zsh\|fish>` | Print a shell completion script — commands, subcommands, flags, and dynamic args (spec ids, skill/persona names, fact keys). Install: `source <(spec completion bash)`, `spec completion zsh > ~/.zfunc/_spec`, `spec completion fish > ~/.config/fish/completions/spec.fish` |
 
@@ -93,6 +93,18 @@ All operations are filesystem-only; no network access is required. LLM
 agent commands (`draft`, `bootstrap`, `refine`) only run if you configure
 or have an agent CLI installed; without one they fall back to offline
 heuristics (`refine` has no fallback and reports an error).
+
+## Web authentication
+
+`spec web` prints an ephemeral HTTP Basic Auth password at startup; the
+username is `spec`. Every route, including static assets, requires those
+credentials. The password changes on each restart and is never written to
+config or spec files. The separate form token still protects write operations
+against CSRF.
+
+HTTP Basic Auth is not encryption: over plain HTTP, credentials can be
+observed by someone who can sniff the network. On untrusted networks, use an
+SSH tunnel or a TLS-terminating reverse proxy.
 
 ## Repository templates
 
@@ -130,7 +142,7 @@ agent_cmd: "mycli --flag {prompt}"   # custom command; {prompt} = prompt arg,
                                      # omitted = prompt on stdin
 agent_env: []          # e.g. [LANG, API_TOKEN=deploy_token]
 agent_timeout: 3600     # seconds
-web_host: 127.0.0.1    # bind address for `spec web`; 0.0.0.0 exposes it (--host overrides)
+web_host: 127.0.0.1    # bind address for `spec web`; 0.0.0.0 exposes it (--host overrides); all routes use ephemeral Basic Auth
 web_port: 8080         # default port for `spec web` (--port overrides)
 statuses: [draft, proposed, accepted, implemented, deprecated, rejected]
 done_statuses: [deprecated, rejected]   # no longer valid: hidden on the web board (?all=1 shows them); implemented specs stay visible

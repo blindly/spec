@@ -1,7 +1,8 @@
 ---
+covers: [web.go]
 created: 2026-11-01
 id: ADR-002
-status: proposed
+status: accepted
 title: Web interface exposure and authentication
 type: adr
 ---

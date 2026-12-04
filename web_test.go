@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,11 +14,23 @@ import (
 	"testing"
 )
 
+const testWebAuthPassword = "test-auth"
+
+func testWebHandler(st Store, cfg Config, csrfToken string) http.Handler {
+	secured := webHandler(st, cfg, webSecrets{csrfToken: csrfToken, authPassword: testWebAuthPassword})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := r.BasicAuth(); !ok {
+			r.SetBasicAuth(webAuthUsername, testWebAuthPassword)
+		}
+		secured.ServeHTTP(w, r)
+	})
+}
+
 func setupWeb(t *testing.T) (Store, *httptest.Server, string) {
 	t.Helper()
 	st := setupRepo(t)
 	token := "testtoken"
-	srv := httptest.NewServer(webHandler(st, loadConfig(st.Root), token))
+	srv := httptest.NewServer(testWebHandler(st, loadConfig(st.Root), token))
 	t.Cleanup(srv.Close)
 	return st, srv, token
 }
@@ -31,6 +46,110 @@ func postForm(t *testing.T, url string, form url.Values) *http.Response {
 		t.Fatal(err)
 	}
 	return resp
+}
+
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) { return 0, errors.New("no randomness") }
+
+type zeroReader struct{}
+
+func (zeroReader) Read(b []byte) (int, error) { return len(b), nil }
+
+func TestWebSecretsGeneration(t *testing.T) {
+	secrets, err := newWebSecrets(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, token := range map[string]string{"csrf": secrets.csrfToken, "auth": secrets.authPassword} {
+		if len(token) != 32 {
+			t.Fatalf("%s token length: %d", name, len(token))
+		}
+		decoded, err := hex.DecodeString(token)
+		if err != nil || len(decoded) != 16 {
+			t.Fatalf("%s token is not 16 bytes of hex: %q", name, token)
+		}
+	}
+	if secrets.csrfToken == secrets.authPassword {
+		t.Fatal("csrf and auth tokens should be independently generated")
+	}
+	if _, err := newWebSecrets(failReader{}); err == nil {
+		t.Fatal("randomness failure should prevent credential generation")
+	}
+	if _, err := newWebSecrets(zeroReader{}); err == nil || !strings.Contains(err.Error(), "identical") {
+		t.Fatalf("identical tokens should fail closed: %v", err)
+	}
+}
+
+func TestWebBasicAuth(t *testing.T) {
+	st := setupRepo(t)
+	secrets := webSecrets{csrfToken: "csrf-token", authPassword: "secret"}
+	srv := httptest.NewServer(webHandler(st, loadConfig(st.Root), secrets))
+	defer srv.Close()
+
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	request := func(method, path, user, password, body string) *http.Response {
+		t.Helper()
+		var rdr io.Reader
+		if body != "" {
+			rdr = strings.NewReader(body)
+		}
+		req, err := http.NewRequest(method, srv.URL+path, rdr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		if user != "" || password != "" {
+			req.SetBasicAuth(user, password)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	for _, path := range []string{"/", "/board", "/assets/water/water.min.css"} {
+		resp := request(http.MethodGet, path, "", "", "")
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s without auth: %d", path, resp.StatusCode)
+		}
+		if got := resp.Header.Get("WWW-Authenticate"); got != `Basic realm="spec"` {
+			t.Fatalf("%s challenge: %q", path, got)
+		}
+	}
+	for _, creds := range [][2]string{{"wrong", "secret"}, {"spec", "wrong"}} {
+		resp := request(http.MethodGet, "/board", creds[0], creds[1], "")
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("wrong credentials %q/%q: %d", creds[0], creds[1], resp.StatusCode)
+		}
+	}
+	for _, path := range []string{"/board", "/assets/water/water.min.css"} {
+		resp := request(http.MethodGet, path, "spec", "secret", "")
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s with auth: %d", path, resp.StatusCode)
+		}
+	}
+
+	badCSRF := url.Values{"token": {"wrong"}, "type": {"feature"}, "title": {"x"}}
+	resp := request(http.MethodPost, "/new", "spec", "secret", badCSRF.Encode())
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("valid basic auth must not bypass CSRF: %d", resp.StatusCode)
+	}
+	goodCSRF := url.Values{"token": {"csrf-token"}, "type": {"feature"}, "title": {"authed feature"}}
+	resp = request(http.MethodPost, "/new", "spec", "secret", goodCSRF.Encode())
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("valid auth and CSRF token: %d", resp.StatusCode)
+	}
 }
 
 func TestWebIndexAndDetail(t *testing.T) {
@@ -84,7 +203,7 @@ func TestWebBoardHidesFinished(t *testing.T) {
 		resp.Body.Close()
 		return string(b)
 	}
-	srv := httptest.NewServer(webHandler(st, loadConfig(st.Root), "t"))
+	srv := httptest.NewServer(testWebHandler(st, loadConfig(st.Root), "t"))
 	defer srv.Close()
 
 	// the board is work in progress: implemented specs live in /system
@@ -107,7 +226,7 @@ func TestWebBoardHidesFinished(t *testing.T) {
 	// custom done_statuses still honored; everything left finished →
 	// "Nothing in progress" plus the show link
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("done_statuses: [accepted, rejected]\n"), 0o644)
-	srv2 := httptest.NewServer(webHandler(st, loadConfig(st.Root), "t"))
+	srv2 := httptest.NewServer(testWebHandler(st, loadConfig(st.Root), "t"))
 	defer srv2.Close()
 	if page = get(srv2, "/board"); !strings.Contains(page, "Nothing in progress") || !strings.Contains(page, "2 finished spec(s) hidden") {
 		t.Fatalf("custom done_statuses / all-finished board:\n%s", page)

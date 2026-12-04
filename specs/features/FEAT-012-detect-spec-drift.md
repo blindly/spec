@@ -6,7 +6,7 @@ id: FEAT-012
 status: implemented
 title: Detect spec drift
 type: feature
-verified: 661955941965b822079961fa17bc584ba8f52b89
+verified: df6ab8a88ad13fb5433915fe66a598279a16afa7
 ---
 
 # Detect spec drift
