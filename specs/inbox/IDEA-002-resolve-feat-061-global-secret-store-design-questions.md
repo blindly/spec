@@ -10,8 +10,8 @@ type: idea
 
 ## Notes
 
-FEAT-061 exists but is still a raw draft. Before it can be accepted, resolve
-repo opt-in semantics, repo-local versus global precedence, consistent lookup
-rules across `{secret:key}`, `spec fact get`, and `agent_env`, and how to show
-key scope while keeping values masked. This is probably a refinement/design
-task rather than a new competing feature.
+FEAT-061 now requires repositories to opt in to individual global keys
+before they are visible through secret placeholders, `spec fact get`, or
+`agent_env`. FEAT-061 also requires unique effective secret keys per repo.
+Resolve the opt-in syntax and how to show key scope while keeping values
+masked in FEAT-061.
