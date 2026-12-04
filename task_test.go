@@ -77,7 +77,7 @@ func TestTaskInboxWorkflow(t *testing.T) {
 		}
 	}
 	idea := newIdea(t, st, "Investigate slow validation", nil)
-	if err := refine(strings.NewReader(""), io.Discard, io.Discard, idea.ID(), false); err != nil {
+	if err := refine(io.Discard, io.Discard, idea.ID(), false); err != nil {
 		t.Fatal(err)
 	}
 	if got := metaGet(st.Get(idea.ID()).Meta, "suggested_type", ""); got != "task" {

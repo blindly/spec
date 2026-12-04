@@ -157,7 +157,7 @@ func TestArchivedIdeaCantBePromotedOrRefined(t *testing.T) {
 	if err := cmdPromote(io.Discard, []string{"IDEA-001", "feature", "--force"}); err == nil || !strings.Contains(err.Error(), "unarchive") {
 		t.Fatalf("promote archived idea: %v", err)
 	}
-	if _, err := runRefine("IDEA-001", "", true); err == nil || !strings.Contains(err.Error(), "unarchive") {
+	if _, err := runRefine("IDEA-001", true); err == nil || !strings.Contains(err.Error(), "unarchive") {
 		t.Fatalf("refine archived idea: %v", err)
 	}
 }

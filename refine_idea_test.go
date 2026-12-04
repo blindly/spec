@@ -24,9 +24,9 @@ func fakeRefineAgent(t *testing.T, st Store, output string) {
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("agent_cmd: sh "+fake+"\n"), 0o644)
 }
 
-func runRefine(id, input string, force bool) (string, error) {
+func runRefine(id string, force bool) (string, error) {
 	var out bytes.Buffer
-	err := refine(strings.NewReader(input), &out, io.Discard, id, force)
+	err := refine(&out, io.Discard, id, force)
 	return out.String(), err
 }
 
@@ -37,7 +37,7 @@ func TestRefineIdeaRecordsSuggestion(t *testing.T) {
 	newIdea(t, st, "pick a db", nil)
 	fakeRefineAgent(t, st, refinedBody+"\nSPEC-TYPE-SUGGESTION: adr: choosing between two databases\n")
 	setTerminal(t, false)
-	out, err := runRefine("IDEA-001", "", false)
+	out, err := runRefine("IDEA-001", false)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -58,7 +58,7 @@ func TestRefineIdeaRecordsSuggestion(t *testing.T) {
 		t.Fatal("must not prompt when not on a terminal")
 	}
 	// refining again keeps "refined"
-	if _, err := runRefine("IDEA-001", "", false); err != nil || st.Get("IDEA-001").Status() != "refined" {
+	if _, err := runRefine("IDEA-001", false); err != nil || st.Get("IDEA-001").Status() != "refined" {
 		t.Fatalf("refined idea should stay refined: %v", err)
 	}
 }
@@ -74,7 +74,7 @@ func TestRefineIdeaMissingOrInvalidSuggestion(t *testing.T) {
 			newIdea(t, st, "pick a db", map[string][]string{"suggested_type": {"feature"}, "suggested_reason": {"earlier"}})
 			fakeRefineAgent(t, st, refinedBody+tail)
 			setTerminal(t, false)
-			out, err := runRefine("IDEA-001", "", false)
+			out, err := runRefine("IDEA-001", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,10 +97,10 @@ func TestRefineDiscardedIdeaNeedsForce(t *testing.T) {
 	newIdea(t, st, "dead", map[string][]string{"status": {"discarded"}})
 	fakeRefineAgent(t, st, "# dead\n\n## Notes\n\nn\n\nSPEC-TYPE-SUGGESTION: feature: f\n")
 	setTerminal(t, false)
-	if _, err := runRefine("IDEA-001", "", false); err == nil || !strings.Contains(err.Error(), "--force") {
+	if _, err := runRefine("IDEA-001", false); err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("expected --force error, got %v", err)
 	}
-	if _, err := runRefine("IDEA-001", "", true); err != nil {
+	if _, err := runRefine("IDEA-001", true); err != nil {
 		t.Fatal(err)
 	}
 	if s := st.Get("IDEA-001"); metaGet(s.Meta, "suggested_type", "") != "feature" {
@@ -108,26 +108,21 @@ func TestRefineDiscardedIdeaNeedsForce(t *testing.T) {
 	}
 }
 
-func TestRefineIdeaPromoteNow(t *testing.T) {
+func TestRefineIdeaOnTerminalDoesNotPrompt(t *testing.T) {
 	st := setupRepo(t)
 	newIdea(t, st, "pick a db", nil)
-	newIdea(t, st, "second", nil)
 	fakeRefineAgent(t, st, refinedBody+"\nSPEC-TYPE-SUGGESTION: adr: a choice\n")
 	setTerminal(t, true)
 
-	out, err := runRefine("IDEA-002", "n\n", false)
-	if err != nil || !strings.Contains(out, "Promote now? [y/N]") || st.Get("IDEA-002") == nil || st.Get("ADR-001") != nil {
-		t.Fatalf("answering n should not promote: %v\n%s", err, out)
-	}
-	out, err = runRefine("IDEA-001", "y\n", false)
+	out, err := runRefine("IDEA-001", false)
 	if err != nil {
-		t.Fatalf("%v\n%s", err, out)
+		t.Fatal(err)
 	}
-	if st.Get("IDEA-001") != nil || st.Get("ADR-001") == nil || !strings.Contains(out, "Promoted IDEA-001 → ADR-001") {
-		t.Fatalf("answering y should promote:\n%s", out)
+	if strings.Contains(out, "[y/N]") || !strings.Contains(out, "To promote: spec promote IDEA-001 adr") {
+		t.Fatalf("expected a promotion command without a prompt:\n%s", out)
 	}
-	if !strings.Contains(st.Get("ADR-001").Body, "Postgres or SQLite") {
-		t.Fatal("refined notes not carried into the ADR")
+	if s := st.Get("IDEA-001"); s == nil || s.Status() != "refined" || st.Get("ADR-001") != nil {
+		t.Fatalf("expected a refined idea to remain in the inbox: %+v", s)
 	}
 }
 
@@ -137,7 +132,7 @@ func TestRefineIdeaHeuristicWithoutAgent(t *testing.T) {
 	idea := newIdea(t, st, "cache store", nil)
 	os.WriteFile(idea.Path, []byte(dumpFrontmatter(idea.Meta, notes)), 0o644)
 	setTerminal(t, false)
-	out, err := runRefine("IDEA-001", "", false)
+	out, err := runRefine("IDEA-001", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +145,7 @@ func TestRefineIdeaHeuristicWithoutAgent(t *testing.T) {
 	}
 	// no signal → message, nothing recorded
 	newIdea(t, st, "vague", nil)
-	out, err = runRefine("IDEA-002", "", false)
+	out, err = runRefine("IDEA-002", false)
 	if err != nil || !strings.Contains(out, "no clear type signal") || metaGet(st.Get("IDEA-002").Meta, "suggested_type", "") != "" {
 		t.Fatalf("no-signal case: %v\n%s", err, out)
 	}
@@ -177,7 +172,7 @@ func TestRefineTypedSpecUnchanged(t *testing.T) {
 	featureWithStatus(t, st, "plain", "draft")
 	fakeRefineAgent(t, st, "# plain\n\n## Summary\n\ns\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [ ] x\n")
 	setTerminal(t, true)
-	out, err := runRefine("FEAT-001", "y\n", false)
+	out, err := runRefine("FEAT-001", false)
 	if err != nil {
 		t.Fatal(err)
 	}

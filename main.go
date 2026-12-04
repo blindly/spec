@@ -173,7 +173,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		if len(ids) != 1 {
 			return fmt.Errorf("usage: spec refine <id> [--force]")
 		}
-		return refine(os.Stdin, o, e, ids[0], force)
+		return refine(o, e, ids[0], force)
 	},
 	"draft": func(a []string, o, e io.Writer) error {
 		if len(a) < 2 || a[0] != "feature" {

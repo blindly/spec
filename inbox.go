@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -206,8 +205,8 @@ func suggestTypeHeuristic(body string) (typ, reason string) {
 
 // refineIdea refines an idea's notes via the agent (or, with no agent, only
 // suggests a type heuristically), records suggested_type/suggested_reason,
-// moves new → refined, and offers to promote.
-func refineIdea(in io.Reader, out, errOut io.Writer, st Store, cfg Config, ag *agent, s *Spec, force bool) error {
+// and moves new → refined.
+func refineIdea(out, errOut io.Writer, st Store, cfg Config, ag *agent, s *Spec, force bool) error {
 	if s.Archived {
 		return fmt.Errorf("%s is archived — run spec unarchive %s first", s.ID(), s.ID())
 	}
@@ -255,21 +254,7 @@ func refineIdea(in io.Reader, out, errOut io.Writer, st Store, cfg Config, ag *a
 		return nil
 	}
 	fmt.Fprintf(out, "Suggested: %s — %s\n", suggested, reason)
-	if !stdinIsTerminal() {
-		fmt.Fprintf(out, "To promote: spec promote %s %s\n", s.ID(), suggested)
-		return nil
-	}
-	fmt.Fprint(out, "Promote now? [y/N] ")
-	answer, _ := bufio.NewReader(in).ReadString('\n')
-	if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-		fmt.Fprintf(out, "Not promoted. Later: spec promote %s %s\n", s.ID(), suggested)
-		return nil
-	}
-	ns, err := promoteIdea(st, s.ID(), suggested, force)
-	if err != nil {
-		return err
-	}
-	reportPromote(out, s.ID(), ns)
+	fmt.Fprintf(out, "To promote: spec promote %s %s\n", s.ID(), suggested)
 	return nil
 }
 

@@ -42,7 +42,8 @@ spec discard IDEA-004              # decided against (kept, hidden in the inbox)
 ` + "```" + `
 
 Refining an idea records the agent's ` + "`suggested_type`" + ` (shown as a badge in
-the inbox and preselected for promote) and offers to promote right away.
+the inbox and preselected for promote). Run the separate promotion command
+when the idea is ready.
 Without an agent, refine only guesses the type from keywords, labelled
 "heuristic". ` + "`spec promote`" + ` with no type uses the suggestion.
 
@@ -311,7 +312,7 @@ var commandDocs = []commandDoc{
 	{"view", `  spec view [--cmd CMD] <id>...       Print specs (or use an external viewer)`},
 	{"edit", `  spec edit <id>                     Open a spec in your editor`},
 	{"refine", `  spec refine <id> [--force]         LLM agent improves an existing spec; for ideas, also
-                                       suggests a type and offers to promote (--force: discarded ideas)`},
+                                       suggests a type (--force: discarded ideas)`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
                                        bare 'spec apply' (no ids) run them`},
 	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks

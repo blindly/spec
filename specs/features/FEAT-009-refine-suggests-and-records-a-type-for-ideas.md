@@ -13,10 +13,9 @@ verified: cbc841f0916fbfd44c8ca3369c829adb54a64fbb
 
 ## Summary
 
-Make `spec refine` the way an idea turns into a typed spec. Refining an idea
-fleshes out its notes and always produces a type recommendation with a
-reason. The recommendation is saved on the idea, shown in the inbox, used by
-`spec promote` as its default, and can be acted on right away.
+Refining an idea fleshes out its notes and can record a recommended type
+with a reason. The inbox shows the recommendation and `spec promote` uses
+it as the default when invoked separately.
 
 ## Motivation
 
@@ -45,10 +44,9 @@ Addresses: REQ-013
 - **No suggestion:** if the agent omits the line or names an invalid type,
   refine saves the body, prints "no type suggestion from agent", and leaves
   any earlier suggestion in place.
-- **Next step:**
-  - On a terminal, after saving: `Suggested: adr — <reason>. Promote now? [y/N]`.
-    `y` runs `spec promote` with that type.
-  - Not on a terminal: print the command instead (`spec promote IDEA-003 adr`).
+- **Next step:** when refine saves a suggestion, it prints the type and
+  the command to promote later (for example, `spec promote IDEA-003 adr`).
+  Refinement never prompts or promotes the idea.
 - **Without an agent:** refine on an idea doesn't rewrite the body. Instead
   it runs a keyword heuristic and records the result with
   `suggested_reason: "heuristic: …"`:
@@ -67,8 +65,7 @@ Addresses: REQ-013
 - [x] Refining a `new` idea sets its status to `refined`; refining a `discarded` idea fails without `--force`
 - [x] The inbox shows the suggested type as a badge and preselects it in the promote form
 - [x] A missing or invalid suggestion prints "no type suggestion from agent" and keeps any previous suggestion
-- [x] On a terminal, answering `y` to "Promote now?" promotes the idea with the suggested type
-- [x] Not on a terminal, refine prints the promote command and doesn't prompt
+- [x] On a terminal and in non-interactive use, refine prints the separate promote command without prompting or promoting
 - [x] With no agent, refine on an idea records a heuristic suggestion and leaves the body unchanged
 - [x] Refining a typed spec behaves exactly as before
 - [x] Tests cover each case with fake agents
