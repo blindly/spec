@@ -10,7 +10,10 @@ type: idea
 
 ## Notes
 
-REQ-008 is still untraced, and `spec web` has no authentication when exposed
-beyond loopback. ADR-002 proposes token-in-URL/cookie authentication with a
-simpler insecure-bind fallback. Review and accept or revise that ADR, then
-promote this into the feature that implements REQ-008.
+REQ-008 is still untraced, and `spec web` has no authentication. The current
+preferred direction in ADR-002 is htaccess-like HTTP Basic Auth implemented
+inside the Go server: generate a high-entropy random password on each launch,
+print it with fixed username `spec`, and let the browser's native auth prompt
+handle login. No custom login form, cookie, session store, or persistent
+password file is needed. Keep the independent CSRF token. Review and accept
+or revise ADR-002, then promote this into the feature implementing REQ-008.
