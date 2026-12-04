@@ -303,7 +303,9 @@ var commandDocs = []commandDoc{
 	{"new", `  spec new <project|feature|task|adr|idea> [--kind <kind>] <title>   Create a specification,
                                        task, or idea. Tasks default to kind: chore; --kind accepts
                                        bug|refactor|migration|investigation|chore. Behavior-changing
-                                       tasks require a PROJ/FEAT update.`},
+                                       tasks require a PROJ/FEAT update. Repository templates use
+                                       .spec/templates/<type>.md for project, feature, task, or adr
+                                       (not idea); expand {{.Title}} and contain no YAML frontmatter.`},
 	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
                                        recording completed/commit metadata and an optional Outcome`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},

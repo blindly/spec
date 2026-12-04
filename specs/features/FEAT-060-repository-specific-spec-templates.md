@@ -1,5 +1,5 @@
 ---
-covers: [templates.go, commands.go, inbox.go, web.go, README.md, skills/spec/SKILL.md]
+covers: [templates.go, commands.go, inbox.go, web.go, help.go, templates_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-060
 status: implemented
@@ -42,8 +42,8 @@ Addresses: REQ-001, REQ-002, REQ-004, REQ-007
   handling.
 - Report unreadable, empty, or frontmatter-bearing overrides with the template
   path before creating a spec or changing the source idea. Document the file
-  convention, title token, and required spec sections in the README and
-  bundled spec skill.
+  convention, title token, supported types, and required spec sections in the
+  README, bundled spec skill, and `spec help new` command help.
 
 ## Acceptance Criteria
 
@@ -59,3 +59,5 @@ Addresses: REQ-001, REQ-002, REQ-004, REQ-007
   modifying the source idea.
 - [x] A generated spec with missing required sections or invalid requirement
   references is reported by the existing validator.
+- [x] `spec help new` and `spec new --help` name the template convention,
+  supported types, idea exclusion, title token, and no-frontmatter rule.
