@@ -21,7 +21,12 @@ func fakeApplyAgent(t *testing.T, st Store, extraConfig string) {
 	}
 	fake := filepath.Join(st.Root, "fakeagent.sh")
 	os.WriteFile(fake, []byte(`#!/bin/sh
-id=$(sed -n 's/^Spec \([A-Z]*-[0-9]*\) (.*/\1/p; s/^Task \([A-Z]*-[0-9]*\) (.*/\1/p' | head -n 1)
+prompt=$(cat)
+id=$(printf '%s\n' "$prompt" | sed -n 's/^Spec \([A-Z]*-[0-9]*\) (.*/\1/p; s/^Task \([A-Z]*-[0-9]*\) (.*/\1/p' | head -n 1)
+if [ -n "$FAKE_REQUIRE_PROMPT" ] && ! printf '%s\n' "$prompt" | grep -Fq "$FAKE_REQUIRE_PROMPT"; then
+  echo "fake agent prompt missing: $FAKE_REQUIRE_PROMPT" >&2
+  exit 9
+fi
 case " $FAKE_IMPLEMENT " in *" $id "*)
   for f in specs/*/"$id"-*.md; do
     sed 's/^status: .*/status: implemented/' "$f" > "$f.t" && mv "$f.t" "$f"
@@ -39,6 +44,7 @@ exit ${FAKE_EXIT:-0}
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("agent_cmd: sh "+fake+"\n"+extraConfig), 0o644)
 	t.Setenv("FAKE_IMPLEMENT", "")
+	t.Setenv("FAKE_REQUIRE_PROMPT", "")
 	t.Setenv("FAKE_SLEEP", "")
 	t.Setenv("FAKE_EXIT", "")
 	t.Setenv("FAKE_COMMIT", "")

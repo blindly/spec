@@ -128,6 +128,10 @@ and implement specs. A local web UI provides browsing and editing.
 - REQ-022: Typed specs must not enter approval or agent implementation with
   unresolved template placeholder content. Drafts are exempt working space;
   detection must tolerate prose mentions and quoted template examples.
+- REQ-023: Repositories can opt into skill-provided pre-apply hooks. Before
+  `spec apply` constructs or runs agent prompts, the hooks for configured
+  skills run with repository and target context; hook failures stop the
+  apply, and prompt construction uses any spec edits the hooks made.
 
 ## Architecture
 

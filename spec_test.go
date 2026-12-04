@@ -498,10 +498,13 @@ func TestConfigParsing(t *testing.T) {
 		t.Fatalf("defaults: %+v", cfg)
 	}
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
-		[]byte("agent: none\nagent_timeout: 42\n"), 0o644)
+		[]byte("agent: none\nagent_timeout: 42\npre_apply_skills: [one, two]\n"), 0o644)
 	cfg = loadConfig(st.Root)
 	if cfg.Agent != "none" || cfg.AgentTimeout != 42 {
 		t.Fatalf("parsed: %+v", cfg)
+	}
+	if len(cfg.PreApplySkills) != 2 || cfg.PreApplySkills[0] != "one" || cfg.PreApplySkills[1] != "two" {
+		t.Fatalf("pre_apply_skills not parsed: %+v", cfg)
 	}
 }
 
@@ -740,7 +743,7 @@ func TestConfigInitRegenerate(t *testing.T) {
 	}
 	data, _ := os.ReadFile(cfgPath)
 	for _, key := range []string{"agent:", "agent_cmd:", "agent_timeout:",
-		"web_host:", "web_port:", "statuses:", "verify:", "editor:"} {
+		"web_host:", "web_port:", "statuses:", "verify:", "pre_apply_skills:", "editor:"} {
 		if !strings.Contains(string(data), key) {
 			t.Fatalf("regenerated config missing key %q", key)
 		}
@@ -761,7 +764,7 @@ func TestConfigStringShowsAllKeys(t *testing.T) {
 	if err := cmdConfig(&buf, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"verify:", "editor:"} {
+	for _, key := range []string{"verify:", "pre_apply_skills:", "editor:"} {
 		if !strings.Contains(buf.String(), key) {
 			t.Fatalf("spec config output missing %q: %s", key, buf.String())
 		}

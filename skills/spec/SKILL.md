@@ -171,9 +171,12 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 - `spec apply <id>` runs the configured agent on an accepted/proposed project,
   feature, or task. With no ids it targets accepted projects, features, and
   tasks and asks first (`--yes` to skip, required when non-interactive).
-  `spec apply --print` outputs the prompts; `spec apply --worktree <id>`
-  runs one target in a temporary clean git worktree and imports only a
-  successful diff.
+  `pre_apply_skills: [name]` runs each skill's `pre-invoke.py` once before
+  execution prompts are built; hooks get `SPEC_REPO_ROOT`,
+  `SPEC_APPLY_TARGETS`, and `SPEC_SKILL_DIR`, and hook failure stops apply.
+  `spec apply --print` outputs the prompts without running hooks;
+  `spec apply --worktree <id>` runs one target in a temporary clean git
+  worktree and imports only a successful diff.
 - `spec check` audits repository and user-level integrations; use
   `--repo` or `--global` only when isolating which side is stale.
 - `spec accept <id>…` marks specs accepted — the human approval bare

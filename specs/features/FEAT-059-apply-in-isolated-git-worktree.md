@@ -32,8 +32,9 @@ Addresses: REQ-004, REQ-005, REQ-006
   It is incompatible with bare apply, `--print`, and multiple targets.
 - The repository must be a clean git work tree; otherwise apply refuses
   before starting the agent.
-- Spec creates a temporary detached worktree at `HEAD`, runs the normal
-  apply prompt there, and removes the worktree afterward. If worktree creation
+- Spec creates a temporary detached worktree at `HEAD`, runs any configured
+  pre-apply skill hooks there, constructs the normal apply prompt from the
+  refreshed spec, and removes the worktree afterward. If worktree creation
   fails partway through, spec removes the temporary path and its registration.
 - Outcome is judged in the temporary worktree by the existing rules: the
   target must reach `implemented`, and configured verification must pass

@@ -53,7 +53,7 @@ remain searchable execution history and can be archived without force.
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
 | `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and prints the separate promotion command; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
 | `spec accept <id>…` | Mark specs `accepted` — the human approval that lets bare `spec apply` (no ids) run them; refuses specs with unresolved template placeholders |
-| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Named project, feature, and task ids may be accepted or proposed; targets with unresolved template placeholders are refused unless `--force`, and the implicit sweep skips them with a warning. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--print` outputs the prompt(s); `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
+| `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Configured `pre_apply_skills:` hooks run once before execution prompts are built; `--print` outputs prompts without running hooks. Named project, feature, and task ids may be accepted or proposed; targets with unresolved template placeholders are refused unless `--force`, and the implicit sweep skips them with a warning. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps` prints just the `In flight:` queue of specs not yet done |
 | `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
@@ -151,6 +151,7 @@ done_statuses: [deprecated, rejected]   # no longer valid: hidden on the web boa
 idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas (separate from statuses)
 verify: [go test ./..., spec validate, spec check]   # run by `spec verify`, after `spec apply`, `spec commit --verify`
 pre_commit: [ruff check, biome check]   # fast checks run by `spec commit` and the pre-commit hook
+pre_apply_skills: [sdd-blueprint-development]   # optional skill hooks run before `spec apply` execution
 push_command: git push gitea {ref}   # optional — redirect `spec push`/`spec release` pushes ({ref}/{branch} expand)
 push_on_commit: true                 # optional — `spec commit` pushes (via `spec push`) after each commit
 editor: vim            # falls back to $EDITOR, then vi
@@ -172,6 +173,26 @@ A nonempty list grants the essentials (`PATH`, `HOME`, `TMPDIR`, and platform
 equivalents), plus any variable named in the list. An entry like
 `API_TOKEN=deploy_token` injects the secret fact `deploy_token`; a missing
 secret prevents the agent from starting.
+
+## Pre-apply skill hooks
+
+Repos can opt into skill-provided preparation before `spec apply` runs an
+agent:
+
+```yaml
+pre_apply_skills: [sdd-blueprint-development]
+```
+
+For each listed skill, spec resolves `.spec/skills/<name>/`, an enabled
+library skill, or an installed skill in a known repo agent skill dir, then
+runs its `pre-invoke.py` with `python` or `python3`. The process working
+directory is the skill directory. Hooks receive `SPEC_REPO_ROOT`,
+`SPEC_APPLY_TARGETS` (comma-separated), and `SPEC_SKILL_DIR`; output streams
+through apply, and any failure stops the run before the agent starts. Hooks
+run once per apply invocation, before execution prompts are constructed, so
+spec edits they make are reflected in the prompt. `spec apply --print` does
+not run hooks. Worktree apply runs them in the temporary worktree context.
+The hook owns all workflow-specific logic and must be idempotent.
 
 ## Facts
 

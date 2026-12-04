@@ -11,15 +11,23 @@ import (
 
 // applyInWorktree runs one apply target in a temporary detached worktree and
 // imports only the proven diff back into the main work tree (FEAT-059).
-func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, prompt string, opts applyOpts, out, errOut io.Writer) (string, bool, []string) {
+func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, opts applyOpts, out, errOut io.Writer) (string, bool, []string) {
 	dir, base, err := newApplyWorktree(st.Root)
 	if err != nil {
 		return "failed: " + err.Error(), false, nil
 	}
 	defer removeApplyWorktree(st.Root, dir, errOut)
 
-	_, runErr := ag.runLive(prompt, dir, cfg.AgentTimeout, out)
 	wt := Store{Root: dir}
+	if err := runPreApplyHooks(wt, cfg, []string{s.ID()}, out, errOut); err != nil {
+		return "failed: " + err.Error(), false, nil
+	}
+	fresh := wt.Get(s.ID())
+	if fresh == nil {
+		return "failed: pre-apply hooks removed apply target " + s.ID(), false, nil
+	}
+	prompt := applyPrompt(wt, *fresh, applyVerifyNote(wt, cfg))
+	_, runErr := ag.runLive(prompt, dir, cfg.AgentTimeout, out)
 	outcome, ok := applyOutcome(wt, cfg, s.ID(), runErr, opts, out, errOut)
 	if !ok {
 		return outcome, false, nil

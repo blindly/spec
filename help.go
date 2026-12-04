@@ -332,7 +332,8 @@ var commandDocs = []commandDoc{
                                        with unresolved template placeholders`},
 	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks
                                        (no ids: accepted work, after confirmation)
-                                       --print outputs prompts · --yes skips confirmation (and applies
+                                       pre_apply_skills hooks run first · --print outputs prompts
+                                       without running hooks · --yes skips confirmation (and applies
                                        stale-verdict spec rewrites without prompting)
                                        --no-verify skips verify · --no-review skips the post-apply
                                        drift review of other affected specs · --worktree runs one

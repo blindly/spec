@@ -10,30 +10,31 @@ import (
 
 // Config is loaded from .spec/config.yml (flat "key: value" lines, "#" comments).
 type Config struct {
-	Agent        string   // none | adapter name
-	AgentCmd     string   // custom command; {prompt} is replaced by the prompt, {prompt-file} by a temp file holding it, else prompt goes to stdin
-	AgentEnv     []string // pass-through names and NAME=secret_key grants
-	AgentTimeout int      // seconds
-	WebPort      int      // default port for `spec web`
-	WebHost      string   // bind address for `spec web` (127.0.0.1 or 0.0.0.0)
-	Statuses     []string // valid spec statuses
-	DoneStatuses []string // statuses that count as finished (hidden on the board by default)
-	IdeaStatuses []string // valid statuses for inbox ideas (type idea)
-	Viewer       string   // external renderer for spec view; empty uses built-in output
-	Editor       string   // editor command for `spec config edit`
-	Verify       []string // commands run by spec verify
-	PushCommand  string   // custom push command template ({branch}, {ref} placeholders); empty = git push origin <ref>
-	PushOnCommit bool     // spec commit pushes after a successful commit (repo-only — push policy is clone state)
-	Build        []string // build commands run by spec build
-	Deploy       []string // deploy pipeline run by spec deploy
-	PreCommit    []string // cheap checks run by spec commit / spec precheck
-	Persona      string   // name of a ~/.config/spec/personas/<name>.md used as the role when .spec/role.md is unset
-	VersionStamp bool     // spec commit refreshes VERSION (opt-in by the file's presence); spec release stamps + tags
-	Release      bool     // spec release allowed — VERSION opts into stamping, this opts into tagging
-	CommitAgent  bool     // spec commit asks a configured agent for the message by default (--no-agent or commit_agent: false disables)
-	Skills       []string // library skills (~/.config/spec/skills/<name>/) enabled for this repo
-	SkillTargets []string // agent skill dirs installed copies are generated into
-	SkillAgents  []string // additional agents whose skill dirs join the targets
+	Agent          string   // none | adapter name
+	AgentCmd       string   // custom command; {prompt} is replaced by the prompt, {prompt-file} by a temp file holding it, else prompt goes to stdin
+	AgentEnv       []string // pass-through names and NAME=secret_key grants
+	AgentTimeout   int      // seconds
+	WebPort        int      // default port for `spec web`
+	WebHost        string   // bind address for `spec web` (127.0.0.1 or 0.0.0.0)
+	Statuses       []string // valid spec statuses
+	DoneStatuses   []string // statuses that count as finished (hidden on the board by default)
+	IdeaStatuses   []string // valid statuses for inbox ideas (type idea)
+	Viewer         string   // external renderer for spec view; empty uses built-in output
+	Editor         string   // editor command for `spec config edit`
+	Verify         []string // commands run by spec verify
+	PushCommand    string   // custom push command template ({branch}, {ref} placeholders); empty = git push origin <ref>
+	PushOnCommit   bool     // spec commit pushes after a successful commit (repo-only — push policy is clone state)
+	Build          []string // build commands run by spec build
+	Deploy         []string // deploy pipeline run by spec deploy
+	PreCommit      []string // cheap checks run by spec commit / spec precheck
+	PreApplySkills []string // skills whose pre-invoke.py hooks run before spec apply prompts
+	Persona        string   // name of a ~/.config/spec/personas/<name>.md used as the role when .spec/role.md is unset
+	VersionStamp   bool     // spec commit refreshes VERSION (opt-in by the file's presence); spec release stamps + tags
+	Release        bool     // spec release allowed — VERSION opts into stamping, this opts into tagging
+	CommitAgent    bool     // spec commit asks a configured agent for the message by default (--no-agent or commit_agent: false disables)
+	Skills         []string // library skills (~/.config/spec/skills/<name>/) enabled for this repo
+	SkillTargets   []string // agent skill dirs installed copies are generated into
+	SkillAgents    []string // additional agents whose skill dirs join the targets
 }
 
 var (
@@ -245,6 +246,8 @@ var configKeys = []configKey{
 		listSetter(func(c *Config) *[]string { return &c.Verify })},
 	{"pre_commit", "global+repo", false, "fast checks run by spec commit, spec precheck, the pre-commit hook",
 		listSetter(func(c *Config) *[]string { return &c.PreCommit })},
+	{"pre_apply_skills", "global+repo", false, "skills whose pre-invoke.py hooks run before spec apply prompts",
+		listSetter(func(c *Config) *[]string { return &c.PreApplySkills })},
 	{"build", "global+repo", false, "build commands run by spec build",
 		listSetter(func(c *Config) *[]string { return &c.Build })},
 	{"deploy", "global+repo", false, "deploy pipeline run by spec deploy — stops on first failure",
@@ -302,11 +305,11 @@ func unionStrings(a, b []string) []string {
 }
 
 func (c Config) String() string {
-	return fmt.Sprintf("agent: %s\nagent_cmd: %s\nagent_env: [%s]\nagent_timeout: %d\nweb_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\nbuild: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t",
+	return fmt.Sprintf("agent: %s\nagent_cmd: %s\nagent_env: [%s]\nagent_timeout: %d\nweb_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\nbuild: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t",
 		c.Agent, c.AgentCmd, strings.Join(c.AgentEnv, ", "), c.AgentTimeout, c.WebHost, c.WebPort, c.editor(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.Build, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent)
+		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent)
 }
 
 const globalConfigTemplate = `# Global defaults for all spec-managed repositories.
@@ -334,6 +337,9 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # Pre-commit — fast checks run by spec commit and the pre-commit hook
 # (keep them cheap; the full suite stays in verify:)
 # pre_commit: [ruff check, biome check, tsc --noEmit]
+
+# Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
+# pre_apply_skills: [sdd-blueprint-development]
 
 # Editor for spec edit / spec config edit (falls back to $EDITOR, then vi)
 # editor: vim
@@ -385,6 +391,9 @@ const repoConfigTemplate = `version: 1
 # Pre-commit — fast checks run by spec commit and the pre-commit hook
 # (keep them cheap; the full suite stays in verify:)
 # pre_commit: [ruff check, biome check, tsc --noEmit]
+
+# Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
+# pre_apply_skills: [sdd-blueprint-development]
 
 # Push — spec push and spec release run this instead of git push origin
 # <ref>; {branch} = current branch, {ref} = the ref being pushed.

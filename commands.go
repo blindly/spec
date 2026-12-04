@@ -1803,22 +1803,21 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		}
 	}
 
-	verifyNote := ""
-	if len(cfg.Verify) > 0 {
-		verifyNote = "\n- Before finishing, run the repo verification commands — all must pass: " +
-			strings.Join(cfg.Verify, "; ")
-	}
-	// FEAT-012: tell the agent which specs are already possibly stale
-	if g := loadGit(st.Root); g != nil {
-		if stale, _ := g.systemDrift(st, cfg); len(stale) > 0 {
-			var parts []string
-			for _, d := range stale {
-				parts = append(parts, fmt.Sprintf("%s (%s)", d.Spec.ID(), strings.Join(d.Files, ", ")))
-			}
-			verifyNote += "\n- These specs may already be out of date — code they cover changed since they were last updated: " +
-				strings.Join(parts, "; ") + ". If your work touches these areas, check them and bring them up to date."
+	// Pre-apply hooks prepare the specs before prompt construction. Worktree
+	// apply runs them inside the temporary worktree instead (see
+	// applyInWorktree) so their edits are part of the imported diff.
+	if !opts.Worktree && !opts.Print {
+		if err := runPreApplyHooks(st, cfg, specIDList(targets), out, errOut); err != nil {
+			return err
+		}
+		var err error
+		targets, err = refreshApplyTargets(st, targets)
+		if err != nil {
+			return err
 		}
 	}
+
+	verifyNote := applyVerifyNote(st, cfg)
 	if opts.Print {
 		for _, s := range targets {
 			prompt := applyPrompt(st, s, verifyNote)
@@ -1835,14 +1834,14 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	var results []result
 	var affected []string
 	for _, s := range targets {
-		prompt := applyPrompt(st, s, verifyNote)
 		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
 		var outcome string
 		var changed []string
 		var ok bool
 		if opts.Worktree {
-			outcome, ok, changed = applyInWorktree(st, cfg, ag, s, prompt, opts, out, errOut)
+			outcome, ok, changed = applyInWorktree(st, cfg, ag, s, opts, out, errOut)
 		} else {
+			prompt := applyPrompt(st, s, verifyNote)
 			snap := snapshotTree(st.Root)
 			_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)
 			outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
@@ -1899,6 +1898,29 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		return fmt.Errorf("%d of %d spec(s) not implemented: %s", failed, len(results), strings.Join(ids, ", "))
 	}
 	return nil
+}
+
+// applyVerifyNote builds the verification and existing-drift guidance added
+// to every apply prompt. It is computed after pre-apply hooks so their edits
+// and any drift they caused are reflected accurately.
+func applyVerifyNote(st Store, cfg Config) string {
+	note := ""
+	if len(cfg.Verify) > 0 {
+		note = "\n- Before finishing, run the repo verification commands — all must pass: " +
+			strings.Join(cfg.Verify, "; ")
+	}
+	// FEAT-012: tell the agent which specs are already possibly stale
+	if g := loadGit(st.Root); g != nil {
+		if stale, _ := g.systemDrift(st, cfg); len(stale) > 0 {
+			var parts []string
+			for _, d := range stale {
+				parts = append(parts, fmt.Sprintf("%s (%s)", d.Spec.ID(), strings.Join(d.Files, ", ")))
+			}
+			note += "\n- These specs may already be out of date — code they cover changed since they were last updated: " +
+				strings.Join(parts, "; ") + ". If your work touches these areas, check them and bring them up to date."
+		}
+	}
+	return note
 }
 
 // applyOutcome judges one agent run by the spec's status on disk and the
