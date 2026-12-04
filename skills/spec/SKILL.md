@@ -37,8 +37,11 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 1. **Orient first**: run `spec status` (spec counts, REQ→feature coverage,
    due reminders, configured agent) and read the project spec's
    Requirements section.
-2. **Before changing behavior**, check for an existing feature spec:
-   `spec search <topic>`.
+2. **Track behavior changes in a spec before implementation.** Run
+   `spec search <topic>`. Update the governing PROJ/FEAT spec, or create a
+   feature spec if the behavior is new and has no spec. Record the behavior
+   and how to verify it. A TASK records the work and names the affected
+   spec in its Spec Impact section.
 3. **New behavior** → `spec new feature <title>` (or `spec draft feature
    <title>` for an LLM/heuristic draft) — specs are mandatory: no behavior
    change ships without a spec describing it. Set status
@@ -86,9 +89,9 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    **Never shrink `covers:` to silence a flag** — coverage lists what the
    spec *describes*, not what changed lately; an accurate spec gets
    `verified`, not decoupled.
-8. **Pushes enforce it.** A spec-managed `pre-push` hook rejects pushes that
+8. **Commits and pushes enforce it.** A spec-managed `pre-push` hook rejects pushes that
    change files outside `specs/` without a spec update; a `commit-msg`
-   hook warns earlier, at commit time (advisory only — never blocks);
+   hook rejects uncovered, unattested commits once the message is available;
    a `pre-commit` hook runs the repo's `pre_commit:` checks (lint,
    format — `spec precheck` runs them standalone; `SPEC_SKIP=1` bypasses).
    `spec push` pushes the branch after running the same coverage gate
@@ -97,21 +100,24 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    `push_command:` redirects the target (`{ref}`/`{branch}` placeholders).
    Push output streams through, and successful confirmations name the
    source, target, and remote when the command is parseable.
-   Always commit through `spec commit`; never use plain `git commit` in
-   a spec-managed repo. Use conventional-commit subjects (`feat:`, `fix:`,
+   Before `spec commit`, check that the diff includes the governing
+   `specs/` update alongside the behavior change. Use an exemption or
+   spec-neutral subject only when the governing behavior is unchanged.
+   Always commit through `spec commit` in a spec-managed repo. Use conventional-commit subjects (`feat:`, `fix:`,
    `docs:`, `chore:`, …). The hook accepts a non-`feat:` prefix or a
    `Spec-Exempt: <reason>` trailer as attestation for spec-neutral work
    (`--exempt` adds one). A configured agent writes the message by
    default — `--agent` is the explicit form, `commit_agent: false` or
    `--no-agent` falls back to the offline summary. `feat:` — and
-   anything unlabeled — means the push needs a `specs/` change.
+   anything unlabeled — requires a `specs/` change in the same commit
+   when it changes files outside `specs/` and `.spec/`, unless exempt.
    `SPEC_SKIP=1 git push` bypasses the hook, and `spec push --force` is
    the one-shot `spec push` bypass — neither is a routine alternative to
    attestation.
 9. **Hooks are generated, repo-overridable integration.** Spec manages
    three built-in git hooks: `pre-commit` runs the repo's cheap
-   `pre_commit:` checks through `spec precheck`; `commit-msg` warns early
-   about spec-less or unattested commits but never blocks; and `pre-push`
+   `pre_commit:` checks through `spec precheck`; `commit-msg` blocks
+   uncovered, unattested commits; and `pre-push`
    enforces the spec-coverage gate. Repo-owned hook sources live in
    `.spec/hooks/<git-hook-name>` and are committed. A same-named file
    replaces the corresponding built-in hook wholesale — it inherits none

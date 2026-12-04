@@ -504,3 +504,47 @@ func TestPushArgvForce(t *testing.T) {
 		t.Fatalf("custom command should demand {force}: %v", err)
 	}
 }
+
+func TestRedirectedPushChecksDestinationCoverage(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	addTestOrigin(t, st)
+	branch := strings.TrimSpace(mustGit(st.Root, "branch", "--show-current"))
+	push := func(refspec string) {
+		t.Helper()
+		if out, err := gitOut(st.Root, "push", "origin", refspec); err != nil {
+			t.Fatalf("git push %s: %v\n%s", refspec, err, out)
+		}
+	}
+
+	commit("chore: baseline")
+	push(branch)
+	writeFile(t, st, "specs/features/FEAT-009-x.md", "# Existing spec\n")
+	commit("docs: spec already on destination")
+	const destination = "refs/heads/feature/update"
+	push(branch + ":" + destination)
+	previous := mustGit(st.Root, "ls-remote", "origin", destination)
+
+	writeFile(t, st, ".spec/config.yml", "push_on_commit: true\npush_command: git push origin {ref}:"+destination+"\n")
+	writeFile(t, st, "code.txt", "incoming code\n")
+	var errs bytes.Buffer
+	// Simulate an existing commit created with the commit-time check skipped.
+	commit("feat: incoming code")
+	err := cmdPush(io.Discard, &errs, nil)
+	if err == nil || !strings.Contains(err.Error(), "push blocked") {
+		t.Fatalf("expected coverage refusal, got %v\n%s", err, &errs)
+	}
+	if got := mustGit(st.Root, "ls-remote", "origin", destination); got != previous {
+		t.Fatalf("refused push changed destination: %s", got)
+	}
+
+	writeFile(t, st, "specs/features/FEAT-009-x.md", "# Updated spec\n")
+	errs.Reset()
+	if err := cmdCommit(io.Discard, &errs, []string{"-m", "docs: cover incoming code"}); err != nil {
+		t.Fatalf("covered push: %v\n%s", err, &errs)
+	}
+	remote := strings.Fields(mustGit(st.Root, "ls-remote", "origin", destination))
+	if len(remote) == 0 || remote[0] != strings.TrimSpace(mustGit(st.Root, "rev-parse", "HEAD")) {
+		t.Fatalf("destination did not receive the covered update: %v", remote)
+	}
+}

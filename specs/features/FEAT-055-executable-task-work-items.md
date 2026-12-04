@@ -6,7 +6,7 @@ id: FEAT-055
 status: implemented
 title: Executable task work items
 type: feature
-verified: 771b1765871e1653856dda69f909c8ee0cc9e61b
+verified: d50354f31a482b6107ab406c679b4811aa7e1704
 ---
 
 # Executable task work items

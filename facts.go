@@ -422,7 +422,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 							}
 						case "commit-msg":
 							if !strings.Contains(payload, "spec hook commit-msg") {
-								fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the advisory hook without invoking 'spec hook commit-msg'")
+								fmt.Fprintln(out, "WARN  .spec/hooks/commit-msg replaces the coverage hook without invoking 'spec hook commit-msg'")
 							}
 						}
 					}

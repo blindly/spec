@@ -6,7 +6,7 @@ id: FEAT-054
 status: implemented
 title: Repo-owned hooks in .spec/hooks
 type: feature
-verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
+verified: d50354f31a482b6107ab406c679b4811aa7e1704
 ---
 
 # Repo-owned hooks in .spec/hooks
@@ -49,7 +49,7 @@ Addresses: REQ-014, REQ-021
   that still wants configured checks must invoke `spec precheck`. The built-in
   hidden-command trampolines probe for `spec hook` support first: pre-push
   fails closed with upgrade/`SPEC_SKIP` guidance under version skew, while
-  advisory commit-msg skips quietly. Sync preserves a non-delegating legacy
+  commit-msg skips quietly. Sync preserves a non-delegating legacy
   managed hook rather than replacing it with a trampoline the PATH binary
   cannot execute.
 - **Additional hooks.** Any other hook-shaped file in `.spec/hooks/` joins the

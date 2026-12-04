@@ -163,7 +163,7 @@ This repository uses spec for spec-driven development.
   remove covers: entries to silence a drift flag — covers list what the
   spec describes; an accurate spec gets verified, not decoupled.
 - A spec-managed pre-push hook blocks pushes that change files outside
-  specs/ without a spec update; an advisory commit-msg hook warns at
+  specs/ without a spec update; the commit-msg hook checks spec coverage at
   commit time, and a pre-commit hook runs the repo's configured
   pre_commit checks (spec precheck tests them). spec push runs the
   same gate in-process before pushing. Commit through spec commit with conventional-commit

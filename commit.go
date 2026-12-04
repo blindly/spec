@@ -59,17 +59,7 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 		fmt.Fprintln(out, "nothing to commit")
 		return nil
 	}
-	// same gate as the pre-push hook: files outside specs/ and .spec/
-	// staged without any specs/ file → attestation needed
-	outside, covered := false, false
-	for _, f := range files {
-		switch {
-		case strings.HasPrefix(f, "specs/"):
-			covered = true
-		case !strings.HasPrefix(f, ".spec/"):
-			outside = true
-		}
-	}
+	outside, covered := coveragePathFlags(files)
 	// explicit --agent always engages (errors when unconfigured); the
 	// default engages only when an agent is actually configured, so
 	// agent-less repos stay offline silently
@@ -89,20 +79,11 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 	default:
 		m = diffSummary(st.Root)
 	}
-	switch {
-	case !(outside && !covered):
-		// spec-covered or spec-irrelevant — clean commit
-	case specExemptMessage(m):
-		// user or agent already attested — trailer or non-feat: prefix
-	case *exempt != "":
+	if outside && !covered && !specExemptMessage(m) && *exempt != "" {
 		m += "\n\nSpec-Exempt: " + *exempt
-	default:
-		// unattested — explicit -m without a marker, or a generated
-		// message (feat:, unprefixed) the agent declined to attest.
-		// Commit anyway but warn: spec doesn't rubber-stamp.
-		fmt.Fprintln(errOut, "note: no specs/ in this commit — the pre-push hook will block")
-		fmt.Fprintln(errOut, "      the push. Re-commit with --exempt <reason>, a non-feat: prefix,")
-		fmt.Fprintln(errOut, "      or include a spec.")
+	}
+	if err := checkCommitCoverage(outside, covered, m); err != nil {
+		return err
 	}
 	// --no-verify: spec commit already ran the pre_commit checks and its
 	// own coverage gate — the hooks exist for the plain-git bypass path.

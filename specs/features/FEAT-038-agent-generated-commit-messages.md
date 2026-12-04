@@ -75,8 +75,8 @@ Addresses: REQ-003 (agent optional; offline fallback preserved)
   propagate
 - [x] An agent-emitted `Spec-Exempt:` line or non-`feat:` prefix
   satisfies the gate — no trailer appended
-- [x] An uncovered commit whose agent message attests nothing commits
-  with a push-block warning — no rubber-stamp trailer
+- [x] An uncovered commit whose agent message attests nothing is rejected
+  before updating HEAD
 - [x] `-m` beats `--agent` (noted on stderr); `--exempt` still appends
 - [x] No `--agent` and no `-m` → unchanged summary behavior, fully
   offline

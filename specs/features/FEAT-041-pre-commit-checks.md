@@ -6,7 +6,7 @@ id: FEAT-041
 status: implemented
 title: Pre-commit checks
 type: feature
-verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
+verified: d50354f31a482b6107ab406c679b4811aa7e1704
 ---
 
 # Pre-commit checks

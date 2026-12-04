@@ -262,35 +262,37 @@ func TestHookCommandDispatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
-	if code := run([]string{"hook", "commit-msg", msg}, &out, &errs); code != 0 {
-		t.Fatalf("hook dispatch failed: %d\n%s", code, errs.String())
+	if code := run([]string{"hook", "commit-msg", msg}, &out, &errs); code == 0 {
+		t.Fatalf("hook dispatch unexpectedly passed: %d\n%s", code, errs.String())
 	}
 	if !strings.Contains(errs.String(), "Spec-Exempt") {
-		t.Fatalf("dispatched commit-msg hook should warn:\n%s", errs.String())
+		t.Fatalf("dispatched commit-msg hook should explain refusal:\n%s", errs.String())
 	}
 }
 
-// FEAT-036: commit-msg warns (never blocks) on spec-less code commits;
-// silent for covered or exempt commits.
-func TestCommitMsgHookWarning(t *testing.T) {
+// FEAT-036: commit-msg blocks unattested code commits without a spec update.
+func TestCommitMsgHookCoverage(t *testing.T) {
 	st := setupRepo(t)
 	gitInit(t, st)
 	ensureSpecHooks(st.Root, io.Discard)
 	msg := filepath.Join(st.Root, ".git", "COMMIT_EDITMSG")
 
 	run := func(message string) string {
-		os.WriteFile(msg, []byte(message), 0o644)
-		var errs bytes.Buffer
-		if err := cmdHook(strings.NewReader(""), io.Discard, &errs, []string{"commit-msg", msg}); err != nil {
-			t.Fatalf("advisory hook must always exit 0: %v", err)
+		t.Helper()
+		if err := os.WriteFile(msg, []byte(message), 0o644); err != nil {
+			t.Fatal(err)
 		}
-		return errs.String()
+		err := cmdHook(strings.NewReader(""), io.Discard, io.Discard, []string{"commit-msg", msg})
+		if err != nil {
+			return err.Error()
+		}
+		return ""
 	}
 
 	os.WriteFile(filepath.Join(st.Root, "foo.go"), []byte("package x\n"), 0o644)
 	exec.Command("git", "-C", st.Root, "add", "foo.go").Run()
 	if out := run("wip\n"); !strings.Contains(out, "Spec-Exempt") {
-		t.Fatalf("spec-less code commit should warn:\n%s", out)
+		t.Fatalf("spec-less code commit should be blocked:\n%s", out)
 	}
 	if out := run("fix\n\nSpec-Exempt: restores documented behavior\n"); out != "" {
 		t.Fatalf("exempt commit should stay quiet:\n%s", out)
@@ -299,7 +301,7 @@ func TestCommitMsgHookWarning(t *testing.T) {
 		t.Fatalf("non-feat: prefix should stay quiet:\n%s", out)
 	}
 	if out := run("feat: undocumented knob\n"); !strings.Contains(out, "Spec-Exempt") {
-		t.Fatalf("feat: without a spec should warn:\n%s", out)
+		t.Fatalf("feat: without a spec should be blocked:\n%s", out)
 	}
 	os.WriteFile(filepath.Join(st.Root, "specs", "features", "FEAT-001-x.md"),
 		[]byte("---\nid: FEAT-001\ntype: feature\nstatus: draft\n---\n# x\n"), 0o644)

@@ -44,10 +44,9 @@ Addresses: REQ-014
   - a non-`feat` conventional-commit subject (`fix:`, `docs:`,
     `test:`, `chore:`, `refactor:`, `perf:`, `style:`, `ci:`,
     `build:`, `revert:`) — the routine spec-neutral categories;
-  - anything else (`feat:`, `type!:`, bare text) → commits anyway with
-    a stderr note that the push will fail the hook — the hook, not
-    the commit step, is the enforcement boundary, and spec does not
-    rubber-stamp a message it didn't attest.
+  - anything else (`feat:`, `type!:`, bare text) → rejects the commit
+    before updating HEAD and leaves the staged changes in place.
+    `SPEC_SKIP=1` bypasses this coverage check.
 - Nothing to commit prints `nothing to commit` and exits 0.
 - Requires a spec repo (`mustStore`); callers outside spec repos use
   plain `git commit` — matching how tasks.py delegates only in
@@ -61,8 +60,10 @@ Addresses: REQ-014
   attests — `Spec-Exempt:` trailer or non-`feat:` prefix; `--exempt`
   appends the trailer
 - [x] An uncovered commit whose message attests nothing (bare or
-  `feat:`) warns that the push will fail — and still commits
+  `feat:`) is rejected before updating HEAD
+- [x] The bundled skill instructs agents to include the governing spec update
+  in each behavior-changing commit
 - [x] Tasks-style callers can delegate wholesale; documented in help,
   completion, README, and the spec skill
-- [x] Tests cover the trailer, prefix, warning, and nothing-to-commit
+- [x] Tests cover the trailer, prefix, refusal, and nothing-to-commit
   paths against a real git repo

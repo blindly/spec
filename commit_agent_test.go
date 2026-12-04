@@ -52,20 +52,16 @@ func TestSpecCommitAgent(t *testing.T) {
 		t.Fatalf("prompt should carry the staged files and coverage state:\n%s", prompt)
 	}
 
-	// agent emits an unattested message on an uncovered commit → the
-	// commit lands but warns the push will fail; spec doesn't stamp it
+	// An unattested agent message is rejected before creating a commit.
+	before := lastCommitMsg(t, st)
 	fakeCommitAgent(t, st, "add experimental flag\n")
 	writeFile(t, st, "bar.go", "package x\n")
 	errs.Reset()
-	if err := cmdCommit(&out, &errs, []string{"--agent"}); err != nil {
-		t.Fatal(err)
+	if err := cmdCommit(&out, &errs, []string{"--agent"}); err == nil || !strings.Contains(err.Error(), "commit blocked") {
+		t.Fatalf("expected coverage refusal, got %v", err)
 	}
-	if m := lastCommitMsg(t, st); !strings.Contains(m, "add experimental flag") ||
-		strings.Contains(m, "Spec-Exempt") {
-		t.Fatalf("want agent message, no rubber stamp:\n%s", m)
-	}
-	if !strings.Contains(errs.String(), "pre-push") {
-		t.Fatalf("want push-block warning:\n%s", errs.String())
+	if got := lastCommitMsg(t, st); got != before {
+		t.Fatalf("refused commit changed HEAD: %q", got)
 	}
 	// an agent fix: prefix attests on its own — no trailer appended
 	fakeCommitAgent(t, st, "fix: flaky test teardown\n")

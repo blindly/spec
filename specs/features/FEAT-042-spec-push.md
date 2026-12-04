@@ -34,9 +34,11 @@ shell requirement, identical semantics on Windows.
   or version-skewed hook trampoline from re-running (or failing) the same
   check; it does not bypass foreign hooks, and it is not a coverage bypass
   because `spec push` itself is the enforcement point.
-- Push range: `origin/<branch>..HEAD` when the remote ref exists, else
-  commits not on any remote (`HEAD --not --remotes`) — same rule the
-  hook uses for new branches/tags.
+- Push range: compare HEAD against the configured destination branch's
+  local remote-tracking ref when it exists. For example, pushing
+  `feature/test:feature/update` to `origin` checks
+  `origin/feature/update..HEAD`. When that tracking ref is unavailable,
+  check commits not on any remote (`HEAD --not --remotes`).
 - On refusal, the error names the unattested commits and explains how to
   fix (update a spec, re-commit with a trailer/prefix, use SPEC_SKIP,
   or retry as `spec push --force`). The hook prints the same guidance
@@ -53,8 +55,8 @@ shell requirement, identical semantics on Windows.
   invocation for `spec push` and `spec release` (branch and tag pushes
   alike) — argv template, no
   shell, `{ref}`/`{branch}` expand to the ref being pushed. The gate
-  reads the remote out of `git push` templates after skipping normal
-  push options (for example `-u`/`--set-upstream`); anything else falls
+  reads the remote and destination branch out of `git push` templates
+  after skipping normal push options (for example `-u`/`--set-upstream`); anything else falls
   back to checking commits not on any remote.
 - Successful pushes are observable. The child command's stdout and stderr
   stream through instead of being swallowed, so git's own `To ...` and
@@ -75,3 +77,4 @@ shell requirement, identical semantics on Windows.
 - [x] Successful pushes stream the child command's output and confirm source, target, and remote for parseable git pushes, including common option forms such as `-u`; opaque custom commands stream their output and are labeled `push_command`. Push failures do not echo the full argv, so credentials embedded in a custom command are not copied into error output
 - [x] A push where the remote already contains HEAD reports `already up to date (<remote>/<branch>)` based on the actual push result — never a misleading "pushed", and never a false no-op based on a stale remote-tracking ref; configured `push_command`s always run because they may have side effects
 - [x] `spec push --force` pushes `--force-with-lease` (never bare `--force`), including when the remote is ahead and must be rewound: injected after `git push` for parseable commands, `{force}` placeholder expands for templates that name it, non-git `push_command` errors demanding `{force}`. The flag doubles as the explicit one-shot coverage bypass so rebased or amended spec-neutral work does not require shell-specific environment-variable syntax; raw git hooks still enforce because their protocol cannot expose force. `spec release` never forces
+- [x] A redirected push uses the destination tracking ref and cannot count a spec change already on that destination as part of the incoming update

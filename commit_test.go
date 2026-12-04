@@ -24,16 +24,17 @@ func TestSpecCommit(t *testing.T) {
 	commit("baseline")
 	var out, errs bytes.Buffer
 
-	// uncovered + explicit -m: commits, warns, no auto-attestation
+	// Unattested code changes stay staged and HEAD stays in place.
+	before := lastCommitMsg(t, st)
 	writeFile(t, st, "foo.go", "package x\n")
-	if err := cmdCommit(&out, &errs, []string{"-m", "code only"}); err != nil {
-		t.Fatal(err)
+	if err := cmdCommit(&out, &errs, []string{"-m", "feat: code only"}); err == nil || !strings.Contains(err.Error(), "commit blocked") {
+		t.Fatalf("expected coverage refusal, got %v", err)
 	}
-	if !strings.Contains(errs.String(), "pre-push") {
-		t.Fatalf("want hook warning:\n%s", errs.String())
+	if got := lastCommitMsg(t, st); got != before {
+		t.Fatalf("refused commit changed HEAD: %q", got)
 	}
-	if strings.Contains(lastCommitMsg(t, st), "Spec-Exempt") {
-		t.Fatal("explicit -m must not auto-attest")
+	if got := mustGit(st.Root, "diff", "--cached", "--name-only"); !strings.Contains(got, "foo.go") {
+		t.Fatal("refused commit lost the staged change")
 	}
 
 	// uncovered + --exempt: trailer with the reason

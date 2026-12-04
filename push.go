@@ -163,48 +163,53 @@ func pushArgv(pushCommand, ref string, force bool) ([]string, error) {
 	return out, nil
 }
 
-// pushCoverageRange is the ref range a branch push publishes:
-// <remote>/<branch>..HEAD when that tracking ref exists, else every commit
-// not on any remote — the same rule the hook uses for new refs. The remote
-// comes from push_command when it's a parseable `git push <remote> ...`;
-// anything else falls back to the safe all-remotes superset.
+// pushCoverageRange compares HEAD with the destination's tracking ref.
 func pushCoverageRange(root, pushCommand, branch string) string {
-	if remote := gateRemote(pushCommand); remote != "" {
-		if _, err := gitOut(root, "show-ref", "--verify", "--quiet",
-			"refs/remotes/"+remote+"/"+branch); err == nil {
-			return remote + "/" + branch + "..HEAD"
+	argv, _ := pushArgv(pushCommand, branch, false)
+	remote := gateRemote(pushCommand)
+	if remote != "" {
+		target, matched := pushTarget(argv, branch, true)
+		if !matched && len(gitPushPositional(argv)) == 1 {
+			target = branch
+		}
+		if target != "" && (!strings.HasPrefix(target, "refs/") || strings.HasPrefix(target, "refs/heads/")) {
+			trackingRef := "refs/remotes/" + remote + "/" + strings.TrimPrefix(target, "refs/heads/")
+			if _, err := gitOut(root, "show-ref", "--verify", "--quiet", trackingRef); err == nil {
+				return trackingRef + "..HEAD"
+			}
 		}
 	}
 	return "HEAD --not --remotes"
 }
 
-// pushRoute describes the pushed source and, when the configured command
-// is a parseable `git push <remote> ...`, its target and remote. Custom
-// non-git commands are opaque; their streamed output carries the detail.
+// pushRoute describes the pushed source and, when configured, its target.
 func pushRoute(argv []string, ref, pushCommand string) string {
 	remote := gateRemote(pushCommand)
 	if remote == "" {
 		return ref + " via push_command"
 	}
-	target := ""
-	positional := gitPushPositional(argv)
-	if len(positional) > 1 {
-		for _, spec := range positional[1:] {
-			source, dst := parsePushRefspec(spec)
-			if !pushRefspecMatches(source, ref) {
-				continue
-			}
-			target = shortPushRef(dst)
-			if target == "" {
-				target = "<deleted>"
-			}
-			break
-		}
-	}
-	if target == "" {
+	target, matched := pushTarget(argv, ref, false)
+	if !matched {
 		return fmt.Sprintf("%s (%s)", ref, remote)
 	}
-	return fmt.Sprintf("%s -> %s (%s)", ref, target, remote)
+	if target == "" {
+		target = "<deleted>"
+	}
+	return fmt.Sprintf("%s -> %s (%s)", ref, shortPushRef(target), remote)
+}
+
+func pushTarget(argv []string, ref string, matchHEAD bool) (string, bool) {
+	positional := gitPushPositional(argv)
+	if len(positional) < 2 {
+		return "", false
+	}
+	for _, spec := range positional[1:] {
+		source, dst := parsePushRefspec(spec)
+		if pushRefspecMatches(source, ref) || (matchHEAD && source == "HEAD") {
+			return dst, true
+		}
+	}
+	return "", false
 }
 
 func parsePushRefspec(spec string) (source, target string) {

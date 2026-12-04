@@ -49,7 +49,7 @@ Addresses: REQ-014
   shell. The hidden-command trampolines probe that interface before
   delegating: a binary too old for `spec hook` makes pre-push fail
   closed with an explicit upgrade-or-`SPEC_SKIP` message rather than an
-  internal unknown-command error, while advisory commit-msg skips
+  internal unknown-command error, while commit-msg skips
   quietly. `pre-commit` delegates to the existing public `spec precheck`.
   During sync, an existing managed hook that does not delegate to `spec hook`
   is treated as a potentially working legacy implementation: if the spec on
@@ -97,18 +97,14 @@ Addresses: REQ-014
   `spec hook` command. Because
   the enforcement logic now lives in the binary, a missing `spec` on
   PATH makes the pre-push trampoline fail visibly rather than silently
-  waive enforcement; the advisory `commit-msg` hook passes quietly in
-  that case, matching its never-blocks contract.
-- **Why pre-push, not pre-commit.** The rule is "behavior ships with
-  its spec in the same *push*" — a code commit followed by a spec
-  commit is a valid pair, and at commit time nothing can distinguish
-  "spec coming next" from "spec forgotten". Push is also the
-  publication boundary: local WIP commits legitimately lack specs.
-- **Advisory commit-msg hook.** A second managed hook warns (never
-  blocks — always exit 0) when a commit changes files outside
-  `specs/`/`.spec/` with no `specs/` path staged and no `Spec-Exempt:`
-  trailer in the message: the early nudge that a bare blocking hook
-  can't give without false positives. Enforcement stays at pre-push.
+  waive enforcement. The `commit-msg` hook skips when the binary is
+  missing or too old to support the hook command.
+- **Commit-time coverage.** Both `spec commit` and the managed
+  `commit-msg` hook reject staged changes outside `specs/` and `.spec/`
+  unless the same commit updates a spec or attests spec neutrality.
+  `commit-msg` has access to the final subject and trailers.
+  `SPEC_SKIP=1` bypasses the check. The push gate still evaluates the
+  full update, including commits created with the commit-time check skipped.
 - **Observable.** `spec status` prints
   `Spec hooks: <name>: installed|outdated|missing|unmanaged` for each
   resolved hook (non-git repos omit the line), and `spec check` WARNs
@@ -124,15 +120,14 @@ Addresses: REQ-014
 - [x] Pushes including a `specs/` change pass; spec-only pushes pass
 - [x] New-ref pushes are handled via `--not --remotes`
 - [x] `SPEC_SKIP=1` bypasses; foreign hooks are never clobbered
-- [x] Hook trampolines tolerate version skew explicitly: pre-push fails closed with upgrade/`SPEC_SKIP` guidance when the installed binary predates `spec hook`; advisory commit-msg still never blocks. Sync does not replace a non-delegating legacy managed hook with an incompatible trampoline; it warns and defers the refresh
+- [x] Hook trampolines tolerate version skew explicitly: pre-push fails closed with upgrade/`SPEC_SKIP` guidance when the installed binary predates `spec hook`; commit-msg skips on incompatible binaries. Sync does not replace a non-delegating legacy managed hook with an incompatible trampoline; it warns and defers the refresh
   (noted instead); stale managed hooks refresh on sync
 - [x] Managed hooks are POSIX-sh trampolines with no bash dependency;
   pre-push/commit-msg logic runs in hidden Go entrypoints and is tested
   without bash; a missing `spec` binary fails pre-push visibly while
-  commit-msg still never blocks
-- [x] The `commit-msg` hook warns on spec-less code commits without a
-  trailer, exits 0 always, and stays quiet for covered or exempt
-  commits
+  commit-msg skips if the binary is unavailable
+- [x] The `commit-msg` hook rejects uncovered, unattested code commits and
+  stays quiet for covered, exempt, or explicitly bypassed commits
 - [x] `spec status` reports each hook's state; `spec check` WARNs
   when the rule isn't enforced (missing, outdated, or foreign)
 - [x] `AGENTS.md` template and README document the behavior

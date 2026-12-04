@@ -6,7 +6,7 @@ id: FEAT-039
 status: implemented
 title: VERSION stamping in spec commit and spec release
 type: feature
-verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
+verified: d50354f31a482b6107ab406c679b4811aa7e1704
 ---
 
 # FEAT-039: VERSION stamping in spec commit and `spec release`

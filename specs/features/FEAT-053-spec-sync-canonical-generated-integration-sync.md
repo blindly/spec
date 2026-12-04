@@ -1,11 +1,12 @@
 ---
 covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go, hooks.go, hooks_test.go]
 created: 2026-12-02
+depends_on: [FEAT-036, FEAT-052]
 id: FEAT-053
 status: implemented
 title: spec sync — canonical generated-integration sync
 type: feature
-depends_on: [FEAT-036, FEAT-052]
+verified: d50354f31a482b6107ab406c679b4811aa7e1704
 ---
 
 # spec sync — canonical generated-integration sync
