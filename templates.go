@@ -1,7 +1,7 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -208,11 +208,20 @@ This repository uses spec for spec-driven development.
 const claudeTemplate = `@AGENTS.md
 `
 
-// specSkill is the bootstrap/update payload for the managed global skill
-// library copy, so agents working in any repo pick up the spec workflow.
+// embeddedSkillFS carries complete managed operational skill directories,
+// including helper files such as pre-apply hooks. These payloads are the
+// bootstrap/update sources for managed global library copies.
 //
-//go:embed skills/spec/SKILL.md
-var specSkill string
+//go:embed skills/spec skills/spec-ready
+var embeddedSkillFS embed.FS
+
+func specSkillPayload() string {
+	data, err := embeddedSkillFS.ReadFile("skills/spec/SKILL.md")
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
 
 var requiredSections = map[string][]string{
 	"project": {"Overview", "Requirements"},

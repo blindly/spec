@@ -78,8 +78,12 @@ func runPreApplyHooks(st Store, cfg Config, targetIDs []string, out, errOut io.W
 // keeps manually installed harness skills usable without making generated
 // installs a preferred source.
 func preApplySkillDir(st Store, cfg Config, name string) (string, error) {
-	if src := resolveSkill(st, cfg, name); src.dir != "" {
+	src := resolveSkill(st, cfg, name)
+	if src.dir != "" {
 		return src.dir, nil
+	}
+	if src.kind == "built-in" && isManagedGlobalSkill(name) {
+		return "", fmt.Errorf("pre-apply skill %q is managed globally but its library copy is missing — run 'spec sync --global'", name)
 	}
 	for _, target := range unionStrings(skillTargets(cfg), mapValues(agentSkillDirs)) {
 		if dir := joinTarget(st.Root, target, name); isDir(dir) {

@@ -6,7 +6,7 @@ id: FEAT-054
 status: implemented
 title: Repo-owned hooks in .spec/hooks
 type: feature
-verified: 9442617140dc2f1b0fe36e7e303e2365361667a4
+verified: 40a954bff8becc039c701abc35d0e03357ff4db8
 ---
 
 # Repo-owned hooks in .spec/hooks

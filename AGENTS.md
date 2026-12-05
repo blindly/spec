@@ -20,6 +20,10 @@ This repository uses spec for spec-driven development.
 - Valid statuses are configured in .spec/config.yml (statuses:).
 - .spec/facts.yml holds definite project facts, referenced as {fact:key}.
 - Run spec check to validate specs and spec verify to run configured checks.
+  After rebuilding the spec binary in this repo, run verification as
+  `PATH="$PWD:$PATH" ./spec verify` when the change affects embedded skills
+  or spec behavior; otherwise nested `spec validate`/`spec check` commands
+  execute the older installed spec found on PATH.
 - When implementing a spec, update its frontmatter status to implemented.
 - Use tasks (TASK-xxx) for fixes, investigations, refactors, migrations, and
   chores; classify them with kind: bug|refactor|migration|investigation|chore.

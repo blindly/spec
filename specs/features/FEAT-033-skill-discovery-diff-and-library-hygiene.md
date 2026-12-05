@@ -55,8 +55,8 @@ Addresses: REQ-003, REQ-017
   show nothing (lint covers the gap). The repo-free `spec skill`
   (library listing) gains the same description column.
 - **`spec skill which <name>`** prints the name's resolution: source
-  kind and directory (`(embedded)` for the built-in). A name that is in
-  the library but not enabled reports `library (not enabled)`. Unknown
+  kind and directory (`(embedded)` for a built-in managed operational
+  skill). A name that is in the library but not enabled reports `library (not enabled)`. Unknown
   names error.
 - **`spec skill diff <name>`** prints a unified diff between each
   installed copy and the resolved source — the "what would `--force`

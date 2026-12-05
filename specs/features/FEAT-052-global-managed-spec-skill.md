@@ -33,8 +33,8 @@ Addresses: REQ-016, REQ-017
 ## Design
 
 - **Physical managed source.** The operational source is the physical
-  library directory `~/.config/spec/skills/spec`. The embedded
-  `specSkill` remains in the binary as the bootstrap and update payload:
+  library directory `~/.config/spec/skills/spec`. The embedded skill
+  payload remains in the binary as the bootstrap and update payload:
   global sync writes or replaces the library copy with the embedded
   content. The copy is managed, not a user fork — direct edits are
   overwritten by the next sync/update.

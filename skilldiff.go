@@ -36,7 +36,7 @@ func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library b
 	if src.kind == "" {
 		return fmt.Errorf("skill %q has no resolvable source", name)
 	}
-	srcFiles, err := skillFiles(src.dir)
+	srcFiles, err := skillFilesForSource(src)
 	if err != nil {
 		return err
 	}

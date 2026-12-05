@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -386,7 +387,7 @@ func TestSkillBuiltinAdopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(repoSkillDir(st.Root, "spec") + "/SKILL.md")
-	if err != nil || string(data) != specSkill {
+	if err != nil || string(data) != specSkillPayload() {
 		t.Fatal("adopt spec did not fork the built-in skill")
 	}
 	src := resolveSkill(st, loadConfig(st.Root), "spec")
@@ -1278,7 +1279,7 @@ func TestStatusImplicitGlobalSpecSkill(t *testing.T) {
 	if err := cmdStatus(&out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "Skills: 1 managed, 0 local, 0 available\n") {
+	if !strings.Contains(out.String(), "Skills: 2 managed, 0 local, 0 available\n") {
 		t.Fatalf("expected all skill installs to be current:\n%s", out.String())
 	}
 }
@@ -1513,13 +1514,13 @@ func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 	}
 	libSkill := filepath.Join(librarySkillDir("spec"), "SKILL.md")
 	data, err := os.ReadFile(libSkill)
-	if err != nil || string(data) != specSkill {
+	if err != nil || string(data) != specSkillPayload() {
 		t.Fatalf("managed library copy not seeded: %v", err)
 	}
 	home, _ := os.UserHomeDir()
 	globalInstall := filepath.Join(home, ".claude", "skills", "spec")
 	data, err = os.ReadFile(filepath.Join(globalInstall, "SKILL.md"))
-	if err != nil || string(data) != specSkill {
+	if err != nil || string(data) != specSkillPayload() {
 		t.Fatalf("global install not seeded: %v", err)
 	}
 	if tg, err := os.Readlink(globalInstall); err == nil && tg != librarySkillDir("spec") {
@@ -1542,7 +1543,7 @@ func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ = os.ReadFile(libSkill)
-	if string(data) != specSkill {
+	if string(data) != specSkillPayload() {
 		t.Fatal("plain global sync did not repair the managed library copy")
 	}
 }
@@ -1606,6 +1607,210 @@ func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 	}
 }
 
+// FEAT-070: spec-ready is embedded as a complete multi-file managed skill,
+// seeded into the physical library, repaired without --force, and installed
+// in user-level agent skill dirs with an executable hook.
+func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
+	dir := t.TempDir()
+	setHome(t, filepath.Join(dir, "home"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	writeGlobalConfig(t, "agent: claude\n")
+
+	embedded, err := embeddedSkillFiles("spec-ready")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"SKILL.md", "pre-invoke.py"} {
+		if len(embedded[rel]) == 0 {
+			t.Fatalf("embedded spec-ready payload missing %s", rel)
+		}
+	}
+	if !strings.Contains(string(embedded["pre-invoke.py"]), "spec-ready gate failed") {
+		t.Fatal("embedded pre-invoke.py does not contain the readiness hook")
+	}
+
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	libHook := filepath.Join(librarySkillDir("spec-ready"), "pre-invoke.py")
+	data, err := os.ReadFile(libHook)
+	if err != nil || string(data) != string(embedded["pre-invoke.py"]) {
+		t.Fatalf("managed spec-ready library hook not seeded: %v", err)
+	}
+	home, _ := os.UserHomeDir()
+	globalHook := filepath.Join(home, ".claude", "skills", "spec-ready", "pre-invoke.py")
+	data, err = os.ReadFile(globalHook)
+	if err != nil || string(data) != string(embedded["pre-invoke.py"]) {
+		t.Fatalf("global spec-ready hook not installed: %v", err)
+	}
+	for _, name := range managedGlobalSkillNames {
+		if _, err := os.Stat(filepath.Join(librarySkillDir(name), "SKILL.md")); err != nil {
+			t.Fatalf("managed library skill %s not seeded: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(home, ".claude", "skills", name, "SKILL.md")); err != nil {
+			t.Fatalf("managed global skill %s not installed: %v", name, err)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		for _, path := range []string{libHook, globalHook} {
+			info, err := os.Stat(path)
+			if err != nil || info.Mode().Perm()&0o111 == 0 {
+				t.Fatalf("%s is not executable: mode %v err %v", path, info.Mode(), err)
+			}
+		}
+	}
+
+	// The library is managed: edits are reported and plain global sync
+	// replaces them with the embedded update payload.
+	if err := os.WriteFile(libHook, []byte("local edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	extra := filepath.Join(librarySkillDir("spec-ready"), "obsolete.md")
+	if err := os.WriteFile(extra, []byte("left behind by an older payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if status := managedSkillLibraryStatus("spec-ready"); status != "stale" {
+		t.Fatalf("edited spec-ready library status = %s, want stale", status)
+	}
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(libHook)
+	if string(data) != string(embedded["pre-invoke.py"]) {
+		t.Fatal("plain global sync did not repair the spec-ready library copy")
+	}
+	if _, err := os.Lstat(extra); !os.IsNotExist(err) {
+		t.Fatal("plain global sync did not remove a file absent from the embedded payload")
+	}
+
+	// Copy fallback installs are exact generated mirrors too: payload files
+	// removed upstream do not linger in the install.
+	copyDst := filepath.Join(dir, "copy-install")
+	if err := os.MkdirAll(copyDst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	copyExtra := filepath.Join(copyDst, "obsolete.md")
+	if err := os.WriteFile(copyExtra, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := installSkill(dir, copyDst, skillSource{kind: "built-in", name: "spec-ready"}, embedded); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(copyExtra); !os.IsNotExist(err) {
+		t.Fatal("copy install did not remove a file absent from the embedded payload")
+	}
+
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(libHook, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if status := managedSkillLibraryStatus("spec-ready"); status != "stale" {
+			t.Fatalf("non-executable spec-ready library status = %s, want stale", status)
+		}
+		if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(libHook)
+		if err != nil || info.Mode().Perm()&0o111 == 0 {
+			t.Fatalf("sync did not restore the executable hook mode: %v", err)
+		}
+	}
+}
+
+// FEAT-070: redundant hand-written skills: entries for managed operational
+// skills are inert — they neither enable repo-target installs nor change the
+// user-level audit scope. Only .spec/skills/<name> forks are repo-owned.
+func TestManagedSkillsIgnoreRedundantSkillsEntries(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "skills: [spec-ready]\n")
+	if contains(repoSkillNames(st), "spec-ready") {
+		t.Fatal("redundant skills: entry put managed spec-ready in the repo install set")
+	}
+	repoSet := stringSet(configFileSkills(repoConfigPath(st.Root)))
+	if !skillUsesGlobalTargets(st, repoSet, map[string]bool{}, "spec-ready") {
+		t.Fatal("redundant skills: entry changed managed spec-ready scope")
+	}
+	line, _ := skillStatusLine(st, loadConfig(st.Root), skillGlobalTargets(), "spec-ready", "global", 10, true)
+	if !strings.Contains(line, "library(global)") {
+		t.Fatalf("redundant skills: entry changed managed spec-ready listing scope: %q", line)
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "spec-ready")); !os.IsNotExist(err) {
+		t.Fatal("redundant skills: entry installed managed spec-ready into a repo target")
+	}
+}
+
+// FEAT-070: default spec-ready installs are global-only. Obsolete generated
+// repo-target copies migrate away, while .spec/skills/spec-ready remains an
+// explicit repo override.
+func TestSpecReadyRepoMigrationAndOverride(t *testing.T) {
+	st := setupRepo(t)
+	for _, target := range []string{".devin/skills", ".agents/skills"} {
+		dst := filepath.Join(st.Root, target, "spec-ready")
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte("written by an older binary"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{".devin/skills", ".agents/skills"} {
+		if _, err := os.Lstat(filepath.Join(st.Root, target, "spec-ready")); !os.IsNotExist(err) {
+			t.Fatalf("obsolete repo spec-ready install survives in %s", target)
+		}
+	}
+
+	writeRepoSkill(t, st, "spec-ready", simpleSkill("spec-ready", "repo override"))
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	src := resolveSkill(st, loadConfig(st.Root), "spec-ready")
+	if src.kind != "repo" {
+		t.Fatalf("repo spec-ready fork resolution = %q, want repo", src.kind)
+	}
+	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "spec-ready", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "repo override") {
+		t.Fatalf("repo spec-ready fork not installed in repo target: %v", err)
+	}
+}
+
+// FEAT-070: spec-ready is implicitly enabled at user level without a
+// skills: entry and cannot be detached through ordinary enablement commands.
+func TestSpecReadyImplicitGlobalEnablement(t *testing.T) {
+	st := setupRepo(t)
+	cfg := loadConfig(st.Root)
+	if contains(cfg.Skills, "spec-ready") {
+		t.Fatal("spec-ready should not be added to repo skills:")
+	}
+	src := resolveSkill(st, cfg, "spec-ready")
+	if src.kind != "library" || src.dir != librarySkillDir("spec-ready") {
+		t.Fatalf("seeded spec-ready resolution = %#v, want library", src)
+	}
+	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "spec-ready")); !os.IsNotExist(err) {
+		t.Fatal("default spec-ready installed into a repo target")
+	}
+	installed := false
+	for _, target := range skillGlobalTargets() {
+		if _, err := os.Stat(filepath.Join(target, "spec-ready", "SKILL.md")); err == nil {
+			installed = true
+		}
+	}
+	if !installed {
+		t.Fatal("default spec-ready not installed in any user-level target")
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"use", "spec-ready"}); err == nil {
+		t.Fatal("use spec-ready should reject an implicitly enabled managed skill")
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"unuse", "spec-ready"}); err == nil {
+		t.Fatal("unuse spec-ready should reject an implicitly enabled managed skill")
+	}
+}
+
 // FEAT-052: the vault view lists spec exactly once, as globally enabled.
 func TestSpecSkillLibraryListsSpecOnceGlobal(t *testing.T) {
 	st := setupRepo(t)
@@ -1613,17 +1818,19 @@ func TestSpecSkillLibraryListsSpecOnceGlobal(t *testing.T) {
 	if err := cmdSkillLibraryList(st, loadConfig(st.Root), &out); err != nil {
 		t.Fatal(err)
 	}
-	count := 0
-	for _, line := range strings.Split(out.String(), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "spec ") {
-			count++
-			if !strings.Contains(line, "enabled (global)") {
-				t.Fatalf("spec row is not globally enabled: %q\n%s", line, out.String())
+	for _, name := range managedGlobalSkillNames {
+		count := 0
+		for _, line := range strings.Split(out.String(), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), name+" ") {
+				count++
+				if !strings.Contains(line, "enabled (global)") {
+					t.Fatalf("%s row is not globally enabled: %q\n%s", name, line, out.String())
+				}
 			}
 		}
-	}
-	if count != 1 {
-		t.Fatalf("spec rows = %d, want 1:\n%s", count, out.String())
+		if count != 1 {
+			t.Fatalf("%s rows = %d, want 1:\n%s", name, count, out.String())
+		}
 	}
 }
 

@@ -58,9 +58,9 @@ func cmdInit(out, errOut io.Writer) error {
 		return err
 	}
 	// Install the repo-scope skill set into the repo's agent skill dirs;
-	// sync also ensures .gitignore covers those generated dirs. The spec
-	// skill itself is global: seed/update its managed library copy and
-	// user-level installs without duplicating it into the repo.
+	// sync also ensures .gitignore covers those generated dirs. Managed
+	// operational skills are global: seed/update their managed library copies
+	// and user-level installs without duplicating them into the repo.
 	st := Store{Root: "."}
 	cfg := loadConfig(".")
 	targets := skillTargets(cfg)
@@ -959,7 +959,7 @@ func statusReport(out, errOut io.Writer) error {
 					}
 					continue
 				}
-				srcFiles, _ := skillFiles(src.dir)
+				srcFiles, _ := skillFilesForSource(src)
 				if skillInstallStatus(st.Root, dst, src, srcFiles) != "current" {
 					stale++
 				}

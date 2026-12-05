@@ -2,7 +2,9 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -146,6 +148,199 @@ func TestPreApplySkillHookFailures(t *testing.T) {
 				t.Fatal("agent changed the spec despite hook failure")
 			}
 		})
+	}
+}
+
+// FEAT-070: a repository can opt into the managed global readiness hook with
+// pre_apply_skills alone — no skills: entry or repo-owned copy is needed.
+func TestPreApplyManagedSpecReadyHook(t *testing.T) {
+	st := setupRepo(t)
+	fakeApplyAgent(t, st, "pre_apply_skills: [spec-ready]\n")
+	specID, err := st.Create("feature", "managed ready hook", "# managed ready hook\n\n## Summary\n\ns\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [ ] x\n", map[string][]string{"status": {"accepted"}, "covers": {"hooktest.go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the test hermetic: the hook's validation subprocess uses this
+	// root-local spec command rather than whichever spec happens to be on PATH.
+	if err := os.WriteFile(filepath.Join(st.Root, "spec"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_IMPLEMENT", specID.ID())
+
+	out, err := runApply([]string{specID.ID()}, applyOpts{}, "")
+	if err != nil {
+		t.Fatalf("managed spec-ready hook apply failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "── pre-apply spec-ready") || !strings.Contains(out, "OK    pre-apply spec-ready") {
+		t.Fatalf("managed spec-ready hook did not run:\n%s", out)
+	}
+}
+
+// FEAT-070: when the managed global library copy is missing, pre-apply
+// resolution fails with the repair action rather than a generic orphan error.
+func TestPreApplySpecReadyMissingManagedLibrary(t *testing.T) {
+	st := setupRepo(t)
+	fakeApplyAgent(t, st, "pre_apply_skills: [spec-ready]\n")
+	if err := os.RemoveAll(librarySkillDir("spec-ready")); err != nil {
+		t.Fatal(err)
+	}
+	id := featureWithStatus(t, st, "missing managed hook", "accepted")
+	t.Setenv("FAKE_IMPLEMENT", id)
+
+	out, err := runApply([]string{id}, applyOpts{}, "")
+	if err == nil || !strings.Contains(err.Error(), "spec sync --global") {
+		t.Fatalf("expected missing managed library repair error, got %v\n%s", err, out)
+	}
+	if strings.Contains(out, "Applying "+id) {
+		t.Fatal("agent ran despite missing managed hook library")
+	}
+}
+
+// FEAT-070: an explicit .spec/skills/spec-ready fork wins for pre-apply
+// hook resolution even though the managed copy is global.
+func TestPreApplySpecReadyRepoOverride(t *testing.T) {
+	st := setupRepo(t)
+	writeRepoSkill(t, st, "spec-ready", simpleSkill("spec-ready", "repo override"))
+	cfg := loadConfig(st.Root)
+	dir, err := preApplySkillDir(st, cfg, "spec-ready")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir != repoSkillDir(st.Root, "spec-ready") {
+		t.Fatalf("pre-apply spec-ready dir = %q, want repo override %q", dir, repoSkillDir(st.Root, "spec-ready"))
+	}
+}
+
+// FEAT-070: the distributed readiness hook enforces its target-spec rules,
+// fails validation failures, and leaves specs untouched.
+func TestSpecReadyHookReadinessRules(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake validate command")
+	}
+	root := t.TempDir()
+	hookDir := filepath.Join(root, "hook")
+	embedded, err := embeddedSkillFiles("spec-ready")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSkillFiles(hookDir, embedded); err != nil {
+		t.Fatal(err)
+	}
+	validate := filepath.Join(root, "spec")
+	writeValidate := func(success bool) {
+		t.Helper()
+		script := "#!/bin/sh\nexit 0\n"
+		if !success {
+			script = "#!/bin/sh\necho validation broke\nexit 3\n"
+		}
+		if err := os.WriteFile(validate, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeValidate(true)
+
+	targetPath := filepath.Join(root, "specs", "features", "FEAT-001-ready.md")
+	writeTarget := func(text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(targetPath, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	validFeature := `---
+covers: [x.go]
+created: 2026-12-05
+id: FEAT-001
+status: accepted
+title: ready
+type: feature
+---
+# ready
+
+## Summary
+
+s
+
+## Acceptance Criteria
+
+- [ ] x
+`
+	python, err := pythonInterpreter()
+	if err != nil {
+		t.Skip("python hook runtime unavailable")
+	}
+	runHook := func(target string) (string, error) {
+		t.Helper()
+		cmd := exec.Command(python, "pre-invoke.py")
+		cmd.Dir = hookDir
+		cmd.Env = append(envWithout(os.Environ(), "SPEC_REPO_ROOT", "SPEC_APPLY_TARGETS", "SPEC_SKILL_DIR"),
+			"SPEC_REPO_ROOT="+root,
+			"SPEC_APPLY_TARGETS="+target,
+			"SPEC_SKILL_DIR="+hookDir,
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+
+	writeTarget(validFeature)
+	before := readTextFile(t, targetPath)
+	out, err := runHook("FEAT-001")
+	if err != nil {
+		t.Fatalf("valid target failed spec-ready: %v\n%s", err, out)
+	}
+	if after := readTextFile(t, targetPath); after != before {
+		t.Fatal("spec-ready modified the target spec")
+	}
+
+	cases := []struct {
+		name string
+		text string
+		want string
+	}{
+		{
+			name: "placeholder",
+			text: strings.Replace(validFeature, "## Summary\n\ns", "## Summary\n\nTODO", 1),
+			want: "unresolved template placeholder",
+		},
+		{
+			name: "missing covers",
+			text: strings.Replace(validFeature, "covers: [x.go]\n", "", 1),
+			want: "no covers: declaration",
+		},
+		{
+			name: "acceptance without checkbox",
+			text: strings.Replace(validFeature, "- [ ] x", "plain criterion", 1),
+			want: "no checkbox acceptance criteria",
+		},
+		{
+			name: "task missing spec impact",
+			text: strings.Replace(strings.Replace(validFeature, "type: feature", "type: task", 1), "## Acceptance Criteria\n\n- [ ] x", "## Spec Impact", 1),
+			want: "no Spec Impact content",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			writeTarget(tc.text)
+			out, err := runHook("FEAT-001")
+			if err == nil {
+				t.Fatalf("spec-ready unexpectedly passed:\n%s", out)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Fatalf("spec-ready failure missing %q:\n%s", tc.want, out)
+			}
+		})
+	}
+
+	writeTarget(validFeature)
+	writeValidate(false)
+	out, err = runHook("FEAT-001")
+	if err == nil || !strings.Contains(out, "spec validate failed") || !strings.Contains(out, "validation broke") {
+		t.Fatalf("validation failure was not reported: %v\n%s", err, out)
+	}
+	if after := readTextFile(t, targetPath); after != validFeature {
+		t.Fatal("spec-ready modified the target spec on failure")
 	}
 }
 

@@ -162,6 +162,14 @@ func TestInitAndNew(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), "name: spec") {
 		t.Fatalf("global spec skill not installed: %v", err)
 	}
+	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "spec-ready")); !os.IsNotExist(err) {
+		t.Fatal("global spec-ready skill must not install into repo targets")
+	}
+	readyHook := filepath.Join(home, ".claude", "skills", "spec-ready", "pre-invoke.py")
+	data, err = os.ReadFile(readyHook)
+	if err != nil || !strings.Contains(string(data), "spec-ready gate failed") {
+		t.Fatalf("global spec-ready hook not installed: %v", err)
+	}
 	for _, typ := range []string{"project", "feature", "adr"} {
 		if err := cmdNew(io.Discard, io.Discard, typ, "My "+typ); err != nil {
 			t.Fatal(err)
@@ -227,7 +235,7 @@ func TestSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(globalSkill, "SKILL.md"))
-	if err != nil || string(data) != specSkill {
+	if err != nil || string(data) != specSkillPayload() {
 		t.Fatalf("global spec skill not refreshed: %v", err)
 	}
 	if err := cmdSkill(io.Discard, io.Discard, []string{"check"}); err != nil {

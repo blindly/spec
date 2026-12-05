@@ -44,8 +44,9 @@ Addresses: REQ-023
   parser can represent. Presence in the list is the enablement; there is no
   redundant `enabled: true` object.
 - Hooks must be skill-aware: a configured skill may resolve through spec's
-  repo/library skill machinery or through an installed skill directory in
-  the repo's known agent skill locations.
+  repo, managed-global, or enabled-library skill machinery. Non-managed
+  skills may also resolve through an installed skill directory in the repo's
+  known agent skill locations.
 - Hooks run before execution prompts are constructed, so prompt content
   reflects spec edits made by the hook. `--print` remains side-effect-free
   and does not run hooks.
@@ -78,10 +79,11 @@ format is flat, and omission is how a repo disables a hook.
 For each configured skill name, resolution prefers:
 
 1. `.spec/skills/<name>/` (repo-owned source)
-2. an enabled library skill resolved by the existing `skills:` machinery
-3. an installed `<name>` directory in the repo's configured or known agent
-   skill dirs (`.devin/skills/`, `.claude/skills/`, `.agents/skills/`, and
-   custom `skill_targets:`)
+2. a managed operational library skill, or an enabled library skill resolved
+   by the existing `skills:` machinery
+3. for non-managed skills, an installed `<name>` directory in the repo's
+   configured or known agent skill dirs (`.devin/skills/`, `.claude/skills/`,
+   `.agents/skills/`, and custom `skill_targets:`)
 
 The hook entrypoint is always `<skill>/pre-invoke.py`. spec runs it with the
 first available Python interpreter (`python`, then `python3`) without a shell.

@@ -175,7 +175,8 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   feature, or task. With no ids it targets accepted projects, features, and
   tasks and asks first (`--yes` to skip, required when non-interactive).
   `pre_apply_skills: [name]` runs each skill's `pre-invoke.py` once before
-  execution prompts are built; hooks get `SPEC_REPO_ROOT`,
+  execution prompts are built (`spec-ready` is globally distributed and needs
+  no `skills:` entry); hooks get `SPEC_REPO_ROOT`,
   `SPEC_APPLY_TARGETS`, and `SPEC_SKILL_DIR`, and hook failure stops apply.
   `spec apply --print` outputs the prompts without running hooks;
   `spec apply --worktree <id>` runs one target in a temporary clean git
@@ -260,10 +261,12 @@ environments.
 - `spec sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.
-  This `spec` skill has one managed physical source at
-  `~/.config/spec/skills/spec` and installs only into user-level agent
-  skill dirs, not every repo. The binary owns that copy: global sync
-  refreshes it when the binary changes, so direct edits are overwritten.
+  The managed operational `spec` and `spec-ready` skills have physical
+  sources at `~/.config/spec/skills/<name>` and install only into
+  user-level agent skill dirs, not every repo. The binary owns those copies:
+  global sync refreshes them when the binary changes, so direct edits are
+  overwritten. `spec-ready` supplies an optional pre-apply readiness gate;
+  enable it per repo with `pre_apply_skills: [spec-ready]`.
 - `spec skill` lists enabled skills (with descriptions) plus `local`
   dirs spec didn't install; `spec skill library` is the vault listing —
   entries only become harness-visible via `spec skill use` (repo) or

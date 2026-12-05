@@ -383,7 +383,8 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # pre_commit: [ruff check, biome check, tsc --noEmit]
 
 # Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
-# pre_apply_skills: [sdd-blueprint-development]
+# (spec-ready ships as a managed global skill)
+# pre_apply_skills: [spec-ready]
 
 # Editor for spec edit / spec config edit (falls back to $EDITOR, then vi)
 # editor: vim
@@ -448,7 +449,8 @@ const repoConfigTemplate = `version: 1
 # pre_commit: [ruff check, biome check, tsc --noEmit]
 
 # Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
-# pre_apply_skills: [sdd-blueprint-development]
+# (spec-ready ships as a managed global skill)
+# pre_apply_skills: [spec-ready]
 
 # Push — spec push and spec release run this instead of git push origin
 # <ref>; {branch} = current branch, {ref} = the ref being pushed.
