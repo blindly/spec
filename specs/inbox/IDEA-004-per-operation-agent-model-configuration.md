@@ -1,7 +1,9 @@
 ---
 created: 2026-12-05
 id: IDEA-004
-status: new
+status: refined
+suggested_reason: This adds durable, testable behavior for configuring and inspecting how agent operations launch.
+suggested_type: feature
 title: Per-operation agent/model configuration
 type: idea
 ---
@@ -10,71 +12,11 @@ type: idea
 
 ## Notes
 
-Use a different model/agent for refinement than for apply. Today one
-`agent:`/`agent_cmd:` serves every agent operation (draft, refine, apply,
-commit messages, advise, drift review, fact discovery).
+Today, one `agent` or `agent_cmd` serves every agent call. Some repos want a stronger model for refine because a design mistake can survive implementation and verification. Others trust the human review at `spec accept` and save their strongest model for apply, where the agent has to edit code, use tools, and recover from failed checks. A cheaper model may also take more retries, so cost savings depend on the workload. Either way, commit messages and advice are good candidates for a faster model.
 
-Motivation: operations differ in difficulty, cost, and latency tradeoffs,
-and reasonable users allocate model quality in opposite directions. Two
-defensible allocation theories:
+The goal is to let users choose a harness, environment, and timeout for each kind of agent work. A named `agent` keeps the built-in adapter defaults. An `agent_cmd` can carry harness-specific model flags, and `agent_env` can pass variables the harness supports. Keep model names and flag handling out of `spec` in v1.
 
-- Strong-refine / cheap-apply: design errors are latent and amplifying (the
-  implementation "succeeds" at the wrong thing), while implementation errors
-  are loud and recoverable (`verify:` fails, diffs get reviewed). Refinement
-  is a small bounded prompt, so even the strongest model costs little there;
-  apply is the token-hungry operation, so downgrading it saves the most. In
-  spec-driven development, spec quality caps everything downstream.
-- Cheap-refine / strong-apply: `spec accept` is an explicit human gate on
-  design — the strong reviewer at refine time is the user. Apply has no
-  human backstop beyond `verify:`, and it is the harder agentic task
-  (long context, multi-step tool use, recovery from broken tests), so it
-  needs the most capable model.
-
-Which theory holds depends on factors that vary per repo and user: how
-carefully humans review refines before accepting, how strong the repo's
-`verify:` suite is, task complexity, and token-volume asymmetry. The
-disagreement itself is the strongest argument for the feature: one global
-`agent:` cannot express either allocation, let alone per-repo variation.
-Small bounded operations (commit messages, advise, fact discovery) are
-cheap-model candidates under both theories. Users may also want different
-harnesses per operation (e.g. codex for apply, a quick CLI for commit
-messages).
-
-Design analysis (2026-12-05 discussion):
-
-Model selection is harness-specific launch detail: flags differ per harness
-(`--model`, `-m`, env vars like `ANTHROPIC_MODEL`), model names are
-harness-relative, and harness CLIs churn. Spec should not understand models
-at all — `agent_cmd` already expresses harness+model+flags in one string
-(`claude --model opus -p {prompt}`). The feature is honestly per-operation
-launch resolution; model is just the most visible thing users will vary.
-
-Options considered:
-
-- Per-operation `*_agent_cmd` only: zero harness knowledge in spec, works
-  with every current/future harness, simple resolution
-  (operation key → agent_cmd → agent → none). Cost: users repeat full
-  incantations, and reproducing adapter flags by hand (e.g. codex's
-  `exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox`)
-  is error-prone — that's why known adapters exist.
-- First-class per-operation `*_model` keys with adapters splicing model
-  flags: nicer UX but a maintenance surface (flag/env divergence, harness
-  churn), plus a semantic wrinkle — model names are harness-relative, so
-  changing the harness must drop the inherited model.
-- Composite syntax (`refine_agent: claude/opus`): sugar with parsing
-  ambiguity and the same coupling problem. Rejected.
-
-Recommendation: v1 is per-operation `*_agent` and `*_agent_cmd` keys (plus
-`*_agent_env`/`*_agent_timeout` if justified — env vars are a free model
-channel for harnesses that read them). No model keys anywhere; models ride
-inside `*_agent_cmd`. If usage later shows repetition is the real pain
-point, add model-key sugar with adapter injection as a separate feature.
-
-Open questions:
-
-- Config shape detail: flat per-operation keys vs a map; `commit_agent` is
-  already a bool — naming conflict to resolve.
-- Which operations get overrides — refine/apply only, or every agent call
-  (draft, commit, advise, drift review, config suggest, fact discover)?
-- Precedence with global vs repo config layering.
-- Exact per-operation inheritance of `agent_timeout` and `agent_env`.
+- **Config shape and scope.** Lean toward a map so `commit_agent` stays a boolean. Cover design work (draft and refinement), apply, commit messages, and advice in v1. Decide where fact discovery, config suggestions, and drift review belong. A nested drift review should resolve by its own purpose so it can use a different launch configuration from apply.
+- **Precedence.** Treat `agent` and `agent_cmd` as a pair at each level. Try repo operation settings, global operation settings, repo defaults, then global defaults. Within the winning pair, the command takes precedence. That lets a repo’s explicit refine adapter beat a global refine command. Decide how omitted, null, and empty values affect fallback, including how a repo can clear an inherited override.
+- **Environment and timeout.** Preserve current behavior for unconfigured operations. Give a configured operation the minimal environment by default, with an explicit `agent_env` list that replaces inherited grants. Choose a timeout fallback and define what an explicit reset does.
+- **Visibility.** Have `spec config` show the winning source file and key for each operation’s launch, env, and timeout without printing secret values. Check every agent entry point, including nested calls and worktree apply, so the reported configuration matches what actually runs.
