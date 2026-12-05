@@ -1,16 +1,15 @@
 ---
 created: 2026-12-05
-id: IDEA-004
-status: refined
-suggested_reason: This adds user-visible agent selection with observable precedence, environment, timeout, and reporting behavior.
-suggested_type: feature
+id: FEAT-068
+promoted_from: IDEA-004
+status: draft
 title: Per-operation agent/model configuration
-type: idea
+type: feature
 ---
 
 # Per-operation agent/model configuration
 
-## Notes
+## Summary
 
 Today, one agent configuration serves every call. Some repos want their strongest model for design because a bad decision can survive implementation and verification. Others rely on human review at `spec accept` and save that model for apply, where tool use and recovery from failed checks matter. A cheaper model can also cost more if it needs more retries.
 
@@ -23,3 +22,21 @@ Resolve the launch pair in this order: repo class, global class, repo base, glob
 Still open: how to clear a global class override in one repo, what omitted, null, and empty values mean for each setting, and whether an unset class timeout should use the base timeout or the adapter default. An empty environment list should explicitly grant no extra variables.
 
 Have `spec config` show the winning file and key for launch, environment, and timeout for each class without revealing secret values. Check that the report matches what actually runs, especially for worktree apply and nested drift review.
+
+This feature automates what users already do by hand: launching one harness interactively for design work while invoking a different configured harness from the terminal for `spec apply` or `spec refine`. That manual practice validates the two-class granularity — real workflows are design versus implementation, not per-command — and confirms the orchestration cost is real. Note the boundary though: the manual design harness is interactive with the user in the loop, while spec-invoked design operations are one-shot prompts. Class configuration governs the non-interactive calls; it complements rather than replaces interactive design sessions in whatever harness the user prefers.
+
+## Motivation
+
+TODO
+
+## Requirements
+
+Addresses: TODO (list REQ-xxx ids this feature implements)
+
+## Design
+
+TODO
+
+## Acceptance Criteria
+
+- [ ] TODO
