@@ -36,14 +36,18 @@ know what it is, promote it:
 spec idea "better search"          # capture
 spec inbox                         # list ideas (--all: discarded+archived too; --paths: paths only)
 spec inbox cleanup                 # remove promotion debris (hand-set promoted_to:/bad status)
+spec inbox refine                  # batch-refine raw ideas with the design agent
 spec refine IDEA-003               # agent fleshes out the notes and suggests a type → refined
 spec promote IDEA-003 feature      # becomes FEAT-xxx; the idea's notes go into its first section
 spec discard IDEA-004              # decided against (kept, hidden in the inbox)
 ` + "```" + `
 
 Refining an idea records the agent's ` + "`suggested_type`" + ` (shown as a badge in
-the inbox and preselected for promote). Run the separate promotion command
-when the idea is ready.
+the inbox and preselected for promote). ` + "`spec inbox refine`" + ` runs the same
+first pass over every raw active idea, serially in ID order; it requires a
+configured design agent, skips already-refined ideas, excludes discarded and
+archived ideas, continues after individual failures, and exits nonzero if any
+refinement fails. Run the separate promotion command when the idea is ready.
 Without an agent, refine only guesses the type from keywords, labelled
 "heuristic". ` + "`spec promote`" + ` with no type uses the suggestion.
 
@@ -316,7 +320,12 @@ var commandDocs = []commandDoc{
 	{"import", `  spec import <file>                 Import existing documentation`},
 	{"analyze", `  spec analyze                       Analyze repository`},
 	{"ls", `  spec ls [--all] [--paths]          List specs (id, type, status, title, path) — alias: list`},
-	{"inbox", `  spec inbox [--all] [--paths]       List inbox ideas (id, status, suggested type, title, path)`},
+	{"inbox", `  spec inbox [--all] [--paths]       List inbox ideas (id, status, suggested type, title, path)
+  spec inbox cleanup                 Remove promotion debris (hand-set promoted_to:/bad status)
+  spec inbox refine                  Refine every raw active inbox idea serially with the configured
+                                       design agent; skips already-refined ideas, excludes
+                                       discarded/archived ideas, continues after individual failures,
+                                       and exits nonzero if any fail`},
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},

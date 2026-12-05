@@ -274,6 +274,12 @@ func reportPromote(out io.Writer, ideaID string, ns Spec) {
 // ideas are hidden unless --all (the web inbox's "?all=1" toggle matches).
 // A "→ <type>" column appears when refine recorded a suggested_type.
 func cmdInbox(out, errOut io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "refine" {
+		if len(args) != 1 {
+			return fmt.Errorf("usage: spec inbox refine")
+		}
+		return cmdInboxRefine(out, errOut)
+	}
 	var all, paths bool
 	for _, a := range args {
 		switch a {
@@ -332,6 +338,76 @@ func cmdInbox(out, errOut io.Writer, args []string) error {
 		fmt.Fprintf(errOut, "%d idea(s) are promotion debris — run spec inbox cleanup\n", debris)
 	}
 	return nil
+}
+
+type inboxRefineFailure struct {
+	id, reason string
+}
+
+// cmdInboxRefine batch-refines raw active inbox ideas in ID order. Refined
+// ideas are skipped, discarded and archived ideas are excluded, and one bad
+// refinement does not stop the remaining ideas.
+func cmdInboxRefine(out, errOut io.Writer) error {
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	valid := stringSet(cfg.IdeaStatuses)
+	var eligible []Spec
+	var skipped []string
+	for _, s := range st.Specs() {
+		if !s.IsIdea() || s.Archived || !valid[s.Status()] || s.Status() == ideaDiscarded {
+			continue
+		}
+		if s.Status() == ideaRefined {
+			skipped = append(skipped, s.ID())
+			continue
+		}
+		eligible = append(eligible, s)
+	}
+	if len(eligible) == 0 {
+		fmt.Fprintln(out, "No inbox ideas need refinement.")
+		printInboxRefineSummary(out, nil, skipped, nil)
+		return nil
+	}
+	ag, err := resolveAgentFor(cfg, designAgent)
+	if err != nil {
+		return err
+	}
+	if ag == nil {
+		return fmt.Errorf("inbox refine requires an LLM agent (none configured; set design_agent/design_agent_cmd or agent/agent_cmd in .spec/config.yml)")
+	}
+	var refined []string
+	var failed []inboxRefineFailure
+	for i := range eligible {
+		s := eligible[i]
+		fmt.Fprintf(out, "Inbox refine: attempting %s\n", s.ID())
+		if err := refineIdea(out, errOut, st, cfg, ag, &s, false); err != nil {
+			failed = append(failed, inboxRefineFailure{s.ID(), err.Error()})
+			fmt.Fprintf(out, "%s: refinement failed\n", s.ID())
+			continue
+		}
+		refined = append(refined, s.ID())
+	}
+	printInboxRefineSummary(out, refined, skipped, failed)
+	if len(failed) > 0 {
+		return fmt.Errorf("%d inbox idea(s) failed refinement", len(failed))
+	}
+	return nil
+}
+
+func printInboxRefineSummary(out io.Writer, refined, skipped []string, failed []inboxRefineFailure) {
+	fmt.Fprintf(out, "Inbox refine summary: %d refined, %d skipped, %d failed\n", len(refined), len(skipped), len(failed))
+	if len(refined) > 0 {
+		fmt.Fprintf(out, "Refined: %s\n", strings.Join(refined, ", "))
+	}
+	if len(skipped) > 0 {
+		fmt.Fprintf(out, "Skipped (already refined): %s\n", strings.Join(skipped, ", "))
+	}
+	for _, f := range failed {
+		fmt.Fprintf(out, "Failed: %s — %s\n", f.id, strings.ReplaceAll(f.reason, "\n", "; "))
+	}
 }
 
 // cmdInboxCleanup removes promotion debris: idea files that were hand-marked
