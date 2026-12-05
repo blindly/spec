@@ -21,7 +21,7 @@ func TestNewHelpDocumentsRepositoryTemplates(t *testing.T) {
 		for _, want := range []string{
 			".spec/templates/<type>.md",
 			"project, feature, task, or adr",
-			"not idea",
+			"Ideas always use the built-in template",
 			"{{.Title}}",
 			"frontmatter",
 		} {

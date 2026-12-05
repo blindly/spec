@@ -5,6 +5,7 @@ id: FEAT-060
 status: implemented
 title: Repository-specific spec templates
 type: feature
+verified: 9442617140dc2f1b0fe36e7e303e2365361667a4
 ---
 
 # Repository-specific spec templates

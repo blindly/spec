@@ -1685,3 +1685,88 @@ func TestSkillDiffGlobalScopePaths(t *testing.T) {
 		t.Fatalf("diff should report current for the installed state:\n%s", out.String())
 	}
 }
+
+func TestSyncRefreshesManagedCreationGuide(t *testing.T) {
+	st := setupRepo(t)
+	before := "# Custom instructions\n\nPreserve this paragraph.\n"
+	after := "\n\n## Release instructions\n\nPreserve these too."
+	writeFile(t, st, "AGENTS.md", before)
+	var out bytes.Buffer
+	sync := func() {
+		t.Helper()
+		if err := cmdSync(&out, io.Discard, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(st.Root, "AGENTS.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+
+	sync()
+	if got := read(); got != before+"\n"+specGuideBlock || !strings.Contains(out.String(), "AGENTS.md") {
+		t.Fatalf("guide was not appended or reported:\n%s\n%s", got, &out)
+	}
+	writeFile(t, st, "AGENTS.md", before+specGuideStart+"\nold guide\n"+specGuideEnd+after)
+	sync()
+	want := before + strings.TrimSuffix(specGuideBlock, "\n") + after
+	if got := read(); got != want {
+		t.Fatalf("refresh changed surrounding text:\n%s", got)
+	}
+	out.Reset()
+	sync()
+	if got := read(); got != want || strings.Contains(out.String(), "AGENTS.md") {
+		t.Fatalf("unchanged guide was rewritten:\n%s\n%s", got, &out)
+	}
+}
+
+func TestSyncAllRegisteredRepositories(t *testing.T) {
+	st := setupRepo(t)
+	bad := Store{Root: filepath.Join(t.TempDir(), "malformed repo")}
+	good := Store{Root: filepath.Join(t.TempDir(), "other repo")}
+	for _, repo := range []Store{bad, good} {
+		writeFile(t, repo, ".spec/config.yml", "")
+		registerRepo(repo.Root)
+	}
+	stale := filepath.Join(t.TempDir(), "removed repo")
+	if err := os.MkdirAll(filepath.Join(stale, configDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	registerRepo(stale)
+	if err := os.Remove(filepath.Join(stale, configDir)); err != nil {
+		t.Fatal(err)
+	}
+	const malformed = "# Custom\n\n" + specGuideStart + "\n"
+	writeFile(t, bad, "AGENTS.md", malformed)
+	writeFile(t, good, "AGENTS.md", "# Existing instructions")
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(st.Root); err != nil {
+			t.Error(err)
+		}
+	})
+
+	var out, errOut bytes.Buffer
+	err := cmdSync(&out, &errOut, []string{"--all-repos"})
+	if err == nil || !strings.Contains(err.Error(), "1 of 3") ||
+		!strings.Contains(errOut.String(), bad.Root) {
+		t.Fatalf("expected one reported failure: %v\n%s", err, &errOut)
+	}
+	raw, err := os.ReadFile(filepath.Join(good.Root, "AGENTS.md"))
+	if err != nil || string(raw) != "# Existing instructions\n\n"+specGuideBlock ||
+		!strings.Contains(out.String(), filepath.Join(good.Root, "AGENTS.md")) {
+		t.Fatalf("bulk sync did not update and report the next repo: %v\n%s\n%s", err, raw, &out)
+	}
+	if raw, err := os.ReadFile(filepath.Join(bad.Root, "AGENTS.md")); err != nil || string(raw) != malformed {
+		t.Fatalf("malformed guide was changed: %v\n%s", err, raw)
+	}
+	if err := cmdSync(io.Discard, io.Discard, []string{"--all-repos", "--global"}); err == nil {
+		t.Fatal("expected incompatible options to fail")
+	}
+}

@@ -29,6 +29,7 @@ pre_commit: [sh -c 'test -z "$(gofmt -l .)"', go vet ./...]
 # Editor for spec edit / spec config edit (falls back to $EDITOR, then vi)
 # editor: vim
 skills: [go-conventions]
+pre_apply_skills: [spec-ready]
 
 # Releases
 release: true

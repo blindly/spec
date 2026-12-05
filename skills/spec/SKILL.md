@@ -204,15 +204,23 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 - A spec's type is fixed at creation (it sets id prefix and directory);
   `spec validate` fails on mismatches. To change type, create a new spec.
 
+## Managed creation guide
+
+Run `spec sync` to refresh the creation guide in `AGENTS.md`. Keep
+repo-specific instructions outside the `spec:creation-guide` markers.
+Use `spec sync --all-repos` to sync registered local repositories in one run.
+
 ## Repository spec templates
 
-- Check `.spec/templates/` for `project.md`, `feature.md`, `task.md`, or
-  `adr.md`. Each file overrides its type independently for CLI and web
-  creation, feature drafting, and idea promotion.
+- Run `spec new <type> <title>` directly to create a spec. The CLI uses the
+  built-in template when the repo has no override. Create an override only
+  when asked to customize the repo's spec format.
+- An existing `.spec/templates/project.md`, `feature.md`, `task.md`, or
+  `adr.md` overrides its type for CLI and web creation, feature drafting,
+  and idea promotion.
 - Write the Markdown body without YAML frontmatter. Use `# {{.Title}}`
   for the title and retain the sections required by `spec validate`.
-- A missing file uses the built-in template. Promotion inserts idea notes
-  at the start of the first level-two section in an override, or appends
+- Promotion inserts idea notes at the start of the first level-two section in an override, or appends
   them if there is no such section.
 
 ## Facts and credentials

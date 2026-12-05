@@ -308,12 +308,31 @@ var commandDocs = []commandDoc{
 	{"discard", `  spec discard <id>...               Mark ideas as discarded`},
 	{"archive", `  spec archive <id>... [--force]     Move deprecated/rejected specs, implemented tasks, and discarded ideas to specs/archive/`},
 	{"unarchive", `  spec unarchive <id>...             Move archived specs back`},
-	{"new", `  spec new <project|feature|task|adr|idea> [--kind <kind>] <title>   Create a specification,
-                                       task, or idea. Tasks default to kind: chore; --kind accepts
-                                       bug|refactor|migration|investigation|chore. Behavior-changing
-                                       tasks require a PROJ/FEAT update. Repository templates use
-                                       .spec/templates/<type>.md for project, feature, task, or adr
-                                       (not idea); expand {{.Title}} and contain no YAML frontmatter.`},
+	{"new", `  spec new <project|feature|task|adr|idea> [--kind <kind>] <title>
+
+  Search first with spec search <topic>. Update an existing project or
+  feature spec when it already describes the behavior you are changing.
+
+    spec new project "Pipeline Orchestrator"             System requirements
+    spec new feature "Retry failed jobs"                 New behavior
+    spec new task --kind bug "Fix retry counter"         Bug fix
+    spec new task --kind chore "Update test fixtures"    Maintenance
+    spec new adr "Choose a durable job store"            Design decision
+    spec idea "Explore priority queues"                  Unformed idea
+
+  Tasks default to chore and also support refactor, migration, and
+  investigation. Record Spec Impact before working. If a task changes
+  behavior, include a project or feature spec update in the same change.
+  Feature specs cite project requirement IDs on their Addresses: line.
+
+  Run the creation command directly. It generates the ID, path, and YAML
+  frontmatter and uses the built-in template by default. An existing
+  .spec/templates/<type>.md overrides the body for project, feature, task, or adr.
+  Create an override only to customize that type for the repo. Use {{.Title}}
+  to insert the title. Ideas always use the built-in template.
+
+  Fill in the spec and run spec validate. Use spec done <TASK-id> when
+  finishing a task outside spec apply.`},
 	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
                                        recording completed/commit metadata and an optional Outcome`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
@@ -355,10 +374,11 @@ var commandDocs = []commandDoc{
                                        persona library (~/.config/spec/personas/); use selects
                                        one for this repo; view cats one (default: active) to stdout`},
 	{"status", `  spec status                        Summarize repository spec state`},
-	{"sync", `  spec sync [--global] [--force] [--quiet]   Regenerate spec-managed integration state:
+	{"sync", `  spec sync [--global|--all-repos] [--force] [--quiet]   Regenerate spec-managed integration state:
                                        repo skills, generated pointers/ignores, and resolved
                                        git hooks (.spec/hooks additions/overrides plus
-                                       built-in defaults), or user-level installs (--global);
+                                       built-in defaults). --all-repos syncs registered local
+                                       repositories. --global syncs user-level installs.
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
 	{"advise", `  spec advise [--agent|--no-agent] [--all] [--json]

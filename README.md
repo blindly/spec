@@ -12,6 +12,9 @@ go build -o spec .
 
 ## Tasks and feature specs
 
+Run `spec help new` for a quick guide to creating project specs, features,
+bug and chore tasks, ADRs, and ideas.
+
 Use `spec new task --kind bug "Fix validate panic"` for a bug fix,
 investigation, refactor, migration, or chore (the default kind is `chore`).
 Tasks live in `specs/tasks/` as `TASK-xxx` records with Problem, Plan, Spec
@@ -58,7 +61,7 @@ remain searchable execution history and can be archived without force.
 | `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Configured `pre_apply_skills:` hooks run once before execution prompts are built; `--print` outputs prompts without running hooks. Named project, feature, and task ids may be accepted or proposed; targets with unresolved template placeholders are refused unless `--force`, and the implicit sweep skips them with a warning. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps` prints just the `In flight:` queue of specs not yet done |
-| `spec sync [--force] [--quiet] [--global]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
+| `spec sync [--force] [--quiet] [--global\|--all-repos]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
 | `spec commit [-m msg] [--exempt R] [--agent\|--no-agent] [--no-check] [--verify]` | Stage all and commit, conventional-commit style; an uncovered commit needs attestation — a non-`feat:` subject or a `Spec-Exempt:` trailer (`--exempt` adds it) — or the commit is rejected; `--agent` asks the configured agent to write the message and pick the attestation from the staged diff (a configured agent is the default; `commit_agent: false` or `--no-agent` overrides); runs the repo's `pre_commit:` checks first (`--no-check` skips; `--verify` also runs the `verify:` list); refreshes `VERSION` when the repo has one (`version_stamp: false` opts out) |
 | `spec push` | Push the current branch to `origin` after running the spec-coverage gate in-process — same rule as the `pre-push` hook, but native (no hook or bash needed); the spec-managed hook duplicate is skipped in the child push so a stale trampoline cannot block it; `SPEC_SKIP=1` bypasses; `--force` both force-pushes and bypasses the gate once; `push_command:` in config redirects the push (`{ref}`/`{branch}` placeholders) — also used by `spec release`; child push output streams through and the confirmation names source, target, and remote when parseable |
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |
@@ -256,6 +259,15 @@ confirmation (`--yes` accepts all), and existing keys are preserved.
 The web UI's project badge uses the public `project_name` fact if set
 (`spec fact set project_name "My Project"`), else the project spec's title,
 else the git remote's repo name, else the folder name.
+
+## Managed agent instructions
+
+`spec sync` adds or refreshes the spec creation guide in `AGENTS.md`.
+Keep repository-specific instructions outside the
+`spec:creation-guide` markers. To refresh every registered local repo,
+run `spec sync --all-repos` from any directory. Repos register when they
+run `spec init` or repo sync. Each changed `AGENTS.md` is reported for
+review.
 
 ## Hooks
 

@@ -588,7 +588,7 @@ func registerRepo(root string) {
 	}
 	raw, _ := os.ReadFile(p)
 	var lines []string
-	for _, l := range strings.Fields(string(raw)) {
+	for _, l := range outputLines(string(raw)) {
 		if isDir(filepath.Join(l, configDir)) {
 			lines = append(lines, l)
 		}
@@ -614,7 +614,7 @@ func registeredRepos() []string {
 		return nil
 	}
 	var out []string
-	for _, line := range strings.Fields(string(data)) {
+	for _, line := range outputLines(string(data)) {
 		if isDir(filepath.Join(line, configDir)) {
 			out = append(out, line)
 		}
@@ -832,7 +832,11 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 		if err := ensureGitignore(st.Root, targets); err != nil {
 			return 0, err
 		}
-		if err := ensureAgentPointers(st.Root); err != nil {
+		pointerOut := out
+		if quiet {
+			pointerOut = io.Discard
+		}
+		if err := ensureAgentPointers(st.Root, pointerOut); err != nil {
 			return 0, err
 		}
 		ensureSpecHooks(st.Root, out)
@@ -956,19 +960,28 @@ func runRepoSync(st Store, cfg Config, targets []string, force, quiet bool, out 
 // compatibility spelling and deliberately uses the same implementation.
 func cmdSync(out, errOut io.Writer, args []string) error {
 	global := false
+	allRepos := false
 	force := false
 	quiet := false
 	for _, a := range args {
 		switch a {
 		case "--global":
 			global = true
+		case "--all-repos":
+			allRepos = true
 		case "--force":
 			force = true
 		case "--quiet":
 			quiet = true
 		default:
-			return fmt.Errorf("usage: spec sync [--global] [--force] [--quiet]")
+			return fmt.Errorf("usage: spec sync [--global|--all-repos] [--force] [--quiet]")
 		}
+	}
+	if global && allRepos {
+		return fmt.Errorf("--global and --all-repos are mutually exclusive")
+	}
+	if allRepos {
+		return syncRegisteredRepos(out, errOut, force, quiet)
 	}
 	if global {
 		return cmdSkillGlobal(out, errOut, "sync", "", force, quiet)
@@ -979,6 +992,28 @@ func cmdSync(out, errOut io.Writer, args []string) error {
 	}
 	cfg := loadConfig(st.Root)
 	return runRepoSync(st, cfg, skillTargets(cfg), force, quiet, out)
+}
+
+func syncRegisteredRepos(out, errOut io.Writer, force, quiet bool) error {
+	roots := registeredRepos()
+	failed := 0
+	for _, root := range roots {
+		if !quiet {
+			fmt.Fprintln(out, "Syncing", root)
+		}
+		cfg := loadConfig(root)
+		if err := runRepoSync(Store{Root: root}, cfg, skillTargets(cfg), force, quiet, out); err != nil {
+			failed++
+			fmt.Fprintf(errOut, "%s: %v\n", root, err)
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d of %d registered repositories failed to sync", failed, len(roots))
+	}
+	if !quiet {
+		fmt.Fprintf(out, "Synced %d registered repositories\n", len(roots))
+	}
+	return nil
 }
 
 func cmdSkill(out, errOut io.Writer, args []string) error {

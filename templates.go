@@ -141,10 +141,25 @@ func (st Store) specTemplate(specType, title string) (string, bool, error) {
 	return strings.ReplaceAll(body, "{{.Title}}", title), true, nil
 }
 
+const specGuideStart = "<!-- spec:creation-guide -->"
+const specGuideEnd = "<!-- /spec:creation-guide -->"
+const specGuideBlock = specGuideStart + `
+- Start with spec search <topic> to find related specs or tasks. To create
+  an entry, run the matching command directly, then fill in the generated file:
+  - New behavior: spec new feature "<title>"
+  - Bug fix: spec new task --kind bug "<title>"
+  - Chore: spec new task --kind chore "<title>"
+  - Design decision: spec new adr "<title>"
+  - Unformed idea: spec idea "<title>"
+  Leave .spec/templates/ alone unless asked to customize the repo's format.
+  Run spec help new for more examples and spec validate after editing.
+` + specGuideEnd + "\n"
+
 const agentsTemplate = `# Agent instructions
 
 This repository uses spec for spec-driven development.
 
+` + specGuideBlock + `
 - Specs live in specs/ (project/, features/, tasks/, adr/, imported/); untyped
   ideas live in specs/inbox/ until promoted (spec promote).
 - Each spec is markdown with YAML frontmatter (type, status, depends_on).

@@ -82,7 +82,7 @@ var completionTable = map[string]cmdComp{
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
 	"status": {}, "ps": {}, "advise": {flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {flags: []string{"--repo", "--global"}}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
-	"sync":     {flags: []string{"--global", "--force", "--quiet"}},
+	"sync":     {flags: []string{"--global", "--all-repos", "--force", "--quiet"}},
 	"migrate":  {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},
 	"demote":  {args: []string{"spec-id"}},

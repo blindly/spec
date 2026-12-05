@@ -54,7 +54,7 @@ func cmdInit(out, errOut io.Writer) error {
 			return err
 		}
 	}
-	if err := ensureAgentPointers("."); err != nil {
+	if err := ensureAgentPointers(".", io.Discard); err != nil {
 		return err
 	}
 	// Install the repo-scope skill set into the repo's agent skill dirs;
@@ -74,28 +74,77 @@ func cmdInit(out, errOut io.Writer) error {
 	return nil
 }
 
-// ensureAgentPointers seeds AGENTS.md/CLAUDE.md — the harness-facing
-// "this repo is spec-managed" pointers — in repos that lack them.
-// Never overwrites: these files attract hand edits.
-func ensureAgentPointers(root string) error {
-	for path, content := range map[string]string{
-		"AGENTS.md": agentsTemplate,
-		"CLAUDE.md": claudeTemplate,
-	} {
-		p := filepath.Join(root, path)
-		if _, err := os.Stat(p); err == nil {
-			continue
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-			return err
-		}
+// ensureAgentPointers seeds agent instructions and refreshes the managed guide.
+func ensureAgentPointers(root string, out io.Writer) error {
+	agentsPath := filepath.Join(root, "AGENTS.md")
+	changed, err := syncSpecGuide(agentsPath)
+	if err != nil {
+		return err
 	}
+	if changed {
+		fmt.Fprintln(out, "updated", agentsPath)
+	}
+
+	claudePath := filepath.Join(root, "CLAUDE.md")
+	if _, err := os.Lstat(claudePath); err == nil {
+		return nil
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := writeFileAtomic(claudePath, []byte(claudeTemplate), 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "created", claudePath)
 	return nil
+}
+
+func syncSpecGuide(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		err = writeFileAtomic(path, []byte(agentsTemplate), 0o644)
+		return err == nil, err
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, fmt.Errorf("%s: expected a regular file to sync the spec creation guide", path)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	content := string(raw)
+	start, end := strings.Index(content, specGuideStart), strings.Index(content, specGuideEnd)
+	var updated string
+	switch {
+	case start < 0 && end < 0:
+		// Adopt an exact copy of the guide from the earlier starter text.
+		guide := strings.TrimSuffix(strings.TrimPrefix(specGuideBlock, specGuideStart+"\n"), specGuideEnd+"\n")
+		if strings.Count(content, guide) == 1 {
+			updated = strings.Replace(content, guide, specGuideBlock, 1)
+		} else {
+			updated = content
+			if updated != "" {
+				if !strings.HasSuffix(updated, "\n") {
+					updated += "\n"
+				}
+				if !strings.HasSuffix(updated, "\n\n") {
+					updated += "\n"
+				}
+			}
+			updated += specGuideBlock
+		}
+	case start >= 0 && end > start && strings.Count(content, specGuideStart) == 1 && strings.Count(content, specGuideEnd) == 1:
+		updated = content[:start] + strings.TrimSuffix(specGuideBlock, "\n") + content[end+len(specGuideEnd):]
+	default:
+		return false, fmt.Errorf("%s: malformed spec creation guide markers", path)
+	}
+	if updated == content {
+		return false, nil
+	}
+	err = writeFileAtomic(path, []byte(updated), info.Mode().Perm())
+	return err == nil, err
 }
 
 // ensureGitignore adds anchored entries for generated skills and secret facts.

@@ -41,6 +41,15 @@ Addresses: REQ-014, REQ-017
   (`.gitignore` entries, agent pointer files, and the resolved managed
   git hooks). The hook step installs nothing and reports the disabled state
   when git reports a null-device `core.hooksPath`.
+- Sync inserts or refreshes one marker-delimited creation guide in
+  `AGENTS.md`, preserving all text outside the markers. A missing file
+  gets the standard starter instructions. Sync can adopt an exact copy of
+  the previous starter guide. Malformed markers produce an error. An
+  existing `CLAUDE.md` continues to be preserved.
+- `spec sync --all-repos` runs repo sync for each valid local root in the
+  user registry. It reports which agent instruction files changed and
+  continues past individual failures, returning an error if any repo fails.
+  It can run outside a repo and is mutually exclusive with `--global`.
 - `spec sync --global` is the canonical user-level spelling for the global
   skill sync currently exposed as `spec skill sync --global`; it refreshes
   the managed `spec` skill library copy and user-level installs.
@@ -73,3 +82,7 @@ Addresses: REQ-014, REQ-017
   remediation, and update notes use `spec sync` as the canonical spelling
 - [x] Tests cover command dispatch, hook refresh, flag parsing, and the
   compatibility spelling
+- [x] Sync adds and refreshes the managed guide, preserves surrounding
+  instructions, and is idempotent.
+- [x] Bulk sync handles registered roots with spaces, skips missing repos,
+  and reports individual failures while continuing.
