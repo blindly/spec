@@ -2,7 +2,7 @@
 created: 2026-12-05
 id: FEAT-068
 promoted_from: IDEA-004
-status: draft
+status: accepted
 title: Per-operation agent/model configuration
 type: feature
 ---
@@ -11,32 +11,49 @@ type: feature
 
 ## Summary
 
-Today, one agent configuration serves every call. Some repos want their strongest model for design because a bad decision can survive implementation and verification. Others rely on human review at `spec accept` and save that model for apply, where tool use and recovery from failed checks matter. A cheaper model can also cost more if it needs more retries.
-
-Give repos two optional overrides, design and implementation, and keep `agent` and `agent_cmd` as the base. Design covers draft, refine, bootstrap analysis, and role, persona, and skill refinement. Implementation covers apply, including worktree apply. Commit messages, advice, drift review, fact discovery, and config suggestions use the base. Resolve each call by its own purpose, so a drift review launched by apply still uses the base.
-
-Use flat keys such as `design_agent`, `design_agent_cmd`, `implementation_agent`, and `implementation_agent_cmd`, with matching `_agent_env` and `_agent_timeout` keys. Keep `commit_agent` a boolean. Named agents keep their adapter defaults. Users can pass model flags through the command or harness-supported variables through the environment. Spec leaves model selection and flag interpretation to the harness.
-
-Resolve the launch pair in this order: repo class, global class, repo base, global base. A command wins over a named agent within the same pair. That lets a repo’s explicit design adapter beat a global design command. Calls with no class override keep today’s behavior. A configured class starts with the minimal environment, and an explicit class environment list replaces inherited grants.
-
-Still open: how to clear a global class override in one repo, what omitted, null, and empty values mean for each setting, and whether an unset class timeout should use the base timeout or the adapter default. An empty environment list should explicitly grant no extra variables.
-
-Have `spec config` show the winning file and key for launch, environment, and timeout for each class without revealing secret values. Check that the report matches what actually runs, especially for worktree apply and nested drift review.
-
-This feature automates what users already do by hand: launching one harness interactively for design work while invoking a different configured harness from the terminal for `spec apply` or `spec refine`. That manual practice validates the ask — it is the same per-class selection, achieved today through manual orchestration. It also validates the two-class granularity: real workflows are design versus implementation, not per-command. The interactive part of the manual workflow is the cost, not the goal — users keep an interactive session open only because it is the current way to get the right harness on the right operation. The feature should remove that need entirely: spec invokes the right harness per class non-interactively, with no manual orchestration and no interactive session required.
+Repositories can configure separate agent harnesses for design and implementation while retaining `agent` and `agent_cmd` as the base configuration. Spec selects the harness for each invocation according to the work that invocation performs and launches it non-interactively.
 
 ## Motivation
 
-TODO
+Some repositories need their strongest model during design, where a poor decision can survive implementation and verification. Others rely on human review at `spec accept` and reserve that model for implementation, where tool use and recovery from failed checks matter. Retry costs can outweigh savings from a cheaper model.
+
+Users already make this distinction by running one harness interactively for some operations and configuring another for commands such as `spec apply` or `spec refine`. Two operation classes let Spec automate that choice without requiring users to keep an interactive session open or switch configurations by hand.
 
 ## Requirements
 
-Addresses: TODO (list REQ-xxx ids this feature implements)
+Addresses REQ-004.
+
+- Use the **design** class for draft, refine, bootstrap analysis, and role, persona, and skill refinement.
+- Use the **implementation** class for apply, including worktree apply.
+- Use the **base** configuration for commit-message generation, advice, drift review, fact discovery, and config suggestions. Classify nested calls by their own purpose. A drift review triggered by apply uses the base configuration.
+- Keep `commit_agent` a boolean. Preserve existing base behavior for repositories with no class settings.
+- Show the effective launch, environment, and timeout in `spec config`, with their sources and without exposing secret values.
 
 ## Design
 
-TODO
+Both repository and global configuration accept these flat keys.
+
+| Class | Named adapter | Custom command | Environment grants | Timeout |
+| --- | --- | --- | --- | --- |
+| Design | `design_agent` | `design_agent_cmd` | `design_agent_env` | `design_agent_timeout` |
+| Implementation | `implementation_agent` | `implementation_agent_cmd` | `implementation_agent_env` | `implementation_agent_timeout` |
+
+**Launch resolution.** Inspect the repository class pair, global class pair, repository base pair, and global base pair in that order. Within a pair, a non-empty command wins over a named adapter. A repository class adapter therefore wins over a global class command. A pair with both keys omitted is inherited. If a class pair contains an explicit `null` and neither key specifies a launch, stop class lookup and use base resolution for launch, environment, and timeout. This lets a repository clear a global class override. A non-empty sibling still selects a launch. Reject empty or whitespace-only launch strings and report the file and key.
+
+**Environment and timeout.** Resolve each class field independently, checking the repository key before the global key. This allows a repository to tune a globally configured class or use class-specific settings with a base launch. An omitted key inherits the next class value. A `null` stops inheritance for that field.
+
+- A class invocation starts with the minimal environment when it selects a class launch or has an explicit class environment setting. A class environment list supplies the entire set of extra grants. An empty list or `null` grants no extra variables. An invocation using a base launch with both class environment keys omitted retains the base environment.
+- An explicit class timeout uses the existing timeout format and validation. With both class timeout keys omitted, use the effective base timeout, if configured, and otherwise use the selected launcher’s default. An explicit class timeout of `null` selects the launcher’s default. Reject an empty timeout string.
+
+**Harness behavior.** Named agents retain their adapter defaults except where the resolved environment or timeout settings apply. Users can supply model flags in a custom command or grant access to harness-supported environment variables. The harness interprets its own model settings.
+
+**Configuration reporting.** `spec config` reports the effective launch, environment grants, and timeout for base, design, and implementation. For each setting, show the winning file and key or identify the built-in default. Show when an explicit `null` caused a reset. Report environment variable names without their values, and identify custom commands by source without printing their contents.
 
 ## Acceptance Criteria
 
-- [ ] TODO
+- [ ] With no class settings, each invocation retains its existing base launch, environment, and timeout behavior, and `commit_agent` remains a boolean.
+- [ ] Design and implementation commands invoke their configured harnesses non-interactively. Normal and worktree apply use the implementation configuration, and a drift review triggered by either uses the base configuration.
+- [ ] A repository class adapter beats a global class command. A command beats an adapter within the same pair. Omitted class launch keys inherit, and a repository class launch reset bypasses the global class settings.
+- [ ] Class environment grants replace lower-priority grants. An empty list or `null` passes only the minimal environment. A class launch with no class environment configured does the same. A class environment setting can also customize an invocation that uses a base launch.
+- [ ] Class timeouts resolve in repository-to-global order, inherit the configured base timeout when omitted, and use the selected launcher’s default when explicitly reset. Blank launch and timeout strings produce errors that identify the file and key.
+- [ ] `spec config` agrees with the settings observed by test harnesses for design, normal apply, worktree apply, and nested drift review. The report identifies winning keys and defaults without printing environment values or custom command contents.
