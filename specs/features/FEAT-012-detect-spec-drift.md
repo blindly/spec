@@ -86,7 +86,7 @@ Addresses: REQ-014
   and post-apply coverage tracking also refuse to list a shared file:
   specs are expected to cover the files specific to them.
 - **`spec drift --review [id...] [--yes]`** sends each flagged spec, plus
-  `git diff <checkpoint> -- <covered files>`, to the agent. The agent
+  `git diff <checkpoint> -- <covered files>`, to the base agent (FEAT-068). The agent
   replies `VERDICT: accurate|stale`, a `REASON:` line, and, if stale, the
   full updated body. When a development role is set, repository context
   including `.spec/role.md` is appended to the review prompt. A spec whose
@@ -107,7 +107,7 @@ Addresses: REQ-014
   files, so the agent can bring them up to date if its work touches them.
 - After the agent runs, spec reviews other system specs that cover files
   this run changed but weren't updated in it — the check isn't optional:
-  each flagged spec goes through the same agent verdict as `drift
+  each flagged spec goes through the same base-agent review as `drift
   --review`, with `verified` stamps applied automatically. A stale verdict's
   proposed rewrite still confirms interactively or applies under `--yes`;
   `--no-review` skips the pass. The suggestion line that used to end the

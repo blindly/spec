@@ -171,7 +171,7 @@ func cmdPersona(args []string, out, errOut io.Writer) error {
 		if len(args) != 2 || !personaNamePattern.MatchString(args[1]) {
 			return fmt.Errorf("usage: spec persona refine <name>")
 		}
-		ag, err := resolveAgent(cfg)
+		ag, err := resolveAgentFor(cfg, designAgent)
 		if err != nil {
 			return err
 		}

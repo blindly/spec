@@ -35,6 +35,8 @@ type Config struct {
 	Skills         []string // library skills (~/.config/spec/skills/<name>/) enabled for this repo
 	SkillTargets   []string // agent skill dirs installed copies are generated into
 	SkillAgents    []string // additional agents whose skill dirs join the targets
+
+	agentFiles [2]agentConfigFile // repository first, then global
 }
 
 var (
@@ -46,7 +48,7 @@ var (
 )
 
 func defaultConfig() Config {
-	return Config{Agent: "none", AgentTimeout: 3600, WebPort: 8080, WebHost: "127.0.0.1",
+	return Config{Agent: "none", AgentTimeout: defaultAgentTimeout, WebPort: 8080, WebHost: "127.0.0.1",
 		VersionStamp: true, CommitAgent: true,
 		Statuses: defaultStatuses, DoneStatuses: defaultDoneStatuses, IdeaStatuses: defaultIdeaStatuses}
 }
@@ -168,8 +170,13 @@ func parseList(v string) []string {
 // (a repo's entries extend the global baseline rather than replacing it).
 func loadConfig(root string) Config {
 	cfg := defaultConfig()
-	globalRaw := parseConfigFile(globalConfigPath())
-	repoRaw := parseConfigFile(repoConfigPath(root))
+	globalPath := globalConfigPath()
+	cfg.agentFiles[1] = agentConfigFile{globalPath, parseConfigFile(globalPath)}
+	if root != "" {
+		repoPath := repoConfigPath(root)
+		cfg.agentFiles[0] = agentConfigFile{repoPath, parseConfigFile(repoPath)}
+	}
+	repoRaw, globalRaw := cfg.agentFiles[0].raw, cfg.agentFiles[1].raw
 	raw := map[string]string{}
 	for k, v := range globalRaw {
 		raw[k] = v
@@ -179,7 +186,7 @@ func loadConfig(root string) Config {
 	}
 	for _, k := range configKeys {
 		if k.set == nil {
-			continue // applied elsewhere (skills union, skill_global_targets)
+			continue // applied elsewhere (agent classes, skills union, skill_global_targets)
 		}
 		src := raw
 		if k.repoOnly {
@@ -236,6 +243,14 @@ var configKeys = []configKey{
 				c.AgentTimeout = n
 			}
 		}},
+	{"design_agent", "global+repo", false, "design agent adapter; null resets class settings", nil},
+	{"design_agent_cmd", "global+repo", false, "design custom agent argv; wins over the adapter in the same file", nil},
+	{"design_agent_env", "global+repo", false, "design environment grants; empty or null grants only essentials", nil},
+	{"design_agent_timeout", "global+repo", false, "design timeout in seconds; null uses the built-in default", nil},
+	{"implementation_agent", "global+repo", false, "implementation agent adapter; null resets class settings", nil},
+	{"implementation_agent_cmd", "global+repo", false, "implementation custom agent argv; wins over the adapter in the same file", nil},
+	{"implementation_agent_env", "global+repo", false, "implementation environment grants; empty or null grants only essentials", nil},
+	{"implementation_agent_timeout", "global+repo", false, "implementation timeout in seconds; null uses the built-in default", nil},
 	{"statuses", "global+repo", false, "valid spec statuses",
 		listSetter(func(c *Config) *[]string { return &c.Statuses })},
 	{"done_statuses", "global+repo", false, "statuses counting as finished (hidden on the web board)",
@@ -305,22 +320,51 @@ func unionStrings(a, b []string) []string {
 }
 
 func (c Config) String() string {
-	return fmt.Sprintf("agent: %s\nagent_cmd: %s\nagent_env: [%s]\nagent_timeout: %d\nweb_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\nbuild: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t",
-		c.Agent, c.AgentCmd, strings.Join(c.AgentEnv, ", "), c.AgentTimeout, c.WebHost, c.WebPort, c.editor(), c.Viewer, c.Persona,
+	report, _ := c.report()
+	return report
+}
+
+func (c Config) report() (string, error) {
+	var agents strings.Builder
+	var firstErr error
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+		report, err := c.describeAgentSettings(class)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			fmt.Fprintln(&agents, err)
+		} else {
+			agents.WriteString(report)
+		}
+	}
+	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\nbuild: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t",
+		c.WebHost, c.WebPort, c.editor(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent)
+		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent), firstErr
 }
 
 const globalConfigTemplate = `# Global defaults for all spec-managed repositories.
 # Repo-level .spec/config.yml overrides these per-key.
 
-# Agent (opt-in; none = no subprocess ever runs)
+# Base agent (opt-in; none disables the named base adapter)
 # agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe
 # agent_cmd: mycli --flag {prompt}   # {prompt} = prompt arg; {prompt-file} = temp file; absent = stdin
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds
 # commit_agent: false   # opt out of agent-written commit messages (default: on when an agent is configured)
+
+# Optional class overrides. A class launch or explicit class environment starts
+# with essentials. Set a class launch key to null to reset the entire class.
+# design_agent: claude
+# design_agent_cmd: mycli --model model-name {prompt}
+# design_agent_env: [LANG, API_TOKEN=design_token]
+# design_agent_timeout: 3600
+# implementation_agent: codex
+# implementation_agent_cmd: mycli --model model-name {prompt}
+# implementation_agent_env: []
+# implementation_agent_timeout: null
 
 # Web
 # web_host: 127.0.0.1  # use 0.0.0.0 to expose on all interfaces
@@ -369,12 +413,23 @@ const repoConfigTemplate = `version: 1
 # Repo-level overrides. Global defaults live in ~/.config/spec/config.yml —
 # any key here wins over the same key there.
 
-# Agent (opt-in; none = no subprocess ever runs)
+# Base agent (opt-in; none disables the named base adapter)
 # agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe
 # agent_cmd: mycli --flag {prompt}   # {prompt} = prompt arg; {prompt-file} = temp file; absent = stdin
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds
 # commit_agent: false   # opt out of agent-written commit messages (default: on when an agent is configured)
+
+# Optional class overrides. A class launch or explicit class environment starts
+# with essentials. Set a class launch key to null to reset the entire class.
+# design_agent: claude
+# design_agent_cmd: mycli --model model-name {prompt}
+# design_agent_env: [LANG, API_TOKEN=design_token]
+# design_agent_timeout: 3600
+# implementation_agent: codex
+# implementation_agent_cmd: mycli --model model-name {prompt}
+# implementation_agent_env: []
+# implementation_agent_timeout: null
 
 # Web
 # web_host: 127.0.0.1   # use 0.0.0.0 to expose on all interfaces

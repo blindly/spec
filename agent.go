@@ -18,9 +18,12 @@ import (
 // by the prompt) or {prompt-file} (replaced by the path of a temp file
 // holding the prompt); otherwise the prompt is written to stdin.
 type agent struct {
-	name string
-	argv []string
-	env  []string
+	name       string
+	argv       []string
+	env        []string
+	minimalEnv bool
+	envRoot    string // repository against which class grants are resolved
+	timeout    int
 }
 
 // knownAdapters maps a name to argv; {prompt} and {prompt-file} are the
@@ -47,31 +50,49 @@ var knownAdapters = map[string][]string{
 // a named agent. Used where the agent is a default (commit messages),
 // distinct from an explicit request which errors via resolveAgent.
 func agentConfigured(cfg Config) bool {
-	return cfg.AgentCmd != "" || (cfg.Agent != "" && cfg.Agent != "none")
+	s, err := cfg.agentSettings(baseAgent)
+	return err != nil || s.command != "" || (s.name != "" && s.name != "none")
 }
 
 func resolveAgent(cfg Config) (*agent, error) {
-	if cfg.AgentCmd != "" {
-		argv, err := splitArgs(cfg.AgentCmd)
-		if err != nil {
-			return nil, fmt.Errorf("agent_cmd: %w", err)
-		}
-		if len(argv) == 0 {
-			return nil, fmt.Errorf("agent_cmd is empty")
-		}
-		return &agent{name: "custom", argv: argv, env: cfg.AgentEnv}, nil
+	return resolveAgentFor(cfg, baseAgent)
+}
+
+func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
+	s, err := cfg.agentSettings(class)
+	if err != nil {
+		return nil, err
 	}
-	if cfg.Agent == "" || cfg.Agent == "none" {
+	a := &agent{name: s.name, env: s.grants, minimalEnv: s.minimal}
+	if class != baseAgent {
+		a.timeout = s.timeout
+		if s.environment.key == string(class)+"_agent_env" && cfg.agentFiles[0].path != "" {
+			a.envRoot = filepath.Dir(filepath.Dir(cfg.agentFiles[0].path))
+		}
+	}
+	if s.command != "" {
+		argv, err := splitArgs(s.command)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.launch.source(), err)
+		}
+		if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
+			return nil, fmt.Errorf("%s: expected a non-empty executable", s.launch.source())
+		}
+		a.name, a.argv = "custom", argv
+		return a, nil
+	}
+	if s.name == "" || s.name == "none" {
 		return nil, nil
 	}
-	argv, ok := knownAdapters[cfg.Agent]
+	argv, ok := knownAdapters[s.name]
 	if !ok {
-		return nil, fmt.Errorf("unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe)", cfg.Agent)
+		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe)", s.launch.source(), s.name)
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
-		return nil, fmt.Errorf("agent %q configured but %q not found on PATH", cfg.Agent, argv[0])
+		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.launch.source(), s.name, argv[0])
 	}
-	return &agent{name: cfg.Agent, argv: argv, env: cfg.AgentEnv}, nil
+	a.argv = argv
+	return a, nil
 }
 
 // agentTimeoutError is returned when the agent is killed by agent_timeout;
@@ -109,7 +130,7 @@ func init() {
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func agentEnvironment(root string, grants []string) ([]string, error) {
-	if len(grants) == 0 {
+	if grants == nil {
 		return nil, nil
 	}
 	env := []string{}
@@ -125,6 +146,9 @@ func agentEnvironment(root string, grants []string) ([]string, error) {
 		for _, name := range []string{"USERPROFILE", "TEMP", "TMP", "SYSTEMROOT", "COMSPEC", "PATHEXT"} {
 			inherit(name)
 		}
+	}
+	if len(grants) == 0 {
+		return env, nil
 	}
 	secrets := factsMap(loadSecretFacts(root))
 	for _, grant := range grants {
@@ -151,7 +175,15 @@ func agentEnvironment(root string, grants []string) ([]string, error) {
 // runLive is run plus optional live streaming: when live is non-nil the
 // agent's stdout is tee'd to it while also being captured for the caller.
 func (a *agent) runLive(prompt, dir string, timeoutSecs int, live io.Writer) (string, error) {
-	env, err := agentEnvironment(dir, a.env)
+	grants := a.env
+	if a.minimalEnv && grants == nil {
+		grants = []string{}
+	}
+	envRoot := dir
+	if a.envRoot != "" {
+		envRoot = a.envRoot
+	}
+	env, err := agentEnvironment(envRoot, grants)
 	if err != nil {
 		return "", err
 	}
@@ -193,6 +225,9 @@ func (a *agent) runLive(prompt, dir string, timeoutSecs int, live io.Writer) (st
 	}
 	if len(argv) == 0 {
 		return "", fmt.Errorf("agent %s has no executable in argv", a.name)
+	}
+	if a.timeout > 0 {
+		timeoutSecs = a.timeout
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSecs)*time.Second)
 	defer cancel()

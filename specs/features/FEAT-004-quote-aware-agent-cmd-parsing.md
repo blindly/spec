@@ -35,7 +35,7 @@ Addresses: REQ-004
   - double quotes keep spaces and allow `\"` and `\\` escapes
   - a backslash outside quotes escapes the next character
   - no variable expansion, globbing, pipes, or redirects
-- Use it for `agent_cmd` (in `resolveAgent`), each `verify:` command, and
+- Use it for base and per-operation custom agent commands, each `verify:` command, and
   external `spec view` commands (`viewer:` or `--cmd`). Viewer `{file}`
   placeholders are substituted after splitting, preserving paths with spaces.
 - `{prompt}` is still substituted inside any argument, quoted or not —

@@ -43,7 +43,7 @@ Addresses: REQ-004
   (`--prompt-file`), `aider` (`--message-file`), and `vibe`
   (`--prompt-file`) adapters use it (`devin --print` errors when no
   prompt arrives, so the stdin fallback would reach it empty).
-  `agent_cmd` may use it too.
+  Custom commands in base and per-operation configuration may use it too.
 - Adapters whose prompt is a positional argument or a boolean flag
   (claude, codex, opencode, cline, amp) fall back to stdin cleanly on
   overflow — those CLIs all read a piped prompt. `gemini` fuses the flag
@@ -57,6 +57,8 @@ Addresses: REQ-004
   spec-managed objects into a "… and N more objects" line. Public facts appear inline and
   secret fact keys appear with a retrieval hint. The secret fact file
   supplies keys only to prompt context.
+
+Bootstrap analysis uses the design agent configuration (FEAT-068).
 
 ## Acceptance Criteria
 

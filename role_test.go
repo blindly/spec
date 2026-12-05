@@ -110,7 +110,7 @@ func TestRoleRefine(t *testing.T) {
 
 func TestRoleRefineRequiresAgent(t *testing.T) {
 	st := setupRepo(t)
-	writeFile(t, st, ".spec/config.yml", "agent: none\nagent_cmd: \n")
+	writeFile(t, st, ".spec/config.yml", "agent: none\n")
 	var out bytes.Buffer
 	if err := cmdRole([]string{"refine"}, &out, &out); err == nil || !strings.Contains(err.Error(), "requires an LLM agent") {
 		t.Fatalf("unexpected error: %v", err)

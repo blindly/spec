@@ -22,10 +22,13 @@ an unparsed key can't be documented.
 - `configKeys` registry in config.go: `{name, scope, doc, set}`. The
   merge loop applies `set` per key from the merged map; `repoOnly` keys
   read only the repo file. `skills` (global∪repo union) and
-  `skill_global_targets` (global only, parsed in skill.go) are
-  documented entries whose values are applied outside the loop.
+  `skill_global_targets` (global only, parsed in skill.go), and the design
+  and implementation keys are resolved outside the loop. Class keys use
+  the original file layers to preserve precedence and explicit resets.
 - `spec config keys` prints `key / scope / description`.
-- `spec config` continues to print every key's effective value.
+- `spec config` prints effective settings. Agent settings show launch,
+  grant names, timeout, and sources for all three classes. Custom commands
+  are identified by source and grant values are withheld (FEAT-068).
 
 ## Acceptance Criteria
 

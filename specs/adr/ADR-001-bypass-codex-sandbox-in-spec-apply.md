@@ -57,3 +57,11 @@ Shipped in v1.0.32 (`--skip-git-repo-check`) and v1.0.33 (sandbox bypass).
   `agent_cmd`.
 - If codex gets a sandbox that works without CAP_SYS_ADMIN, revisit this
   and supersede it with a new ADR.
+
+## Corrections
+
+### 2026-12-05
+
+The built-in Codex arguments also apply when a design or implementation
+class selects Codex by name. To supply different arguments for a class,
+set `design_agent_cmd` or `implementation_agent_cmd` (FEAT-068).

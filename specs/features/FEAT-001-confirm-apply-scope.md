@@ -14,7 +14,7 @@ verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
 
 Since `spec apply` now runs the agent by default, running it with no ids
 starts an agent on every accepted or proposed spec, one after another. Each
-run can take up to `agent_timeout` and edits code. This feature narrows the
+run uses the resolved implementation agent timeout (FEAT-068) and edits code. This feature narrows the
 default scope to approved specs and requires confirmation before starting
 agent runs the user didn't name explicitly.
 

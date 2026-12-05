@@ -1,8 +1,9 @@
 ---
+covers: [agent.go, agentconfig.go, agentconfig_test.go, commands.go, config.go, persona.go, role.go, skill.go, worktree.go]
 created: 2026-12-05
 id: FEAT-068
 promoted_from: IDEA-004
-status: accepted
+status: implemented
 title: Per-operation agent/model configuration
 type: feature
 ---
@@ -38,11 +39,17 @@ Both repository and global configuration accept these flat keys.
 | Design | `design_agent` | `design_agent_cmd` | `design_agent_env` | `design_agent_timeout` |
 | Implementation | `implementation_agent` | `implementation_agent_cmd` | `implementation_agent_env` | `implementation_agent_timeout` |
 
-**Launch resolution.** Inspect the repository class pair, global class pair, repository base pair, and global base pair in that order. Within a pair, a non-empty command wins over a named adapter. A repository class adapter therefore wins over a global class command. A pair with both keys omitted is inherited. If a class pair contains an explicit `null` and neither key specifies a launch, stop class lookup and use base resolution for launch, environment, and timeout. This lets a repository clear a global class override. A non-empty sibling still selects a launch. Reject empty or whitespace-only launch strings and report the file and key.
+**Launch resolution.** Inspect the repository class pair before the global class pair. Within a pair, a non-empty command wins over a named adapter. A repository class adapter therefore wins over a global class command. A pair with both keys omitted is inherited. If a class pair contains an explicit `null` and neither key specifies a launch, stop class lookup and use base resolution for launch, environment, and timeout. This lets a repository clear a global class override. A non-empty sibling still selects a launch. Reject empty or whitespace-only launch strings and report the file and key.
+
+Base invocations, fully inherited classes, and classes reset at launch
+retain the legacy base merge. In that merge the repository overrides each
+base key individually and the effective command wins over the effective
+adapter. An invocation with class environment or timeout overrides and no
+class launch checks the repository base pair before the global base pair.
 
 **Environment and timeout.** Resolve each class field independently, checking the repository key before the global key. This allows a repository to tune a globally configured class or use class-specific settings with a base launch. An omitted key inherits the next class value. A `null` stops inheritance for that field.
 
-- A class invocation starts with the minimal environment when it selects a class launch or has an explicit class environment setting. A class environment list supplies the entire set of extra grants. An empty list or `null` grants no extra variables. An invocation using a base launch with both class environment keys omitted retains the base environment.
+- A class invocation starts with the minimal environment when it selects a class launch or has an explicit class environment setting. A class environment list supplies the entire set of extra grants. An empty list or `null` grants no extra variables. Explicit class grants resolve secret facts against the configured repository, including during worktree apply. An invocation using a base launch with both class environment keys omitted retains the base environment.
 - An explicit class timeout uses the existing timeout format and validation. With both class timeout keys omitted, use the effective base timeout, if configured, and otherwise use the selected launcher’s default. An explicit class timeout of `null` selects the launcher’s default. Reject an empty timeout string.
 
 **Harness behavior.** Named agents retain their adapter defaults except where the resolved environment or timeout settings apply. Users can supply model flags in a custom command or grant access to harness-supported environment variables. The harness interprets its own model settings.
@@ -51,9 +58,9 @@ Both repository and global configuration accept these flat keys.
 
 ## Acceptance Criteria
 
-- [ ] With no class settings, each invocation retains its existing base launch, environment, and timeout behavior, and `commit_agent` remains a boolean.
-- [ ] Design and implementation commands invoke their configured harnesses non-interactively. Normal and worktree apply use the implementation configuration, and a drift review triggered by either uses the base configuration.
-- [ ] A repository class adapter beats a global class command. A command beats an adapter within the same pair. Omitted class launch keys inherit, and a repository class launch reset bypasses the global class settings.
-- [ ] Class environment grants replace lower-priority grants. An empty list or `null` passes only the minimal environment. A class launch with no class environment configured does the same. A class environment setting can also customize an invocation that uses a base launch.
-- [ ] Class timeouts resolve in repository-to-global order, inherit the configured base timeout when omitted, and use the selected launcher’s default when explicitly reset. Blank launch and timeout strings produce errors that identify the file and key.
-- [ ] `spec config` agrees with the settings observed by test harnesses for design, normal apply, worktree apply, and nested drift review. The report identifies winning keys and defaults without printing environment values or custom command contents.
+- [x] With no class settings, each invocation retains its existing base launch, environment, and timeout behavior, and `commit_agent` remains a boolean.
+- [x] Design and implementation commands invoke their configured harnesses non-interactively. Normal and worktree apply use the implementation configuration, and a drift review triggered by either uses the base configuration.
+- [x] A repository class adapter beats a global class command. A command beats an adapter within the same pair. Omitted class launch keys inherit, and a repository class launch reset bypasses the global class settings.
+- [x] Class environment grants replace lower-priority grants. An empty list or `null` passes only the minimal environment. A class launch with no class environment configured does the same. A class environment setting can also customize an invocation that uses a base launch.
+- [x] Class timeouts resolve in repository-to-global order, inherit the configured base timeout when omitted, and use the selected launcher’s default when explicitly reset. Blank launch and timeout strings produce errors that identify the file and key.
+- [x] `spec config` agrees with the settings observed by test harnesses for design, normal apply, worktree apply, and nested drift review. The report identifies winning keys and defaults without printing environment values or custom command contents.

@@ -1413,7 +1413,7 @@ func cmdSkillEdit(st Store, cfg Config, name string, library, local bool, out, e
 }
 
 func cmdSkillRefine(st Store, cfg Config, name string, local bool, out, errOut io.Writer) error {
-	ag, err := resolveAgent(cfg)
+	ag, err := resolveAgentFor(cfg, designAgent)
 	if err != nil {
 		return err
 	}

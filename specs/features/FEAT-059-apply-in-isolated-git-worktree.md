@@ -31,7 +31,9 @@ Addresses: REQ-004, REQ-005, REQ-006
 - `--worktree` requires exactly one explicit project, feature, or task id.
   It is incompatible with bare apply, `--print`, and multiple targets.
 - The repository must be a clean git work tree; otherwise apply refuses
-  before starting the agent.
+  before starting the agent. The worktree run uses the implementation
+  agent settings and the subsequent drift review uses the base agent
+  settings (FEAT-068).
 - Spec creates a temporary detached worktree at `HEAD`, runs any configured
   pre-apply skill hooks there, constructs the normal apply prompt from the
   refreshed spec, and removes the worktree afterward. If worktree creation

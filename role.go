@@ -113,7 +113,7 @@ func cmdRole(args []string, out, errOut io.Writer) error {
 		// the user may have just written a role — make sure AGENTS.md knows
 		return ensureRolePointer(st.Root)
 	}
-	ag, err := resolveAgent(cfg)
+	ag, err := resolveAgentFor(cfg, designAgent)
 	if err != nil {
 		return err
 	}

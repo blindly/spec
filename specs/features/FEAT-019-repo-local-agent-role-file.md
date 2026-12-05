@@ -48,7 +48,7 @@ Addresses: REQ-004
 - `spec role` prints the role, or a hint on stderr that none is set.
 - `spec role edit` creates the file if absent and opens it via the
   configured editor (same resolution as `spec edit` / `spec config edit`).
-- `spec role refine` runs the configured agent: given the current role
+- `spec role refine` runs the design agent (FEAT-068): given the current role
   (possibly empty) plus `repoContext`, it returns an improved or
   newly-drafted role; the result is written atomically to `.spec/role.md`.
   Without an agent it fails like `spec refine` does. A role is often

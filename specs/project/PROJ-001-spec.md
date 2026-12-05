@@ -44,7 +44,10 @@ and implement specs. A local web UI provides browsing and editing.
   a remote URL.
 - REQ-004: Agent commands (`draft`, `refine`, `apply`, `fact discover`, `role refine`) run the configured
   agent CLI with a timeout and report the actual outcome to the user.
-  An optional nonempty `agent_env:` list grants specific inherited
+  Design and implementation can each select a separate non-interactive agent
+  launch, environment, and timeout in repository or global configuration
+  (FEAT-068). Other agent invocations use the base configuration.
+  An optional nonempty base `agent_env:` list grants specific inherited
   variables or injects secret facts via `NAME=key`, alongside essential
   variables. An unset or empty list preserves full inheritance.
   A non-empty repo-local `.spec/role.md` supplies the development persona

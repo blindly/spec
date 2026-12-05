@@ -269,7 +269,7 @@ func cmdBootstrap(out, errOut io.Writer) error {
 	}
 
 	cfg := loadConfig(st.Root)
-	ag, aerr := resolveAgent(cfg)
+	ag, aerr := resolveAgentFor(cfg, designAgent)
 	if aerr != nil {
 		fmt.Fprintln(errOut, "warning:", aerr, "— falling back to heuristic bootstrap")
 	}
@@ -339,7 +339,7 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		return fmt.Errorf("no spec with id %s", id)
 	}
 	cfg := loadConfig(st.Root)
-	ag, err := resolveAgent(cfg)
+	ag, err := resolveAgentFor(cfg, designAgent)
 	if err != nil {
 		return err
 	}
@@ -514,25 +514,12 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			return fmt.Errorf("usage: spec config [init|edit|keys|suggest] [global|repo]")
 		}
 	}
-	st, err := mustStore()
-	if err != nil {
-		// outside a repo, show just the global config
-		fmt.Fprintf(out, "global config: %s\n", globalConfigPath())
-		fmt.Fprintln(out, loadConfig("").String())
-		return nil
-	}
+	st, _ := mustStore()
 	cfg := loadConfig(st.Root)
 	fmt.Fprintf(out, "global config: %s\n", globalConfigPath())
-	fmt.Fprintln(out, cfg.String())
-	ag, err := resolveAgent(cfg)
-	if err != nil {
-		fmt.Fprintln(out, "resolved agent: error:", err)
-	} else if ag != nil {
-		fmt.Fprintln(out, "resolved agent:", ag.name)
-	} else {
-		fmt.Fprintln(out, "resolved agent: none")
-	}
-	return nil
+	report, err := cfg.report()
+	fmt.Fprintln(out, report)
+	return err
 }
 
 func cmdImport(out, errOut io.Writer, file string) error {
@@ -1792,12 +1779,12 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	cfg := loadConfig(st.Root)
 	if !opts.Print {
 		var aerr error
-		ag, aerr = resolveAgent(cfg)
+		ag, aerr = resolveAgentFor(cfg, implementationAgent)
 		if aerr != nil {
 			return aerr
 		}
 		if ag == nil {
-			return fmt.Errorf("apply runs the configured LLM agent (none configured; set agent/agent_cmd in .spec/config.yml, or use --print to output the prompts)")
+			return fmt.Errorf("apply needs an LLM agent (set implementation_agent/implementation_agent_cmd or agent/agent_cmd, or use --print to output the prompts)")
 		}
 		// implicit scope starts agent runs nobody named — confirm first
 		if len(ids) == 0 && !opts.Yes {
@@ -1977,7 +1964,7 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	ag, aerr := resolveAgent(cfg)
+	ag, aerr := resolveAgentFor(cfg, designAgent)
 	if aerr != nil {
 		fmt.Fprintln(errOut, "warning:", aerr, "— falling back to heuristic draft")
 	}

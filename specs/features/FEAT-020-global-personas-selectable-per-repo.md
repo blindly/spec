@@ -44,14 +44,15 @@ Addresses: REQ-004
   effective role is injected into prompts via `repoContext` unchanged —
   only the source differs.
 - **`spec role`** prints the effective role plus a stderr note naming the
-  source when it comes from a persona. **`spec role refine`** refines the
+  source when it comes from a persona. **`spec role refine`** uses the design agent to refine the
   effective role and writes `.spec/role.md` — with a persona active this
   forks it into the project. **`spec role adopt`** copies the active
   persona into `.spec/role.md` verbatim (errors when a project role or no
   persona is in use).
 - **`spec persona`** lists personas (marking the active one) — personas
   are user-level, so list/view/new/edit/refine also run outside a
-  spec-managed repo; only `use` (which writes `.spec/config.yml`) needs
+  spec-managed repo. Persona refinement uses the design agent (FEAT-068).
+  Only `use` (which writes `.spec/config.yml`) needs
   one;
   `new`/`edit` manage files via the configured editor; `view [name]`
   cats a persona verbatim to stdout (default: the active persona);

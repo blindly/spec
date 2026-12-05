@@ -75,7 +75,7 @@ Addresses: REQ-009, REQ-004
   (values withheld — fetch with `spec fact get <key>` when needed)" —
   so the agent learns a credential exists and how to obtain it, without
   the value entering the prompt (and the transcripts/logs it lands in).
-- **`agent_env:` config allowlist.** New optional `config.yml` list.
+- **`agent_env:` base allowlist.** Optional `config.yml` list.
   Unset or empty: current behavior (agent inherits everything). When
   set, the agent subprocess receives only the listed entries plus the
   minimal set spec itself needs to run the CLI (`PATH`, `HOME`,
@@ -84,6 +84,11 @@ Addresses: REQ-009, REQ-004
   - `NAME=fact_key` — inject the value of secret fact `fact_key` as
     environment variable `NAME`; unknown keys fail the agent run with a
     clear error before the subprocess starts
+- **Class environment grants.** Design and implementation use just the
+  minimal environment when they select a class launch or explicitly set a
+  class environment. Class grant lists replace inherited grants and use
+  the same entry forms. An empty list or `null` grants only essentials
+  (FEAT-068).
 - **Leak detection in `spec check`.** WARN on: a secret-looking value
   committed in `facts.yml` (known token shapes — `ghp_`, `sk-`, `AKIA`,
   `-----BEGIN`, plus a high-entropy heuristic), and literal secret

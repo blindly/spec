@@ -127,7 +127,7 @@ Addresses: REQ-017
     creates in the library instead.
   - `edit <name>` — open the effective source in the editor (repo copy
     first, else library); `--library` forces the library file.
-  - `refine <name>` — improve a skill with the configured agent. Library
+  - `refine <name>` — improve a skill with the design agent (FEAT-068). Library
     skills are refined repo-blind into the library file (same contract
     as `spec persona refine`, adapted to keep valid SKILL.md
     frontmatter); repo skills get repo context like `spec role refine`.
