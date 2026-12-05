@@ -14,7 +14,7 @@ import (
 // diffs the installed copy against the resolved source. --library
 // instead diffs .spec/skills/<name> against the library entry — the
 // pre-push question.
-func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library bool, out io.Writer) error {
+func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library bool, globalScope bool, out io.Writer) error {
 	if library {
 		repoDir := repoSkillDir(st.Root, name)
 		libDir := librarySkillDir(name)
@@ -30,6 +30,9 @@ func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library b
 		return nil
 	}
 	src := resolveSkill(st, cfg, name)
+	if globalScope {
+		src = resolveGlobalSkill(name)
+	}
 	if src.kind == "" {
 		return fmt.Errorf("skill %q has no resolvable source", name)
 	}
@@ -42,7 +45,7 @@ func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library b
 		srcLabel = "(embedded)"
 	}
 	for _, t := range targets {
-		dst := filepath.Join(st.Root, t, name)
+		dst := joinTarget(st.Root, t, name)
 		status := skillInstallStatus(st.Root, dst, src, srcFiles)
 		if status == "current" || status == "missing" {
 			fmt.Fprintf(out, "%-8s %s\n", status, dst)

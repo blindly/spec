@@ -61,7 +61,11 @@ Addresses: REQ-003, REQ-017
 - **`spec skill diff <name>`** prints a unified diff between each
   installed copy and the resolved source — the "what would `--force`
   discard" question. Installs that are links to the right source
-  report `current`; missing ones report `missing`. With `--library` it
+  report `current`; missing ones report `missing`. Resolution and
+  target paths are scope-aware: global-scope skills diff the user-level
+  install paths (used as-is — absolute targets are never joined under
+  the repo root) against the library-canonical global resolution
+  (FEAT-026). With `--library` it
   diffs `.spec/skills/<name>` against the library entry instead — the
   pre-`push` question. The diff is computed in-process (line LCS with
   common prefix/suffix trimming, 3 lines of context) — no external

@@ -88,8 +88,13 @@ Addresses: REQ-017
   `.spec/skills/<name>` → `skills:` entry → library file. For `spec`,
   the order is `.spec/skills/spec` → the physical library copy → the
   embedded bootstrap fallback. A `.spec/skills/<name>` always shadows
-  the library — this is the fork, distinguished by path like
-  `.spec/role.md` shadows a persona. `sync` installs the *repo-scope*
+  the library *at repo scope* — this is the fork, distinguished by path
+  like `.spec/role.md` shadows a persona. Shadowing is repo-scope only:
+  global (user-level) installs resolve library-first — library entry,
+  or the embedded bootstrap for `spec` — because global sync has no repo
+  context and the library is the canonical published source. A globally
+  enabled name with no library entry is orphaned even when a repo-owned
+  copy exists in the current repo. `sync` installs the *repo-scope*
   resolved tree (repo `skills:` + `.spec/skills/` — FEAT-045 scope
   separation) into repo-target dirs; the global `spec` skill installs
   only through `--global` sync.

@@ -374,6 +374,21 @@ func resolveSkill(st Store, cfg Config, name string) skillSource {
 	return skillSource{}
 }
 
+// resolveGlobalSkill is the global-scope resolution: user-level installs
+// are always sourced from the library (or the embedded bootstrap for spec).
+// Repo-owned shadowing is repo-scope only — global sync has no repo
+// context, so the library is the canonical source at global scope, and a
+// same-named repo-owned skill must not rewrite the expectation.
+func resolveGlobalSkill(name string) skillSource {
+	if d := librarySkillDir(name); isDir(d) {
+		return skillSource{d, "library"}
+	}
+	if name == "spec" {
+		return skillSource{"", "built-in"}
+	}
+	return skillSource{}
+}
+
 // readableSkill resolves for view/edit/refine: .spec/skills → library →
 // built-in, ignoring skills: membership (a library skill needn't be
 // enabled to be read or refined).
@@ -671,8 +686,11 @@ func joinTarget(root, target, name string) string {
 
 // skillStatusLine describes one resolved skill across the target dirs.
 // scope is "repo" or "global" for skills: entries — which level enabled them.
-func skillStatusLine(st Store, cfg Config, targets []string, name, scope string, width int) (string, bool) {
+func skillStatusLine(st Store, cfg Config, targets []string, name, scope string, width int, globalScope bool) (string, bool) {
 	src := resolveSkill(st, cfg, name)
+	if globalScope {
+		src = resolveGlobalSkill(name)
+	}
 	label := src.kind
 	if src.kind == "repo" && contains(cfg.Skills, name) {
 		label = "repo (shadowed)"
@@ -758,6 +776,9 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 			continue
 		}
 		src := resolveSkill(st, cfg, name)
+		if globalSkill {
+			src = resolveGlobalSkill(name)
+		}
 		if src.kind == "" {
 			problems++
 			fmt.Fprintf(out, "FAIL  skill %s in skills: has no resolvable source\n", name)
@@ -1046,7 +1067,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 			if globalScope {
 				rowTargets = skillGlobalTargets()
 			}
-			line, ok := skillStatusLine(st, cfg, rowTargets, name, scope, w)
+			line, ok := skillStatusLine(st, cfg, rowTargets, name, scope, w, globalScope)
 			fmt.Fprintln(out, "  "+line)
 			if !ok {
 				bad++
@@ -1122,10 +1143,11 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		diffTargets := targets
 		repoSet := stringSet(configFileSkills(repoConfigPath(st.Root)))
 		globalSet := stringSet(configFileSkills(globalConfigPath()))
-		if skillUsesGlobalTargets(st, repoSet, globalSet, name) {
+		globalScope := skillUsesGlobalTargets(st, repoSet, globalSet, name)
+		if globalScope {
 			diffTargets = skillGlobalTargets()
 		}
-		return cmdSkillDiff(st, cfg, diffTargets, name, library, out)
+		return cmdSkillDiff(st, cfg, diffTargets, name, library, globalScope, out)
 	case "view":
 		src := readableSkill(st, name)
 		if src.kind == "" {
@@ -1982,9 +2004,11 @@ func cmdSkillGlobal(out, errOut io.Writer, sub, name string, force, quiet bool) 
 		}
 	}
 	for _, name := range names {
-		src := skillSource{"", "built-in"}
-		if isDir(librarySkillDir(name)) {
-			src = skillSource{librarySkillDir(name), "library"}
+		src := resolveGlobalSkill(name)
+		if src.kind == "" {
+			bad++
+			fmt.Fprintf(out, "%-8s %s (in global skills: but no library entry)\n", "orphaned", name)
+			continue
 		}
 		srcFiles, err := skillFiles(src.dir)
 		if err != nil {

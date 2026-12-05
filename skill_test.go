@@ -1626,3 +1626,62 @@ func TestSpecSkillLibraryListsSpecOnceGlobal(t *testing.T) {
 		t.Fatalf("spec rows = %d, want 1:\n%s", count, out.String())
 	}
 }
+
+// TASK-010: global sync installs library-source links for globally-enabled
+// skills; check --global inside a repo with a same-named repo-owned skill
+// must accept that state — the library is canonical at global scope, and
+// repo shadowing applies only to repo-scope installs.
+func TestGlobalSyncCheckAgreeForRepoShadowedSkill(t *testing.T) {
+	st := setupRepo(t)
+	writeRepoSkill(t, st, "orbitskill", simpleSkill("orbitskill", "repo version"))
+	writeLibrarySkill(t, "orbitskill", simpleSkill("orbitskill", "library version"))
+	writeGlobalConfig(t, "agent: claude\nskills: [orbitskill]\n")
+
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	home, _ := os.UserHomeDir()
+	dst := filepath.Join(home, ".claude", "skills", "orbitskill")
+	tg, err := os.Readlink(dst)
+	if err != nil {
+		t.Fatalf("global install is not a symlink: %v", err)
+	}
+	if tg != librarySkillDir("orbitskill") {
+		t.Fatalf("global install links to %q, want library %q", tg, librarySkillDir("orbitskill"))
+	}
+
+	// the loop: before the fix, check --global rejected exactly the state
+	// sync --global just wrote (it expected a link to the repo-owned source)
+	var out bytes.Buffer
+	if err := cmdCheckScoped(&out, io.Discard, checkGlobal); err != nil {
+		t.Fatalf("check --global rejects the state sync --global wrote: %v\n%s", err, out.String())
+	}
+}
+
+// TASK-010: spec skill diff of a global-scope skill must examine the real
+// absolute install paths — filepath.Join(root, abs) silently prepends the
+// repo root in Go, producing <repo>/home/... nonsense paths.
+func TestSkillDiffGlobalScopePaths(t *testing.T) {
+	st := setupRepo(t)
+	writeRepoSkill(t, st, "orbitskill", simpleSkill("orbitskill", "repo version"))
+	writeLibrarySkill(t, "orbitskill", simpleSkill("orbitskill", "library version"))
+	writeGlobalConfig(t, "agent: claude\nskills: [orbitskill]\n")
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := cmdSkill(&out, io.Discard, []string{"diff", "orbitskill"}); err != nil {
+		t.Fatal(err)
+	}
+	home, _ := os.UserHomeDir()
+	want := filepath.Join(home, ".claude", "skills", "orbitskill")
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("diff output missing correct target %s:\n%s", want, out.String())
+	}
+	if mangled := filepath.Join(st.Root, want); strings.Contains(out.String(), mangled) {
+		t.Fatalf("diff output contains root-prepended mangled path %s:\n%s", mangled, out.String())
+	}
+	if !strings.Contains(out.String(), "current") {
+		t.Fatalf("diff should report current for the installed state:\n%s", out.String())
+	}
+}

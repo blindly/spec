@@ -31,7 +31,12 @@ harnesses actually read:
    installs `{spec}` ∪ global `skills:` into user dirs. The managed spec
    skill and globally-enabled skills no longer duplicate into every repo —
    harnesses merge user-level and repo-level skill dirs, so the copy in
-   `~/` is already visible from any repo.
+   `~/` is already visible from any repo. Resolution is scope-dependent:
+   repo-owned `.spec/skills/<name>` shadowing applies to repo-scope
+   installs only, while user-level installs resolve library-first (the
+   library is canonical at global scope — global sync has no repo
+   context), so a same-named repo-owned skill never rewrites the
+   expectation for a user-level install.
 
 ## Design
 

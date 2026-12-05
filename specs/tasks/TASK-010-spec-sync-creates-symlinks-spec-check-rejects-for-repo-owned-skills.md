@@ -2,7 +2,7 @@
 created: 2026-12-05
 id: TASK-010
 kind: bug
-status: draft
+status: implemented
 title: spec sync creates symlinks spec check rejects for repo-owned skills
 type: task
 ---
@@ -49,12 +49,33 @@ specs only if the canonical link form itself changes.
 
 ## Acceptance Criteria
 
-- [ ] `spec sync` followed by `spec check` passes for repo-owned skills
+- [x] `spec sync` followed by `spec check` passes for repo-owned skills
       at every install target (repo-internal relative links and
       user-level absolute links).
-- [ ] Regression test reproduces the original unsatisfiable loop and
+- [x] Regression test reproduces the original unsatisfiable loop and
       passes after the fix.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Root cause was twofold: (1) scope confusion — repo-scope resolution
+(`.spec/skills/<name>` shadows the library) was applied to user-level
+installs, but global sync installs library-source links because it has no
+repo context, so check inside a repo with a same-named repo-owned skill
+expected a link sync could never write; (2) `spec skill diff` joined
+absolute global target paths under the repo root (`filepath.Join` does not
+discard the root for absolute tails in Go), examining nonsense paths.
+
+Fixed by introducing `resolveGlobalSkill` — library-first resolution with
+the embedded bootstrap fallback for `spec` only — and using it for
+global-scope rows in `spec check`, the `spec skill` listing/check,
+`spec skill diff`, and `cmdSkillGlobal` itself. Global orphaned entries
+(in global `skills:` with no library entry) no longer fall back to
+installing embedded spec content under the wrong name; they report
+orphaned. `spec skill diff` now resolves install paths through
+`joinTarget`/`targetDir`, which honors absolute targets. Living specs
+FEAT-026/FEAT-045/FEAT-033 updated: shadowing is repo-scope only, the
+library is canonical at global scope. Regression tests:
+`TestGlobalSyncCheckAgreeForRepoShadowedSkill` (the unsatisfiable loop)
+and `TestSkillDiffGlobalScopePaths` (the path join bug). Verified
+end-to-end in the real orbit repo: old binary reported 4 relink failures,
+fixed binary passes `spec check` and shows correct diff paths.
