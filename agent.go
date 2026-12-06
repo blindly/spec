@@ -41,6 +41,7 @@ var knownAdapters = map[string][]string{
 	"amp":      {"amp", "-x", "{prompt}"},
 	"cline":    {"cline", "{prompt}"},
 	"vibe":     {"vibe", "--auto-approve", "--prompt-file", "{prompt-file}"},
+	"freehand": {"freehand", "-p", "-"},
 }
 
 // resolveAgent picks an agent per config. Returns (nil, nil) when no agent is
@@ -86,7 +87,7 @@ func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
 	}
 	argv, ok := knownAdapters[s.name]
 	if !ok {
-		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe)", s.launch.source(), s.name)
+		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe, freehand)", s.launch.source(), s.name)
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
 		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.launch.source(), s.name, argv[0])

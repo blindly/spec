@@ -79,9 +79,11 @@ Addresses: REQ-017
   Install targets are additive (FEAT-045): the configured `agent:`'s
   skill dir + `skill_agents:` dirs + `skill_targets:` raw dirs, from a
   built-in agent→dir table (`claude` → `.claude/skills`, `devin` →
-  `.devin/skills`, `codex` → `.agents/skills`; agents without a known
-  skill dir contribute none and warn). When all three are empty the
-  defaults apply (`.agents/skills` + `.devin/skills` + `.claude/skills`).
+  `.devin/skills`, `codex`/`freehand` → `.agents/skills` at repo scope;
+  user-level mappings are separate built-ins, notably `devin` →
+  `~/.config/devin/skills` and `freehand` → `~/.freehand/skills`; agents
+  without a known skill dir contribute none and warn). When all three
+  are empty the defaults apply (`.agents/skills` + `.devin/skills` + `.claude/skills`).
   `skill_agents:` names harnesses so users never write dir paths for
   known agents; repo `skill_agents:` replaces the global list.
 - **Resolution.** For ordinary library skills, first source wins:

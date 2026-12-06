@@ -67,8 +67,8 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
     --prod`; vercel.json → `vercel --prod`; wrangler.toml → `wrangler
     deploy`; compose/production manifests are left to the user.
   - **Agent** — first of the known agent names found on PATH
-    (claude, devin, gemini, codex, aider, opencode, amp, cline, vibe) →
-    `agent: <name>`.
+    (claude, devin, gemini, codex, aider, opencode, amp, cline, vibe,
+    freehand) → `agent: <name>`.
   - **Release** — `release: true` only when a VERSION file coexists with
     actual release machinery: a `release*` workflow, workflow content
     with GOOS/GOARCH cross-compile or goreleaser/gh-release steps, a

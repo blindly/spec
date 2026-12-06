@@ -75,7 +75,7 @@ func suggestConfig(root string) []suggestion {
 			out = append(out, suggestion{key, "[" + strings.Join(cmds, ", ") + "]", strings.Join(reasons[key], ", ")})
 		}
 	}
-	for _, name := range []string{"claude", "devin", "gemini", "codex", "aider", "opencode", "amp", "cline", "vibe"} {
+	for _, name := range []string{"claude", "devin", "gemini", "codex", "aider", "opencode", "amp", "cline", "vibe", "freehand"} {
 		if _, err := exec.LookPath(name); err == nil {
 			out = append(out, suggestion{"agent", name, name + " on PATH"})
 			break

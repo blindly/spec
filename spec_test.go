@@ -450,6 +450,63 @@ func TestAdapterPromptChannels(t *testing.T) {
 	}
 }
 
+// Freehand's documented headless stdin mode is `-p -`. Keeping no prompt
+// placeholder in the adapter makes spec deliver every prompt on stdin.
+func TestFreehandAdapterUsesHeadlessStdin(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake freehand")
+	}
+	argv := knownAdapters["freehand"]
+	if len(argv) != 3 || argv[0] != "freehand" || argv[1] != "-p" || argv[2] != "-" {
+		t.Fatalf("freehand adapter argv = %v", argv)
+	}
+	for _, arg := range argv {
+		if strings.Contains(arg, "{prompt}") || strings.Contains(arg, "{prompt-file}") {
+			t.Fatalf("freehand adapter must use stdin, not prompt substitution: %v", argv)
+		}
+	}
+	if _, err := resolveAgent(Config{Agent: "nosuchagent"}); err == nil || !strings.Contains(err.Error(), "freehand") {
+		t.Fatalf("unknown-agent error should name freehand: %v", err)
+	}
+
+	bin := t.TempDir()
+	fake := filepath.Join(bin, "freehand")
+	script := "#!/bin/sh\n[ \"$1\" = -p ] && [ \"$2\" = - ] || exit 2\ncat\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ag, err := resolveAgent(Config{Agent: "freehand"})
+	if err != nil || ag == nil {
+		t.Fatalf("resolve freehand: %v", err)
+	}
+	out, err := ag.run("prompt on stdin", t.TempDir(), 10)
+	if err != nil || out != "prompt on stdin" {
+		t.Fatalf("freehand stdin delivery: out=%q err=%v", out, err)
+	}
+}
+
+func TestFreehandAdapterDocumentedInConfigAndHelp(t *testing.T) {
+	for name, text := range map[string]string{
+		"usage":           usage,
+		"global template": globalConfigTemplate,
+		"repo template":   repoConfigTemplate,
+	} {
+		if !strings.Contains(text, "freehand") {
+			t.Fatalf("%s does not document freehand", name)
+		}
+	}
+	found := false
+	for _, k := range configKeys {
+		if k.name == "agent" {
+			found = strings.Contains(k.doc, "freehand")
+		}
+	}
+	if !found {
+		t.Fatal("agent config key does not document freehand")
+	}
+}
+
 func TestList(t *testing.T) {
 	st := setupRepo(t)
 	if _, err := st.Create("feature", "Alpha", "# Alpha\n", nil); err != nil {

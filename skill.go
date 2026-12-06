@@ -25,17 +25,19 @@ import (
 // agentSkillDirs maps agent names to their repo-level skill dir; agents not
 // listed have no known skill-dir convention.
 var agentSkillDirs = map[string]string{
-	"claude": ".claude/skills",
-	"devin":  ".devin/skills",
-	"codex":  ".agents/skills",
+	"claude":   ".claude/skills",
+	"devin":    ".devin/skills",
+	"codex":    ".agents/skills",
+	"freehand": ".agents/skills",
 }
 
 // agentGlobalSkillDirs maps agent names to their user-level skill dir
 // relative to the home directory.
 var agentGlobalSkillDirs = map[string]string{
-	"claude": ".claude/skills",
-	"devin":  filepath.Join(".config", "devin", "skills"),
-	"codex":  filepath.Join(".agents", "skills"),
+	"claude":   ".claude/skills",
+	"devin":    filepath.Join(".config", "devin", "skills"),
+	"codex":    filepath.Join(".agents", "skills"),
+	"freehand": filepath.Join(".freehand", "skills"),
 }
 
 var defaultSkillTargets = []string{".agents/skills", ".devin/skills", ".claude/skills"}

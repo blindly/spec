@@ -157,6 +157,29 @@ func TestSuggestConfigAgentOnPath(t *testing.T) {
 	}
 }
 
+func TestSuggestConfigFreehandOnPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("executable-bit path shadowing")
+	}
+	dir := t.TempDir()
+	bin := quietPATH(t)
+	// Shadow every earlier adapter as non-executable so a machine-installed
+	// harness later in PATH cannot win the ordered probe before freehand.
+	for _, name := range []string{"claude", "devin", "gemini", "codex", "aider", "opencode", "amp", "cline", "vibe"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(`not executable`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bin, "freehand"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	got := suggestConfig(dir)
+	if s := findSug(got, "agent"); s == nil || s.value != "freehand" {
+		t.Fatalf("agent: %+v", s)
+	}
+}
+
 func TestSuggestApply(t *testing.T) {
 	quietPATH(t)
 	st := setupRepo(t)

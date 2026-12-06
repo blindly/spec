@@ -170,7 +170,7 @@ your agent once globally and only override per repo when needed.
 `.spec/config.yml` (repo) / `~/.config/spec/config.yml` (global):
 
 ```yaml
-agent: claude          # none | claude | devin | gemini | codex | aider | opencode | amp | cline | vibe
+agent: claude          # none | claude | devin | gemini | codex | aider | opencode | amp | cline | vibe | freehand
 agent_cmd: "mycli --flag {prompt}"   # custom command; {prompt} = prompt arg,
                                      # omitted = prompt on stdin
 agent_env: []          # e.g. [LANG, API_TOKEN=deploy_token]
@@ -198,6 +198,17 @@ useful for custom wrappers. `agent_cmd` and `verify:` commands are split
 into arguments with shell-style quoting (`'a b'`, `"a b"`, `a\ b`) but never
 run through a shell. `statuses` controls the valid status list used
 by `spec validate`, the web editor dropdown, and `spec roadmap` ordering.
+
+The `freehand` adapter runs `freehand -p -`, with the prompt on stdin.
+When configured, repo skill sync uses `.agents/skills` and global skill sync
+uses `~/.freehand/skills`. Freehand is unsandboxed: commands run with the
+user's permissions; use it only in trusted repositories or isolated
+environments. Freehand also gates automatic repo instructions and project
+skills behind its own per-repository trust setting; headless runs in a
+repository not yet trusted in Freehand do not automatically load `AGENTS.md`
+or `.agents/skills`. Spec never edits that trust database — start Freehand
+interactively once and trust the repository when that automatic context is
+wanted.
 
 An unset or empty `agent_env:` list lets agents inherit the whole environment.
 A nonempty list grants the essentials (`PATH`, `HOME`, `TMPDIR`, and platform

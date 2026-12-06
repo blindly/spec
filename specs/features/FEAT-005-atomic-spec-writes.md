@@ -35,7 +35,9 @@ Addresses: REQ-006
   the existing `replaceFile` (which already handles Windows). Remove the
   temp file on any error.
 - Use it wherever an existing file is rewritten:
-  - `spec refine` (commands.go)
+  - `spec refine` (commands.go), when the CLI writes a returned Markdown
+    body. The atomic write guarantee applies to that write. The agent
+    process can also make its own edits in the repository.
   - `spec role refine` (role.go), including newly drafted roles
   - `spec bootstrap` when it updates an existing spec (commands.go)
   - `setFactIn` and `unsetFactIn` for public and secret facts (facts.go)

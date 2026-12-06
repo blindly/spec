@@ -484,11 +484,15 @@ var usage = func() string {
 	}
 	b.WriteString(`
 Agent configuration lives in .spec/config.yml:
-  agent: none|claude|devin|gemini|codex|aider|opencode|amp|cline|vibe   (default: none)
+  agent: none|claude|devin|gemini|codex|aider|opencode|amp|cline|vibe|freehand   (default: none)
   agent_cmd: "mycli --flag {prompt}" # {prompt} = prompt arg · {prompt-file} = temp file
   agent_env: [LANG, API_TOKEN=deploy_token] # empty inherits the environment
                                        holding the prompt · absent = prompt via stdin
   agent_timeout: 3600                 # seconds
+
+The freehand adapter runs freehand -p -. Freehand is unsandboxed; run it
+only in trusted or isolated environments. Headless runs in repositories not
+yet trusted in Freehand omit automatic AGENTS.md and project-skill injection.
 `)
 	return b.String()
 }()

@@ -226,7 +226,7 @@ func listSetter(get func(*Config) *[]string) func(*Config, string) {
 }
 
 var configKeys = []configKey{
-	{"agent", "global+repo", false, "agent adapter — none|claude|devin|gemini|codex|aider|opencode|amp|cline|vibe",
+	{"agent", "global+repo", false, "agent adapter — none|claude|devin|gemini|codex|aider|opencode|amp|cline|vibe|freehand",
 		func(c *Config, v string) { c.Agent = strings.Trim(v, `"'`) }},
 	{"agent_cmd", "global+repo", false, "custom agent argv — {prompt}=arg, {prompt-file}=temp file, absent=stdin",
 		func(c *Config, v string) { c.AgentCmd = unquote(v) }},
@@ -349,7 +349,7 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # Repo-level .spec/config.yml overrides these per-key.
 
 # Base agent (opt-in; none disables the named base adapter)
-# agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe
+# agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe | freehand
 # agent_cmd: mycli --flag {prompt}   # {prompt} = prompt arg; {prompt-file} = temp file; absent = stdin
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds
@@ -415,7 +415,7 @@ const repoConfigTemplate = `version: 1
 # any key here wins over the same key there.
 
 # Base agent (opt-in; none disables the named base adapter)
-# agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe
+# agent: claude        # claude | devin | gemini | codex | aider | opencode | amp | cline | vibe | freehand
 # agent_cmd: mycli --flag {prompt}   # {prompt} = prompt arg; {prompt-file} = temp file; absent = stdin
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds

@@ -1465,6 +1465,26 @@ func TestSkillCodexTargets(t *testing.T) {
 	}
 }
 
+// FEAT-071: freehand uses the shared repo skill dir but its own user dir.
+func TestSkillFreehandTargets(t *testing.T) {
+	setupRepo(t)
+	home := t.TempDir()
+	setHome(t, home)
+	writeGlobalConfig(t, "agent: freehand\nskill_agents: [freehand]\n")
+	cfg := loadConfig(".")
+	if got := skillTargets(cfg); len(got) != 1 || got[0] != ".agents/skills" {
+		t.Fatalf("agent: freehand → repo targets %v", got)
+	}
+	if u := unknownSkillAgents(cfg); len(u) != 0 {
+		t.Fatalf("freehand should be a known skill agent: %v", u)
+	}
+	got := skillGlobalTargets()
+	want := filepath.Join(home, ".freehand", "skills")
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("agent: freehand → global targets %v, want [%s]", got, want)
+	}
+}
+
 // FEAT-045: a skill_agents entry with no known dir warns, doesn't fail.
 func TestSkillAgentsUnknownWarns(t *testing.T) {
 	st := setupRepo(t)

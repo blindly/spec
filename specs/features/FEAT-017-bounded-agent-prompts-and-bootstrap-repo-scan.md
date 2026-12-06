@@ -44,6 +44,9 @@ Addresses: REQ-004
   (`--prompt-file`) adapters use it (`devin --print` errors when no
   prompt arrives, so the stdin fallback would reach it empty).
   Custom commands in base and per-operation configuration may use it too.
+- Some adapters are stdin-native rather than fallback cases: `freehand`
+  is invoked as `freehand -p -` with no prompt placeholder, so prompts of
+  every size use stdin by design (FEAT-071).
 - Adapters whose prompt is a positional argument or a boolean flag
   (claude, codex, opencode, cline, amp) fall back to stdin cleanly on
   overflow — those CLIs all read a piped prompt. `gemini` fuses the flag
