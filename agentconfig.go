@@ -280,10 +280,7 @@ func (c Config) describeAgentSettings(class agentClass) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	prefix := "agent"
-	if class != baseAgent {
-		prefix = string(class) + "_agent"
-	}
+	prefix := "agents." + structuredClassName(class)
 	name, command := s.name, "none"
 	if s.launch.isNull() {
 		name += " (reset by null)"
@@ -317,11 +314,7 @@ func (c Config) describeAgentSettings(class agentClass) (string, error) {
 	if s.reset.key != "" {
 		reset = fmt.Sprintf("%s: class settings reset by null\n", s.reset.source())
 	}
-	structuredPrefix := "agents.base"
-	if class != baseAgent {
-		structuredPrefix = "agents." + string(class)
-	}
-	return fmt.Sprintf("%s%s: %s (%s)\n%s_cmd: %s\n%s_env: %s (%s)\n%s_timeout: %ds (%s)\n%s.model: %s\n%s.effort: %s\n",
+	return fmt.Sprintf("%s%s.harness: %s (%s)\n%s.cmd: %s\n%s.env: %s (%s)\n%s.timeout: %ds (%s)\n%s.model: %s\n%s.effort: %s\n",
 		reset, prefix, name, s.launch.source(), prefix, command, prefix, env, s.environment.source(), prefix, s.timeout, timeout,
-		structuredPrefix, describeStructuredAgentOption(s.model, s.modelSetting), structuredPrefix, describeStructuredAgentOption(s.effort, s.effortSetting)), nil
+		prefix, describeStructuredAgentOption(s.model, s.modelSetting), prefix, describeStructuredAgentOption(s.effort, s.effortSetting)), nil
 }

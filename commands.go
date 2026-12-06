@@ -560,7 +560,7 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			}
 			fmt.Fprintf(out, "%-*s %-11s %s\n", width, "key", "scope", "description")
 			for _, k := range configKeys {
-				fmt.Fprintf(out, "%-*s %-11s %s\n", width, k.name, k.scope, k.doc)
+				fmt.Fprintf(out, "%-*s %-11s %s\n", width, k.name, k.scope, k.description())
 			}
 			return nil
 		case "suggest":

@@ -87,30 +87,138 @@ func TestAgentClassConfigErrors(t *testing.T) {
 }
 
 func TestAgentClassConfigReporting(t *testing.T) {
-	st := setupRepo(t)
-	writeAgentConfigs(t, st, "design_agent: null\nimplementation_agent_env: [TOKEN=hidden_secret_key]\nimplementation_agent_timeout: null\n",
-		"agent_cmd: base_command_contents\nagent_env: [PUBLIC]\nagent_timeout: 23\ndesign_agent_cmd: design_command_contents\nimplementation_agent_cmd: implementation_command_contents\n")
-	t.Setenv("TOKEN", "hidden_token_value")
-	var out bytes.Buffer
-	if err := cmdConfig(&out, io.Discard, nil); err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		"agent_env: minimal + [PUBLIC] (" + globalConfigPath() + " (agent_env))",
-		"design_agent_timeout: 23s (" + globalConfigPath() + " (agent_timeout))",
-		repoConfigPath(st.Root) + " (design_agent): class settings reset by null",
-		"implementation_agent: custom command (" + globalConfigPath() + " (implementation_agent_cmd))",
-		"implementation_agent_env: minimal + [TOKEN] (" + repoConfigPath(st.Root) + " (implementation_agent_env))",
-		"implementation_agent_timeout: 3600s (built-in default; reset by null at " + repoConfigPath(st.Root) + " (implementation_agent_timeout))",
+	for _, tc := range []struct{ name, repo, global, want string }{
+		{
+			name: "flat",
+			repo: `design_agent: null
+implementation_agent_env: [TOKEN=hidden_secret_key]
+implementation_agent_timeout: null
+`,
+			global: `agent_cmd: base_command_contents
+agent_env: [PUBLIC]
+agent_timeout: 23
+design_agent_cmd: design_command_contents
+implementation_agent_cmd: implementation_command_contents
+`,
+			want: `agents.base.harness: custom command ($global (agent_cmd))
+agents.base.cmd: configured ($global (agent_cmd))
+agents.base.env: minimal + [PUBLIC] ($global (agent_env))
+agents.base.timeout: 23s ($global (agent_timeout))
+agents.base.model: none (built-in default)
+agents.base.effort: none (built-in default)
+$repo (design_agent): class settings reset by null
+agents.design.harness: custom command ($global (agent_cmd))
+agents.design.cmd: configured ($global (agent_cmd))
+agents.design.env: minimal + [PUBLIC] ($global (agent_env))
+agents.design.timeout: 23s ($global (agent_timeout))
+agents.design.model: none (built-in default)
+agents.design.effort: none (built-in default)
+agents.implementation.harness: custom command ($global (implementation_agent_cmd))
+agents.implementation.cmd: configured ($global (implementation_agent_cmd))
+agents.implementation.env: minimal + [TOKEN] ($repo (implementation_agent_env))
+agents.implementation.timeout: 3600s (built-in default; reset by null at $repo (implementation_agent_timeout))
+agents.implementation.model: none (built-in default)
+agents.implementation.effort: none (built-in default)`,
+		},
+		{
+			name: "structured",
+			repo: `agents:
+  design:
+    model: design-model
+  implementation:
+    cmd: structured_command_contents
+    env: null
+    timeout: 42
+    model: null
+    effort: null
+`,
+			global: `agents:
+  base:
+    harness: freehand
+    env: [PUBLIC]
+    model: base-model
+    effort: high
+`,
+			want: `agents.base.harness: freehand ($global:3 (agents.base.harness))
+agents.base.cmd: none
+agents.base.env: minimal + [PUBLIC] ($global:4 (agents.base.env))
+agents.base.timeout: 3600s (built-in default)
+agents.base.model: base-model ($global:5 (agents.base.model))
+agents.base.effort: high ($global:6 (agents.base.effort))
+agents.design.harness: freehand ($global:3 (agents.base.harness))
+agents.design.cmd: none
+agents.design.env: minimal + [PUBLIC] ($global:4 (agents.base.env))
+agents.design.timeout: 3600s (built-in default)
+agents.design.model: design-model ($repo:3 (agents.design.model))
+agents.design.effort: high ($global:6 (agents.base.effort))
+agents.implementation.harness: custom command ($repo:5 (agents.implementation.cmd))
+agents.implementation.cmd: configured ($repo:5 (agents.implementation.cmd))
+agents.implementation.env: minimal (reset by null) ($repo:6 (agents.implementation.env))
+agents.implementation.timeout: 42s ($repo:7 (agents.implementation.timeout))
+agents.implementation.model: none (reset by null at $repo:8 (agents.implementation.model))
+agents.implementation.effort: none (reset by null at $repo:9 (agents.implementation.effort))`,
+		},
+		{
+			name: "mixed",
+			repo: `agent_timeout: 48
+agents:
+  base:
+    harness: freehand
+  design:
+    harness: null
+`,
+			global: `agent: codex
+agents:
+  base:
+    timeout: 51
+    model: shared-model
+    effort: medium
+  design:
+    harness: codex
+`,
+			want: `agents.base.harness: freehand ($repo:4 (agents.base.harness))
+agents.base.cmd: none
+agents.base.env: inherit all (built-in default)
+agents.base.timeout: 48s ($repo (agent_timeout))
+agents.base.model: shared-model ($global:5 (agents.base.model))
+agents.base.effort: medium ($global:6 (agents.base.effort))
+$repo:6 (agents.design.harness): class settings reset by null
+agents.design.harness: freehand ($repo:4 (agents.base.harness))
+agents.design.cmd: none
+agents.design.env: inherit all (built-in default)
+agents.design.timeout: 48s ($repo (agent_timeout))
+agents.design.model: shared-model ($global:5 (agents.base.model))
+agents.design.effort: medium ($global:6 (agents.base.effort))
+agents.implementation.harness: freehand ($repo:4 (agents.base.harness))
+agents.implementation.cmd: none
+agents.implementation.env: inherit all (built-in default)
+agents.implementation.timeout: 48s ($repo (agent_timeout))
+agents.implementation.model: shared-model ($global:5 (agents.base.model))
+agents.implementation.effort: medium ($global:6 (agents.base.effort))`,
+		},
 	} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("missing %q in config output:\n%s", want, &out)
-		}
-	}
-	for _, secret := range []string{"base_command_contents", "design_command_contents", "implementation_command_contents", "hidden_token_value", "hidden_secret_key"} {
-		if strings.Contains(out.String(), secret) {
-			t.Errorf("config printed %q", secret)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			st := setupRepo(t)
+			writeAgentConfigs(t, st, tc.repo, tc.global)
+			t.Setenv("TOKEN", "hidden_token_value")
+			var out bytes.Buffer
+			if err := cmdConfig(&out, io.Discard, nil); err != nil {
+				t.Fatal(err)
+			}
+			// Compare the entire agent section, including reset notices, to catch
+			// extra rows (such as legacy labels) as well as missing or wrong rows.
+			_, body, _ := strings.Cut(out.String(), "\n") // skip the global config header
+			got, _, found := strings.Cut(body, "\nweb_host:")
+			want := strings.NewReplacer("$repo", repoConfigPath(st.Root), "$global", globalConfigPath()).Replace(tc.want)
+			if !found || got != want {
+				t.Errorf("agent report:\n%s\n\nwant:\n%s", got, want)
+			}
+			for _, secret := range []string{"base_command_contents", "design_command_contents", "implementation_command_contents", "structured_command_contents", "hidden_token_value", "hidden_secret_key"} {
+				if strings.Contains(out.String(), secret) {
+					t.Errorf("config printed %q", secret)
+				}
+			}
+		})
 	}
 }
 
@@ -179,9 +287,9 @@ agent_timeout: 7
 			if err := cmdConfig(&report, io.Discard, nil); err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"design_agent: claude", "design_agent_env: minimal", "design_agent_timeout: 5s",
-				"implementation_agent: custom command", "implementation_agent_env: minimal + [FAKE_IMPLEMENT, FAKE_WRITE, TOKEN]", "implementation_agent_timeout: 6s",
-				"agent_env: minimal + [BASE_ONLY]", "agent_timeout: 7s"} {
+			for _, want := range []string{"agents.design.harness: claude", "agents.design.env: minimal", "agents.design.timeout: 5s",
+				"agents.implementation.harness: custom command", "agents.implementation.env: minimal + [FAKE_IMPLEMENT, FAKE_WRITE, TOKEN]", "agents.implementation.timeout: 6s",
+				"agents.base.env: minimal + [BASE_ONLY]", "agents.base.timeout: 7s"} {
 				if !strings.Contains(report.String(), want) {
 					t.Errorf("missing %q in report", want)
 				}
@@ -263,13 +371,6 @@ agents:
 	}
 	if imp.launch.key != "agents.implementation.harness" || imp.modelSetting.key != "agents.implementation.model" || imp.effortSetting.key != "agents.base.effort" {
 		t.Fatalf("structured sources: launch=%q model=%q effort=%q", imp.launch.key, imp.modelSetting.key, imp.effortSetting.key)
-	}
-	report, err := cfg.describeAgentSettings(implementationAgent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(report, "agents.implementation.model: repo-model (") || !strings.Contains(report, "(agents.implementation.model))") {
-		t.Fatalf("config report omits structured model source:\n%s", report)
 	}
 	design, err := cfg.agentSettings(designAgent)
 	if err != nil {

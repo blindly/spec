@@ -54,7 +54,12 @@ class launch checks the repository base pair before the global base pair.
 
 **Harness behavior.** Named agents retain their adapter defaults except where the resolved environment, timeout, model, or effort settings apply. Users can supply model flags in a custom command, grant access to harness-supported environment variables, or use the structured `agents:` overlay from FEAT-072. The harness interprets its own model and effort settings; custom commands remain responsible for their complete launch flags.
 
-**Configuration reporting.** `spec config` reports the effective launch, environment grants, timeout, model, and effort for base, design, and implementation. For each setting, show the winning file and key or identify the built-in default. Show when an explicit `null` caused a reset. Report environment variable names without their values, and identify custom commands by source without printing their contents.
+**Configuration reporting.** `spec config` reports `harness`, `cmd`, `env`,
+`timeout`, `model`, and `effort` under canonical `agents.<class>` labels for
+base, design, and implementation (FEAT-073). Source annotations identify the
+actual winning file and input key or the built-in default. The report shows
+explicit `null` resets and environment variable names without values, and
+identifies custom commands by source without printing their contents.
 
 ## Acceptance Criteria
 

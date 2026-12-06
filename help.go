@@ -455,7 +455,15 @@ var commandDocs = []commandDoc{
   spec config suggest [--apply]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends
-                                       missing keys to .spec/config.yml`},
+                                       missing keys to .spec/config.yml
+
+  Agent settings are reported under dotted paths, e.g. agents.base.harness.
+  Write nested YAML rather than a literal dotted key:
+    agents:
+      base:
+        harness: freehand
+  The legacy flat key agent: freehand is also accepted. The report's source
+  annotation shows which input was used. See spec config keys for mappings.`},
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface — prints ephemeral Basic Auth credentials
                                        (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
@@ -494,7 +502,7 @@ The freehand adapter runs freehand -p -. Freehand is unsandboxed; run it
 only in trusted or isolated environments. Headless runs in repositories not
 yet trusted in Freehand omit automatic AGENTS.md and project-skill injection.
 
-Optional structured overlay (flat keys remain valid):
+Optional nested agents input (legacy flat keys above remain valid):
   agents:
     design:
       model: gpt-6.1-terra

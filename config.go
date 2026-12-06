@@ -436,6 +436,19 @@ type configKey struct {
 	set      func(*Config, string) // nil = documented here, applied elsewhere
 }
 
+func (k configKey) description() string {
+	if !strings.HasPrefix(k.name, "agents.") {
+		return k.doc
+	}
+	doc := k.doc + "; report path; write nested " + strings.ReplaceAll(k.name, ".", " > ")
+	for _, alias := range structuredAgentAliases {
+		if alias.canonical == k.name {
+			return doc + " (legacy flat key: " + alias.legacy + ")"
+		}
+	}
+	return doc
+}
+
 func truthy(v string) bool { return v == "true" || v == "yes" || v == "1" || v == "on" }
 func notFalsey(v string) bool {
 	return v != "false" && v != "no" && v != "0" && v != "off"

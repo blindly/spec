@@ -233,8 +233,21 @@ equivalents. `model` and `effort` fall back from an operation group to
 named harness. Freehand supports `model` and `effort`; Codex supports
 `model` only. Custom commands must carry their own flags, so an effective
 structured option reaching one is a configuration error rather than being
-silently ignored. `spec config keys` lists the canonical dotted paths, and
-`spec config` reports the winning source.
+silently ignored.
+
+`spec config` uses canonical dotted labels for all six settings in each
+class, regardless of the input spelling. The source annotation shows the
+winning input key and, for nested fields, its line number when known:
+
+```text
+agents.implementation.harness: freehand (/repo/.spec/config.yml (agent))
+agents.implementation.model: gpt-6.2-sol (/repo/.spec/config.yml:8 (agents.implementation.model))
+```
+
+Dotted labels are report paths, not literal YAML keys. Use nested `agents:`
+fields as above, or keep using legacy flat keys such as `agent` and
+`implementation_agent_cmd`. `spec config keys` documents the nested input
+paths and accepted flat equivalents.
 
 An unset or empty `agent_env:` list lets agents inherit the whole environment.
 A nonempty list grants the essentials (`PATH`, `HOME`, `TMPDIR`, and platform

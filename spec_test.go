@@ -29,21 +29,56 @@ func TestEveryDocumentedCommandDispatches(t *testing.T) {
 	}
 }
 
-// spec config keys lists every supported key; each parsed key also shows
-// its effective value in `spec config` output (skill_global_targets is
-// global-only — parsed in skill.go, documented in keys, not a Config field).
 func TestConfigKeysListing(t *testing.T) {
+	st := setupRepo(t)
 	var out bytes.Buffer
 	if err := cmdConfig(&out, io.Discard, []string{"keys"}); err != nil {
 		t.Fatal(err)
 	}
-	dump := loadConfig("").String()
+	rows := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		key, _, _ := strings.Cut(line, " ")
+		rows[key] = line
+	}
+	canonical, legacy := map[string]string{}, map[string]string{}
+	for _, alias := range structuredAgentAliases {
+		canonical[alias.legacy] = alias.canonical
+		legacy[alias.canonical] = alias.legacy
+	}
+	dump := loadConfig(st.Root).String()
 	for _, k := range configKeys {
-		if !strings.Contains(out.String(), k.name) {
+		row, ok := rows[k.name]
+		if !ok {
 			t.Errorf("spec config keys output missing %q", k.name)
+			continue
 		}
-		if k.set != nil && !strings.Contains(dump, k.name+":") {
-			t.Errorf("spec config value dump missing %q", k.name)
+		if strings.HasPrefix(k.name, "agents.") {
+			want := "report path; write nested " + strings.ReplaceAll(k.name, ".", " > ")
+			if flat := legacy[k.name]; flat != "" {
+				want += " (legacy flat key: " + flat + ")"
+			}
+			if !strings.HasSuffix(row, want) {
+				t.Errorf("config keys row %q should end with %q", row, want)
+			}
+		}
+		reportKey := k.name
+		if path := canonical[k.name]; path != "" {
+			reportKey = path
+		}
+		if k.set != nil && !strings.Contains("\n"+dump, "\n"+reportKey+":") {
+			t.Errorf("spec config value dump missing %q", reportKey)
+		}
+	}
+}
+
+func TestConfigHelpDistinguishesReportPathsFromInput(t *testing.T) {
+	for _, want := range []string{
+		"reported under dotted paths, e.g. agents.base.harness",
+		"Write nested YAML rather than a literal dotted key:\n    agents:\n      base:\n        harness: freehand",
+		"legacy flat key agent: freehand is also accepted",
+	} {
+		if !strings.Contains(commandDocByName["config"], want) {
+			t.Errorf("config help missing %q", want)
 		}
 	}
 }

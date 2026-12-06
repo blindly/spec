@@ -74,8 +74,9 @@ Addresses: REQ-004
 - Inject model and effort into supported named adapters without a shell
   and without disturbing prompt delivery. Freehand supports both;
   Codex supports model. Unsupported combinations fail with clear errors.
-- Report effective structured settings and their sources in `spec
-  config`, and document canonical dotted paths in `spec config keys`.
+- Report all effective agent settings under canonical dotted labels in
+  `spec config` (FEAT-073), with the winning input spelling as the source.
+  Document nested input paths and legacy flat equivalents in `spec config keys`.
 - Treat malformed structured syntax, duplicate keys, unknown groups or
   fields, conflicting flat/structured duplicates, and unsupported
   model/effort use as configuration errors. Agent execution fails
@@ -153,8 +154,8 @@ harness within one class pair, `null` reset semantics are preserved, and
 omitted class launches inherit the base launch.
 
 A file may use either the flat spelling or the structured spelling for
-one semantic field, not both. For example, `implementation_agent` and
-`agents.implementation.harness` in the same file conflict. Across
+one semantic field, not both. For example, `implementation_agent` and the
+nested field reported as `agents.implementation.harness` conflict. Across
 different files there is no conflict: the normal repository-over-global
 priority decides.
 
@@ -191,12 +192,18 @@ adapter's existing prompt channel does not change.
 
 ### Reporting, documentation, and validation
 
-`spec config keys` lists canonical dotted leaf paths such as
-`agents.implementation.model` in its existing table form; column widths
-become dynamic instead of assuming short flat names. `spec config`
-reports effective model and effort values with their winning file and
-structured key, just as it reports launch, environment, and timeout.
-Custom command contents and secret values remain hidden.
+`spec config` reports `harness`, `cmd`, `env`, `timeout`, `model`, and
+`effort` under `agents.base`, `agents.design`, and `agents.implementation`
+regardless of how each setting was configured (FEAT-073). Source annotations
+retain the winning file and input spelling (legacy flat key or structured path,
+with a line number for structured input where available). Custom command
+contents and secret values remain hidden.
+
+`spec config keys` lists canonical dotted report paths such as
+`agents.implementation.model` in its dynamically sized table. Descriptions
+show how to write nested `agents:` fields and name the accepted legacy flat
+key where one exists. Dotted report paths are not supported as literal flat
+YAML keys.
 
 Structured parse and semantic errors are collected with file and line
 information. Agent resolution returns the first error before launching a
@@ -256,9 +263,10 @@ longer described as only Freehand-owned or custom-command configuration.
   unverified adapters produce clear unsupported errors.
 - [x] Effective model/effort reaching a custom command produces an error
   rather than being silently ignored.
-- [x] `spec config keys` lists canonical dotted paths with readable
-  alignment, and `spec config` reports effective structured values and
-  sources without exposing command contents or secret values.
+- [x] `spec config keys` distinguishes dotted report paths from nested YAML
+  and accepted legacy flat keys. `spec config` uses the same canonical labels
+  for all effective agent settings, preserving their winning sources without
+  exposing command contents or secret values.
 - [x] Existing machine writers still write only flat keys, do not alter
   `agents:` blocks, and existing flat configs require no migration.
 - [x] Tests cover parse errors, conflict detection, inheritance/reset,
