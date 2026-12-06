@@ -353,3 +353,87 @@ func TestSuggestNeedsSpecDir(t *testing.T) {
 		}
 	}
 }
+
+func writeFakeFreehandModels(t *testing.T, bin string) {
+	t.Helper()
+	for _, name := range []string{"claude", "devin", "gemini", "codex", "aider", "opencode", "amp", "cline", "vibe"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(`not executable`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := `#!/bin/sh
+if [ "$1" = models ]; then
+  printf '%s\n' 'gpt-6.2-sol  (GPT-6.2-Sol)' 'gpt-6.1-terra  (GPT-6.1 Terra)'
+  exit 0
+fi
+cat >/dev/null
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(bin, "freehand"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSuggestReportsFreehandModelsAdvisoryOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake freehand")
+	}
+	bin := quietPATH(t)
+	writeFakeFreehandModels(t, bin)
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", `agent: freehand
+agents:
+  implementation:
+    model: gpt-6.2-sol
+    effort: high
+`)
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"Agent model guidance", "freehand models available locally: gpt-6.2-sol, gpt-6.1-terra",
+		"already configured: agents.implementation.harness: freehand", "already configured: agents.implementation.model: gpt-6.2-sol", "not applied"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in output:\n%s", want, text)
+		}
+	}
+
+	out.Reset()
+	if err := cmdConfigSuggest(&out, &errs, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := string(data)
+	if strings.Count(cfg, "agents:") != 1 || strings.Contains(cfg, "agents.implementation.model") {
+		t.Fatalf("apply must not write structured model settings:\n%s", cfg)
+	}
+}
+
+func TestSuggestFreehandModelDiscoveryFailureDegrades(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake freehand")
+	}
+	bin := quietPATH(t)
+	writeFakeFreehandModels(t, bin)
+	script := "#!/bin/sh\nif [ \"$1\" = models ]; then exit 42; fi\ncat >/dev/null\n"
+	if err := os.WriteFile(filepath.Join(bin, "freehand"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "agent: freehand\n")
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errs.String(), "model discovery unavailable") {
+		t.Fatalf("missing discovery warning: %s", errs.String())
+	}
+	if !strings.Contains(out.String(), "spec validate") {
+		t.Fatalf("ordinary suggestions should continue:\n%s", out.String())
+	}
+}

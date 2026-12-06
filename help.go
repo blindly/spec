@@ -455,7 +455,9 @@ var commandDocs = []commandDoc{
   spec config suggest [--apply]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends
-                                       missing keys to .spec/config.yml
+                                       missing flat keys to .spec/config.yml;
+                                       local harness model guidance is advisory
+                                       and model/effort are never auto-applied
 
   Agent settings are reported under dotted paths, e.g. agents.base.harness.
   Write nested YAML rather than a literal dotted key:

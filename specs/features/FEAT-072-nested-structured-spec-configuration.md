@@ -278,9 +278,10 @@ longer described as only Freehand-owned or custom-command configuration.
 
 - Full YAML parsing, block sequences, anchors, multiline scalars, and
   arbitrary nested non-agent configuration are out of scope.
-- Structured machine writes, structured `spec config suggest` output,
-  migration commands, and comment-preserving YAML round trips are
-  deferred.
+- Structured machine writes, migration commands, and comment-preserving
+  YAML round trips are deferred. FEAT-075 adds read-only model-aware
+  guidance to `spec config suggest` while keeping model/effort settings
+  non-applyable.
 - Model and effort values are opaque. Spec validates presence and
   adapter support but not catalog membership or provider availability.
 - Structured options for adapters other than Freehand and Codex wait for

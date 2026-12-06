@@ -56,6 +56,42 @@ var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
 	"codex":    {modelFlag: "--model"},
 }
 
+var adapterModelCatalogArgs = map[string][]string{
+	"freehand": {"models"},
+}
+
+// discoverAdapterModels returns the locally advertised models for adapters
+// with a verified read-only catalog command. It intentionally does not sync
+// catalogs or query provider APIs.
+func discoverAdapterModels(name string) ([]string, error) {
+	args, ok := adapterModelCatalogArgs[name]
+	if !ok {
+		return nil, nil
+	}
+	if _, err := exec.LookPath(name); err != nil {
+		return nil, err
+	}
+	argv := append([]string{name}, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	data, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var models []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) == 0 || seen[fields[0]] {
+			continue
+		}
+		seen[fields[0]] = true
+		models = append(models, fields[0])
+	}
+	return models, nil
+}
+
 // resolveAgent picks an agent per config. Returns (nil, nil) when no agent is
 // configured, and (nil, err) when one is configured but unusable — callers can
 // then warn or fail rather than silently degrading.

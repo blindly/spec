@@ -455,6 +455,85 @@ func readSuggestCache(root string) []suggestion {
 	return out
 }
 
+func suggestAgentHarnesses(cfg Config, sugs []suggestion) []string {
+	var names []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		if name != "" && name != "none" && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+		if s, err := cfg.agentSettings(class); err == nil {
+			add(s.name)
+		}
+	}
+	if len(names) == 0 {
+		if s := findSuggestion(sugs, "agent"); s != nil {
+			add(s.value)
+		}
+	}
+	return names
+}
+
+func findSuggestion(sugs []suggestion, key string) *suggestion {
+	for i := range sugs {
+		if sugs[i].key == key {
+			return &sugs[i]
+		}
+	}
+	return nil
+}
+
+func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
+	names := suggestAgentHarnesses(cfg, sugs)
+	printed := false
+	for _, name := range names {
+		if len(adapterStructuredOptionFlags[name].modelFlag) == 0 {
+			continue
+		}
+		models, err := discoverAdapterModels(name)
+		if err != nil {
+			fmt.Fprintf(errOut, "warning: %s model discovery unavailable: %v\n", name, err)
+			continue
+		}
+		if len(models) == 0 {
+			continue
+		}
+		if !printed {
+			fmt.Fprintln(out, "\nAgent model guidance (advisory; not applied):")
+			printed = true
+		}
+		fmt.Fprintf(out, "  %s models available locally: %s\n", name, strings.Join(models, ", "))
+	}
+	if !printed {
+		return
+	}
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+		settings, err := cfg.agentSettings(class)
+		if err != nil {
+			continue
+		}
+		prefix := "agents." + structuredClassName(class)
+		if settings.name != "" && settings.name != "none" {
+			fmt.Fprintf(out, "  already configured: %s.harness: %s\n", prefix, settings.name)
+		}
+		if settings.model != "" {
+			fmt.Fprintf(out, "  already configured: %s.model: %s\n", prefix, settings.model)
+		}
+		if settings.effort != "" {
+			fmt.Fprintf(out, "  already configured: %s.effort: %s\n", prefix, settings.effort)
+		}
+	}
+	fmt.Fprintln(out, "  Model and effort choices encode cost/quality preferences, so suggest does not apply them.")
+	fmt.Fprintln(out, "  Structured example (edit manually; dotted paths are reporting names, not flat input keys):")
+	fmt.Fprintln(out, "    agents:")
+	fmt.Fprintln(out, "      implementation:")
+	fmt.Fprintln(out, "        model: <model>")
+	fmt.Fprintln(out, "        effort: <effort>")
+}
+
 func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	apply := false
 	for _, a := range args {
@@ -515,6 +594,8 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 			fresh = append(fresh, s)
 		}
 	}
+
+	printModelGuidance(out, errOut, cfg, sugs)
 
 	if len(fresh) == 0 && len(set) == 0 {
 		fmt.Fprintln(out, "No suggestions — no recognizable stack signals.")

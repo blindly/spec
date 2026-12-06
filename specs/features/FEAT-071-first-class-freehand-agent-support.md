@@ -79,6 +79,9 @@ The user-level mapping is required because Freehand does not read
 Update the static adapter lists in configuration metadata, generated
 configuration templates, help output, README, and config suggestions.
 Tests assert the adapter argv/stdin contract and both skill mappings.
+FEAT-075 additionally uses the read-only local `freehand models` catalog
+for advisory configuration guidance; spec does not sync the catalog or
+apply model choices automatically.
 
 Spec does not edit Freehand's per-repository trust database. Trusting a
 repository is a user decision in another tool and is security-relevant.
