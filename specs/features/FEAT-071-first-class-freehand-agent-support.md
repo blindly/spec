@@ -113,9 +113,10 @@ automatically included in headless runs.
 - Spec does not parse or preflight Freehand's `projects` trust settings.
   A stale or missing trust entry degrades context injection but does not
   change command permissions.
-- Freehand's provider, model, effort, authentication, hooks, MCP servers,
-  and retry behavior remain configured in Freehand itself. Users needing
-  non-default launch flags can use `agent_cmd` or the per-operation custom
+- Freehand's provider, authentication, hooks, MCP servers, and retry
+  behavior remain configured in Freehand itself. Model and effort can use
+  FEAT-072's structured `agents:` settings; users needing other non-default
+  launch flags can use `agent_cmd` or the per-operation custom
   command keys.
 - The user-level mapping assumes Freehand's default `~/.freehand` home.
   Honoring a custom `FREEHAND_HOME` is deferred because spec's agent-dir

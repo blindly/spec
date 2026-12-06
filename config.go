@@ -8,6 +8,26 @@ import (
 	"strings"
 )
 
+type configIssue struct {
+	path string
+	line int
+	msg  string
+}
+
+func (e configIssue) Error() string {
+	if e.line > 0 {
+		return fmt.Sprintf("%s:%d: %s", e.path, e.line, e.msg)
+	}
+	return fmt.Sprintf("%s: %s", e.path, e.msg)
+}
+
+type configParseResult struct {
+	raw     map[string]string
+	aliases map[string]string
+	lines   map[string]int
+	issues  []configIssue
+}
+
 // Config is loaded from .spec/config.yml (flat "key: value" lines, "#" comments).
 type Config struct {
 	Agent          string   // none | adapter name
@@ -36,7 +56,8 @@ type Config struct {
 	SkillTargets   []string // agent skill dirs installed copies are generated into
 	SkillAgents    []string // additional agents whose skill dirs join the targets
 
-	agentFiles [2]agentConfigFile // repository first, then global
+	agentFiles   [2]agentConfigFile // repository first, then global
+	configIssues []configIssue
 }
 
 var (
@@ -96,27 +117,219 @@ func globalConfigPath() string {
 
 // parseConfigFile returns the raw key→value pairs in a config file.
 func parseConfigFile(path string) map[string]string {
-	out := map[string]string{}
+	return parseConfigDocument(path).raw
+}
+
+func splitConfigLine(line string) (string, string, bool) {
+	k, v, found := strings.Cut(line, ":")
+	if !found {
+		return "", "", false
+	}
+	// strip inline comments ("key: value  # note")
+	if i := strings.Index(v, " #"); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimSpace(k), strings.TrimSpace(v), true
+}
+
+func configIndent(line string) (int, bool) {
+	spaces := 0
+	for _, r := range line {
+		switch r {
+		case ' ':
+			spaces++
+		case '\t':
+			return spaces, true
+		default:
+			return spaces, false
+		}
+	}
+	return spaces, false
+}
+
+var structuredAgentGroups = map[string]bool{
+	"base":           true,
+	"design":         true,
+	"implementation": true,
+}
+
+var structuredAgentFields = map[string]bool{
+	"harness": true,
+	"cmd":     true,
+	"env":     true,
+	"timeout": true,
+	"model":   true,
+	"effort":  true,
+}
+
+func configParseIssue(path string, line int, format string, args ...any) configIssue {
+	return configIssue{path: path, line: line, msg: fmt.Sprintf(format, args...)}
+}
+
+// parseConfigDocument parses the existing flat line format plus the fixed
+// structured agents: overlay. The overlay is deliberately a narrow mapping
+// subset; malformed structure is reported instead of silently ignored.
+func parseConfigDocument(path string) configParseResult {
+	res := configParseResult{raw: map[string]string{}, aliases: map[string]string{}, lines: map[string]int{}}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return out
+		return res
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
+
+	inAgents := false
+	group := ""
+	groupIndent := -1
+	leafIndent := -1
+	seenGroups := map[string]int{}
+	seenLeaves := map[string]int{}
+	seenAgents := false
+
+	for idx, original := range strings.Split(string(data), "\n") {
+		lineNo := idx + 1
+		trimmed := strings.TrimSpace(original)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		k, v, found := strings.Cut(line, ":")
+		indent, hasTab := configIndent(original)
+		if inAgents && indent == 0 && !hasTab {
+			inAgents = false
+		}
+
+		if !inAgents {
+			k, v, found := splitConfigLine(trimmed)
+			if !found {
+				continue
+			}
+			if seenAgents && structuredAgentGroups[k] {
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "agents group %q must be indented inside the agents block", k))
+				continue
+			}
+			if k == "agents" {
+				if seenAgents {
+					res.issues = append(res.issues, configParseIssue(path, lineNo, "duplicate top-level agents block"))
+					continue
+				}
+				if v != "" {
+					res.issues = append(res.issues, configParseIssue(path, lineNo, "agents: must be a nested mapping; inline values are unsupported"))
+					continue
+				}
+				inAgents = true
+				seenAgents = true
+				group = ""
+				groupIndent = -1
+				leafIndent = -1
+				seenGroups = map[string]int{}
+				seenLeaves = map[string]int{}
+				continue
+			}
+			res.raw[k] = v
+			res.lines[k] = lineNo
+			continue
+		}
+
+		// Inside the structured agents block the syntax is intentionally strict.
+		k, v, found := splitConfigLine(trimmed)
 		if !found {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "malformed agents entry: expected key: value"))
 			continue
 		}
-		// strip inline comments ("key: value  # note")
-		if i := strings.Index(v, " #"); i >= 0 {
-			v = v[:i]
+		if hasTab {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "agents block indentation must use spaces, not tabs"))
+			continue
 		}
-		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		if groupIndent == -1 {
+			groupIndent = indent
+		}
+
+		if indent == groupIndent {
+			if v != "" {
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "agents group %q must be a nested mapping; inline values are unsupported", k))
+				continue
+			}
+			if !structuredAgentGroups[k] {
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "unknown agents group %q (want base, design, or implementation)", k))
+				continue
+			}
+			if first, dup := seenGroups[k]; dup {
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "duplicate agents group %q (first defined on line %d)", k, first))
+				continue
+			}
+			seenGroups[k] = lineNo
+			group = k
+			leafIndent = -1
+			continue
+		}
+
+		if group == "" {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "expected an agents group (base, design, or implementation) before %q", k))
+			continue
+		}
+		if leafIndent == -1 {
+			if indent <= groupIndent {
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "field %q must be indented below agents group %q", k, group))
+				continue
+			}
+			leafIndent = indent
+		}
+		if indent != leafIndent {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "unsupported or inconsistent indentation for agents field %q", k))
+			continue
+		}
+		if !structuredAgentFields[k] {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "unknown agents.%s field %q", group, k))
+			continue
+		}
+		leafKey := group + "/" + k
+		if first, dup := seenLeaves[leafKey]; dup {
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "duplicate agents.%s field %q (first defined on line %d)", group, k, first))
+			continue
+		}
+		seenLeaves[leafKey] = lineNo
+		if v == "" {
+			v = "null" // YAML treats an empty scalar as null
+		}
+		canonical := "agents." + group + "." + k
+		res.raw[canonical] = v
+		res.lines[canonical] = lineNo
 	}
-	return out
+
+	normalizeStructuredAgentSettings(path, &res)
+	return res
+}
+
+var structuredAgentAliases = []struct{ canonical, legacy string }{
+	{"agents.base.harness", "agent"},
+	{"agents.base.cmd", "agent_cmd"},
+	{"agents.base.env", "agent_env"},
+	{"agents.base.timeout", "agent_timeout"},
+	{"agents.design.harness", "design_agent"},
+	{"agents.design.cmd", "design_agent_cmd"},
+	{"agents.design.env", "design_agent_env"},
+	{"agents.design.timeout", "design_agent_timeout"},
+	{"agents.implementation.harness", "implementation_agent"},
+	{"agents.implementation.cmd", "implementation_agent_cmd"},
+	{"agents.implementation.env", "implementation_agent_env"},
+	{"agents.implementation.timeout", "implementation_agent_timeout"},
+}
+
+// normalizeStructuredAgentSettings maps structured spellings onto the legacy
+// semantic keys used by class resolution. Conflicting duplicate spellings in
+// one file are configuration errors; repo/global precedence is unaffected.
+func normalizeStructuredAgentSettings(path string, res *configParseResult) {
+	for _, alias := range structuredAgentAliases {
+		value, nested := res.raw[alias.canonical]
+		if !nested {
+			continue
+		}
+		if _, flat := res.raw[alias.legacy]; flat {
+			line := res.lines[alias.canonical]
+			res.issues = append(res.issues, configParseIssue(path, line, "%s conflicts with flat key %s in the same file", alias.canonical, alias.legacy))
+			continue
+		}
+		res.raw[alias.legacy] = value
+		res.lines[alias.legacy] = res.lines[alias.canonical]
+		res.aliases[alias.legacy] = alias.canonical
+	}
 }
 
 // unquote strips one matching pair of outer quotes, keeping inner quotes
@@ -171,10 +384,14 @@ func parseList(v string) []string {
 func loadConfig(root string) Config {
 	cfg := defaultConfig()
 	globalPath := globalConfigPath()
-	cfg.agentFiles[1] = agentConfigFile{globalPath, parseConfigFile(globalPath)}
+	globalParsed := parseConfigDocument(globalPath)
+	cfg.agentFiles[1] = agentConfigFile{globalPath, globalParsed.raw, globalParsed.aliases, globalParsed.lines}
+	cfg.configIssues = append(cfg.configIssues, globalParsed.issues...)
 	if root != "" {
 		repoPath := repoConfigPath(root)
-		cfg.agentFiles[0] = agentConfigFile{repoPath, parseConfigFile(repoPath)}
+		repoParsed := parseConfigDocument(repoPath)
+		cfg.agentFiles[0] = agentConfigFile{repoPath, repoParsed.raw, repoParsed.aliases, repoParsed.lines}
+		cfg.configIssues = append(cfg.configIssues, repoParsed.issues...)
 	}
 	repoRaw, globalRaw := cfg.agentFiles[0].raw, cfg.agentFiles[1].raw
 	raw := map[string]string{}
@@ -198,6 +415,13 @@ func loadConfig(root string) Config {
 	}
 	cfg.Skills = unionStrings(parseList(globalRaw["skills"]), parseList(repoRaw["skills"]))
 	return cfg
+}
+
+func (c Config) configError() error {
+	if len(c.configIssues) != 0 {
+		return c.configIssues[0]
+	}
+	return nil
 }
 
 // configKey is one supported config.yml key: its merge scope, a one-line
@@ -251,6 +475,24 @@ var configKeys = []configKey{
 	{"implementation_agent_cmd", "global+repo", false, "implementation custom agent argv; wins over the adapter in the same file", nil},
 	{"implementation_agent_env", "global+repo", false, "implementation environment grants; empty or null grants only essentials", nil},
 	{"implementation_agent_timeout", "global+repo", false, "implementation timeout in seconds; null uses the built-in default", nil},
+	{"agents.base.harness", "global+repo", false, "structured base agent harness", nil},
+	{"agents.base.cmd", "global+repo", false, "structured base custom agent argv", nil},
+	{"agents.base.env", "global+repo", false, "structured base environment grants", nil},
+	{"agents.base.timeout", "global+repo", false, "structured base timeout in seconds", nil},
+	{"agents.base.model", "global+repo", false, "structured base model for a named harness", nil},
+	{"agents.base.effort", "global+repo", false, "structured base effort for a supporting harness", nil},
+	{"agents.design.harness", "global+repo", false, "structured design agent harness", nil},
+	{"agents.design.cmd", "global+repo", false, "structured design custom agent argv", nil},
+	{"agents.design.env", "global+repo", false, "structured design environment grants", nil},
+	{"agents.design.timeout", "global+repo", false, "structured design timeout in seconds", nil},
+	{"agents.design.model", "global+repo", false, "structured design model for a named harness", nil},
+	{"agents.design.effort", "global+repo", false, "structured design effort for a supporting harness", nil},
+	{"agents.implementation.harness", "global+repo", false, "structured implementation agent harness", nil},
+	{"agents.implementation.cmd", "global+repo", false, "structured implementation custom agent argv", nil},
+	{"agents.implementation.env", "global+repo", false, "structured implementation environment grants", nil},
+	{"agents.implementation.timeout", "global+repo", false, "structured implementation timeout in seconds", nil},
+	{"agents.implementation.model", "global+repo", false, "structured implementation model for a named harness", nil},
+	{"agents.implementation.effort", "global+repo", false, "structured implementation effort for a supporting harness", nil},
 	{"statuses", "global+repo", false, "valid spec statuses",
 		listSetter(func(c *Config) *[]string { return &c.Statuses })},
 	{"done_statuses", "global+repo", false, "statuses counting as finished (hidden on the web board)",
@@ -366,6 +608,17 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # implementation_agent_env: []
 # implementation_agent_timeout: null
 
+# Optional structured agent overlay. Flat keys above remain valid.
+# agents:
+#   design:
+#     harness: freehand
+#     model: gpt-6.1-terra
+#     effort: medium
+#   implementation:
+#     harness: freehand
+#     model: gpt-6.2-sol
+#     effort: high
+
 # Web
 # web_host: 127.0.0.1  # use 0.0.0.0 to expose on all interfaces
 # web_port: 8080
@@ -431,6 +684,17 @@ const repoConfigTemplate = `version: 1
 # implementation_agent_cmd: mycli --model model-name {prompt}
 # implementation_agent_env: []
 # implementation_agent_timeout: null
+
+# Optional structured agent overlay. Flat keys above remain valid.
+# agents:
+#   design:
+#     harness: freehand
+#     model: gpt-6.1-terra
+#     effort: medium
+#   implementation:
+#     harness: freehand
+#     model: gpt-6.2-sol
+#     effort: high
 
 # Web
 # web_host: 127.0.0.1   # use 0.0.0.0 to expose on all interfaces

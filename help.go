@@ -493,6 +493,17 @@ Agent configuration lives in .spec/config.yml:
 The freehand adapter runs freehand -p -. Freehand is unsandboxed; run it
 only in trusted or isolated environments. Headless runs in repositories not
 yet trusted in Freehand omit automatic AGENTS.md and project-skill injection.
+
+Optional structured overlay (flat keys remain valid):
+  agents:
+    design:
+      model: gpt-6.1-terra
+      effort: medium
+    implementation:
+      model: gpt-6.2-sol
+      effort: high
+Groups: base, design, implementation. Fields: harness, cmd, env, timeout,
+model, effort. Freehand accepts model/effort; Codex accepts model.
 `)
 	return b.String()
 }()

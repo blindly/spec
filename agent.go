@@ -44,6 +44,18 @@ var knownAdapters = map[string][]string{
 	"freehand": {"freehand", "-p", "-"},
 }
 
+type adapterStructuredOptions struct {
+	modelFlag  string
+	effortFlag string
+}
+
+// adapterStructuredOptionFlags lists only flags verified against each CLI.
+// Unsupported adapters reject structured settings rather than guessing.
+var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
+	"freehand": {modelFlag: "--model", effortFlag: "--effort"},
+	"codex":    {modelFlag: "--model"},
+}
+
 // resolveAgent picks an agent per config. Returns (nil, nil) when no agent is
 // configured, and (nil, err) when one is configured but unusable — callers can
 // then warn or fail rather than silently degrading.
@@ -59,6 +71,43 @@ func resolveAgent(cfg Config) (*agent, error) {
 	return resolveAgentFor(cfg, baseAgent)
 }
 
+func injectAdapterOption(argv []string, flag, value string) []string {
+	out := make([]string, 0, len(argv)+2)
+	inserted := false
+	for _, arg := range argv {
+		if !inserted && (strings.Contains(arg, "{prompt}") || strings.Contains(arg, "{prompt-file}")) {
+			out = append(out, flag, value)
+			inserted = true
+		}
+		out = append(out, arg)
+	}
+	if !inserted {
+		out = append(out, flag, value)
+	}
+	return out
+}
+
+func adapterArgvWithStructuredOptions(s agentSettings, argv []string) ([]string, error) {
+	if s.model == "" && s.effort == "" {
+		return argv, nil
+	}
+	flags := adapterStructuredOptionFlags[s.name]
+	out := append([]string{}, argv...)
+	if s.model != "" {
+		if flags.modelFlag == "" {
+			return nil, fmt.Errorf("%s: agent %q does not support structured model settings", s.modelSetting.source(), s.name)
+		}
+		out = injectAdapterOption(out, flags.modelFlag, s.model)
+	}
+	if s.effort != "" {
+		if flags.effortFlag == "" {
+			return nil, fmt.Errorf("%s: agent %q does not support structured effort settings", s.effortSetting.source(), s.name)
+		}
+		out = injectAdapterOption(out, flags.effortFlag, s.effort)
+	}
+	return out, nil
+}
+
 func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
 	s, err := cfg.agentSettings(class)
 	if err != nil {
@@ -67,7 +116,7 @@ func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
 	a := &agent{name: s.name, env: s.grants, minimalEnv: s.minimal}
 	if class != baseAgent {
 		a.timeout = s.timeout
-		if s.environment.key == string(class)+"_agent_env" && cfg.agentFiles[0].path != "" {
+		if (s.environment.key == string(class)+"_agent_env" || s.environment.key == "agents."+string(class)+".env") && cfg.agentFiles[0].path != "" {
 			a.envRoot = filepath.Dir(filepath.Dir(cfg.agentFiles[0].path))
 		}
 	}
@@ -91,6 +140,10 @@ func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
 		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.launch.source(), s.name, argv[0])
+	}
+	argv, err = adapterArgvWithStructuredOptions(s, argv)
+	if err != nil {
+		return nil, err
 	}
 	a.argv = argv
 	return a, nil

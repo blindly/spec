@@ -552,9 +552,15 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			cmd.Stderr = os.Stderr
 			return cmd.Run()
 		case "keys":
-			fmt.Fprintf(out, "%-22s %-11s %s\n", "key", "scope", "description")
+			width := len("key")
 			for _, k := range configKeys {
-				fmt.Fprintf(out, "%-22s %-11s %s\n", k.name, k.scope, k.doc)
+				if len(k.name) > width {
+					width = len(k.name)
+				}
+			}
+			fmt.Fprintf(out, "%-*s %-11s %s\n", width, "key", "scope", "description")
+			for _, k := range configKeys {
+				fmt.Fprintf(out, "%-*s %-11s %s\n", width, k.name, k.scope, k.doc)
 			}
 			return nil
 		case "suggest":

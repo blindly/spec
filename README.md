@@ -210,6 +210,32 @@ or `.agents/skills`. Spec never edits that trust database — start Freehand
 interactively once and trust the repository when that automatic context is
 wanted.
 
+Structured agent settings can be grouped in either config file without
+migrating existing flat keys:
+
+```yaml
+agent: freehand
+
+agents:
+  design:
+    model: gpt-6.1-terra
+    effort: medium
+  implementation:
+    model: gpt-6.2-sol
+    effort: high
+```
+
+Groups are `base`, `design`, and `implementation`; fields are `harness`,
+`cmd`, `env`, `timeout`, `model`, and `effort`. `harness`, `cmd`, `env`,
+and `timeout` follow the same precedence and null-reset rules as their flat
+equivalents. `model` and `effort` fall back from an operation group to
+`base`; `null` resets an inherited value. Structured options require a
+named harness. Freehand supports `model` and `effort`; Codex supports
+`model` only. Custom commands must carry their own flags, so an effective
+structured option reaching one is a configuration error rather than being
+silently ignored. `spec config keys` lists the canonical dotted paths, and
+`spec config` reports the winning source.
+
 An unset or empty `agent_env:` list lets agents inherit the whole environment.
 A nonempty list grants the essentials (`PATH`, `HOME`, `TMPDIR`, and platform
 equivalents), plus any variable named in the list. An entry like

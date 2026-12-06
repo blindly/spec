@@ -16,19 +16,26 @@ const (
 )
 
 type agentConfigFile struct {
-	path string
-	raw  map[string]string
+	path    string
+	raw     map[string]string
+	aliases map[string]string
+	lines   map[string]int
 }
 
 type agentSetting struct {
 	path, key, value string
+	line             int
 }
 
 func (s agentSetting) source() string {
 	if s.key == "" {
 		return "built-in default"
 	}
-	return s.path + " (" + s.key + ")"
+	path := s.path
+	if s.line > 0 && strings.HasPrefix(s.key, "agents.") {
+		path = fmt.Sprintf("%s:%d", path, s.line)
+	}
+	return path + " (" + s.key + ")"
 }
 
 func (s agentSetting) isNull() bool {
@@ -37,7 +44,11 @@ func (s agentSetting) isNull() bool {
 
 func (f agentConfigFile) setting(key string) agentSetting {
 	if value, ok := f.raw[key]; ok {
-		return agentSetting{f.path, key, value}
+		display := key
+		if alias := f.aliases[key]; alias != "" {
+			display = alias
+		}
+		return agentSetting{path: f.path, key: display, value: value, line: f.lines[key]}
 	}
 	return agentSetting{}
 }
@@ -56,6 +67,8 @@ type agentSettings struct {
 	grants                            []string
 	minimal                           bool
 	timeout                           int
+	model, effort                     string
+	modelSetting, effortSetting       agentSetting
 	launch, environment, limit, reset agentSetting
 }
 
@@ -92,14 +105,77 @@ func (s *agentSettings) selectLaunch(launch agentSetting) {
 	if launch.key == "" || launch.isNull() {
 		return
 	}
-	if strings.HasSuffix(launch.key, "_cmd") {
+	if strings.HasSuffix(launch.key, "_cmd") || strings.HasSuffix(launch.key, ".cmd") {
 		s.command = unquote(launch.value)
 	} else {
 		s.name = unquote(launch.value)
 	}
 }
 
+func structuredClassName(class agentClass) string {
+	if class == baseAgent {
+		return "base"
+	}
+	return string(class)
+}
+
+func (c Config) structuredAgentOption(class agentClass, field string) agentSetting {
+	key := "agents." + structuredClassName(class) + "." + field
+	if class != baseAgent {
+		if s := c.agentSetting(key); s.key != "" {
+			return s
+		}
+		key = "agents.base." + field
+	}
+	return c.agentSetting(key)
+}
+
+func structuredOptionValue(setting agentSetting, label string) (string, error) {
+	if setting.key == "" || setting.isNull() {
+		return "", nil
+	}
+	value := strings.TrimSpace(unquote(setting.value))
+	if value == "" {
+		return "", fmt.Errorf("%s: expected a non-empty %s", setting.source(), label)
+	}
+	return value, nil
+}
+
+func (c Config) resolveStructuredAgentOptions(class agentClass, s *agentSettings) error {
+	var err error
+	s.modelSetting = c.structuredAgentOption(class, "model")
+	s.model, err = structuredOptionValue(s.modelSetting, "model")
+	if err != nil {
+		return err
+	}
+	s.effortSetting = c.structuredAgentOption(class, "effort")
+	s.effort, err = structuredOptionValue(s.effortSetting, "effort")
+	if err != nil {
+		return err
+	}
+	if s.command == "" && (s.name == "" || s.name == "none") {
+		if s.model != "" {
+			return fmt.Errorf("%s: model requires a named harness", s.modelSetting.source())
+		}
+		if s.effort != "" {
+			return fmt.Errorf("%s: effort requires a named harness", s.effortSetting.source())
+		}
+	}
+	if s.command != "" {
+		if s.model != "" {
+			return fmt.Errorf("%s: model cannot be injected into a custom command; add the harness flag to the command or reset the inherited value with null", s.modelSetting.source())
+		}
+		if s.effort != "" {
+			return fmt.Errorf("%s: effort cannot be injected into a custom command; add the harness flag to the command or reset the inherited value with null", s.effortSetting.source())
+		}
+	}
+	return nil
+}
+
 func (c Config) agentSettings(class agentClass) (agentSettings, error) {
+	if err := c.configError(); err != nil {
+		return agentSettings{}, err
+	}
 	s := agentSettings{
 		name: c.Agent, command: c.AgentCmd,
 		grants: c.AgentEnv, minimal: len(c.AgentEnv) != 0, environment: c.agentSetting("agent_env"),
@@ -183,7 +259,20 @@ func (c Config) agentSettings(class agentClass) (agentSettings, error) {
 			s.limit = agentSetting{} // preserve the legacy fallback for invalid base timeouts
 		}
 	}
+	if err := c.resolveStructuredAgentOptions(class, &s); err != nil {
+		return s, err
+	}
 	return s, nil
+}
+
+func describeStructuredAgentOption(value string, setting agentSetting) string {
+	if setting.key == "" {
+		return "none (built-in default)"
+	}
+	if setting.isNull() {
+		return "none (reset by null at " + setting.source() + ")"
+	}
+	return value + " (" + setting.source() + ")"
 }
 
 func (c Config) describeAgentSettings(class agentClass) (string, error) {
@@ -228,6 +317,11 @@ func (c Config) describeAgentSettings(class agentClass) (string, error) {
 	if s.reset.key != "" {
 		reset = fmt.Sprintf("%s: class settings reset by null\n", s.reset.source())
 	}
-	return fmt.Sprintf("%s%s: %s (%s)\n%s_cmd: %s\n%s_env: %s (%s)\n%s_timeout: %ds (%s)\n",
-		reset, prefix, name, s.launch.source(), prefix, command, prefix, env, s.environment.source(), prefix, s.timeout, timeout), nil
+	structuredPrefix := "agents.base"
+	if class != baseAgent {
+		structuredPrefix = "agents." + string(class)
+	}
+	return fmt.Sprintf("%s%s: %s (%s)\n%s_cmd: %s\n%s_env: %s (%s)\n%s_timeout: %ds (%s)\n%s.model: %s\n%s.effort: %s\n",
+		reset, prefix, name, s.launch.source(), prefix, command, prefix, env, s.environment.source(), prefix, s.timeout, timeout,
+		structuredPrefix, describeStructuredAgentOption(s.model, s.modelSetting), structuredPrefix, describeStructuredAgentOption(s.effort, s.effortSetting)), nil
 }

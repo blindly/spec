@@ -47,6 +47,9 @@ and implement specs. A local web UI provides browsing and editing.
   Design and implementation can each select a separate non-interactive agent
   launch, environment, and timeout in repository or global configuration
   (FEAT-068). Other agent invocations use the base configuration.
+  An optional structured `agents:` overlay can group base/design/implementation
+  harness, command, environment, timeout, model, and effort settings while flat
+  keys remain valid (FEAT-072).
   An optional nonempty base `agent_env:` list grants specific inherited
   variables or injects secret facts via `NAME=key`, alongside essential
   variables. An unset or empty list preserves full inheritance.

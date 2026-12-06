@@ -357,10 +357,17 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 		return err
 	}
 	problems := 0
+	checkCfg := loadConfig(st.Root)
+	for _, issue := range checkCfg.configIssues {
+		if scope == checkGlobal && issue.path != globalConfigPath() {
+			continue
+		}
+		fmt.Fprintf(out, "FAIL  %s\n", issue.Error())
+		problems++
+	}
 	if scope != checkGlobal {
 		problems += checkFacts(st, out)
 		// template placeholders (FEAT-064): warn, never fail
-		checkCfg := loadConfig(st.Root)
 		for _, s := range st.Specs() {
 			if !placeholderScanSpec(checkCfg, s) {
 				continue
