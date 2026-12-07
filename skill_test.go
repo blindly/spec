@@ -769,12 +769,13 @@ func TestSkillSyncUpgradesLegacyCopies(t *testing.T) {
 		t.Fatalf("equal copy was not upgraded to a link: %v", err)
 	}
 
-	// check reports a still-copied install as "copied", not current
+	// A still-copied install is content-current: check may display the
+	// copy form, but must not reject a supported link-fallback install.
 	materializeInstall(t, dst)
 	out.Reset()
 	err := cmdSkill(&out, io.Discard, []string{"check"})
-	if err == nil {
-		t.Fatal("check should flag a copied install")
+	if err != nil {
+		t.Fatalf("check should accept a matching copied install: %v", err)
 	}
 	if !strings.Contains(out.String(), "copied") {
 		t.Fatalf("want copied status, got:\n%s", out.String())
@@ -861,11 +862,11 @@ func TestCheckSkillInstalls(t *testing.T) {
 		t.Fatalf("current installs should pass, got %d:\n%s", n, out.String())
 	}
 
-	// equal-content copy: WARN, not a problem
+	// equal-content copy: a supported fallback form, not a warning or problem
 	materializeInstall(t, dst)
 	out.Reset()
-	if n := checkSkillInstalls(st, &out); n != 0 || !strings.Contains(out.String(), "WARN") {
-		t.Fatalf("copied install should WARN, got %d:\n%s", n, out.String())
+	if n := checkSkillInstalls(st, &out); n != 0 || strings.Contains(out.String(), "WARN") {
+		t.Fatalf("copied install should pass quietly, got %d:\n%s", n, out.String())
 	}
 
 	// differing copy: FAIL stale

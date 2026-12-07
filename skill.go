@@ -364,7 +364,8 @@ func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
 // skillInstallStatus reports the state at dst for the resolved source:
 // "current" (right link, or matching copy for kinds that can't link),
 // "missing", "relink" (link to another source), "copied" (real dir
-// matching the source — upgradeable to a link), or "stale" (differs).
+// matching the source — a valid link fallback, upgradeable when linking
+// works), or "stale" (differs).
 func skillInstallStatus(root, dst string, src skillSource, srcFiles map[string][]byte) string {
 	target, linkable := skillLinkTarget(root, dst, src)
 	li, err := os.Lstat(dst)
@@ -819,17 +820,19 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 			status += " in " + strings.Join(present, ", ")
 		}
 	} else {
-		var bad []string
+		var states []string
 		for _, t := range targets {
 			dst := joinTarget(st.Root, t, name)
-			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" && !(globalScope && s == "copied") {
-				ok = false
-				bad = append(bad, t+":"+s)
+			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" {
+				states = append(states, t+":"+s)
+				if s != "copied" {
+					ok = false
+				}
 			}
 		}
 		status = "current"
-		if len(bad) > 0 {
-			status = strings.Join(bad, "  ")
+		if len(states) > 0 {
+			status = strings.Join(states, "  ")
 		}
 	}
 	line := fmt.Sprintf("%-*s %-16s %s", width, name, label, status)
@@ -844,7 +847,7 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 // checkSkillInstalls audits the resolved skill set's installs for
 // spec check: a stale or missing install means the harness reads
 // outdated (or no) skill guidance. Returns the problem count;
-// equal-content copies awaiting link upgrade only warn.
+// equal-content copies are valid link-fallback installs.
 func checkSkillInstalls(st Store, out io.Writer) int {
 	return checkSkillInstallsScoped(st, out, checkAll)
 }
@@ -884,9 +887,7 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 		for _, t := range targets {
 			dst := joinTarget(st.Root, t, name)
 			switch status := skillInstallStatus(st.Root, dst, src, srcFiles); status {
-			case "current":
-			case "copied":
-				fmt.Fprintf(out, "WARN  %s installed as copy — '%s' upgrades it to a link\n", dst, verb)
+			case "current", "copied":
 			case "stale":
 				problems++
 				fix := "'" + verb + " --force' to overwrite"
@@ -1210,7 +1211,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		if len(avail) > 0 {
 			fmt.Fprintf(out, "\n%d more in the library — 'spec skill library'\n", len(avail))
 		}
-		fmt.Fprintln(out, "\ninstall state vs source — current: matches · copied: matching copy, upgradeable to a link ·")
+		fmt.Fprintln(out, "\ninstall state vs source — current: matches · copied: matching copy (valid fallback; sync links it when possible) ·")
 		fmt.Fprintln(out, "relink: link to the wrong source · stale: differs · missing: absent — 'spec sync' repairs")
 		linted := map[string]bool{}
 		for _, name := range names {
