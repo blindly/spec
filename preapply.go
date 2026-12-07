@@ -15,7 +15,21 @@ import (
 // once for one apply invocation. Hooks are explicitly configured, so every
 // resolution or execution problem is fatal to the apply run.
 func runPreApplyHooks(st Store, cfg Config, targetIDs []string, out, errOut io.Writer) error {
-	if len(cfg.PreApplySkills) == 0 {
+	return runPreOperationHooks(st, cfg, cfg.PreApplySkills, "pre-apply", "SPEC_APPLY_TARGETS", targetIDs, out, errOut)
+}
+
+// runPreAcceptHooks runs configured skill hooks once for one accept
+// invocation. The accept-specific target variable lets one hook implementation
+// distinguish approval preparation from apply preparation.
+func runPreAcceptHooks(st Store, cfg Config, targetIDs []string, out, errOut io.Writer) error {
+	return runPreOperationHooks(st, cfg, cfg.PreAcceptSkills, "pre-accept", "SPEC_ACCEPT_TARGETS", targetIDs, out, errOut)
+}
+
+// runPreOperationHooks executes skill-provided pre-invoke.py hooks once for
+// one CLI operation. Hooks are explicitly configured, so every resolution or
+// execution problem is fatal to that operation.
+func runPreOperationHooks(st Store, cfg Config, skills []string, operation, targetEnv string, targetIDs []string, out, errOut io.Writer) error {
+	if len(skills) == 0 {
 		return nil
 	}
 	root, err := filepath.Abs(st.Root)
@@ -23,39 +37,39 @@ func runPreApplyHooks(st Store, cfg Config, targetIDs []string, out, errOut io.W
 		return err
 	}
 	seen := map[string]bool{}
-	for _, name := range cfg.PreApplySkills {
+	for _, name := range skills {
 		name = strings.TrimSpace(name)
 		if name == "" || seen[name] {
 			continue
 		}
 		seen[name] = true
 		if !personaNamePattern.MatchString(name) {
-			return fmt.Errorf("invalid pre-apply skill name %q", name)
+			return fmt.Errorf("invalid %s skill name %q", operation, name)
 		}
-		dir, err := preApplySkillDir(st, cfg, name)
+		dir, err := preOperationSkillDir(st, cfg, name, operation)
 		if err != nil {
 			return err
 		}
 		script := filepath.Join(dir, "pre-invoke.py")
 		if info, err := os.Stat(script); err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("pre-apply skill %s has no pre-invoke.py at %s", name, script)
+			return fmt.Errorf("%s skill %s has no pre-invoke.py at %s", operation, name, script)
 		}
 		python, err := pythonInterpreter()
 		if err != nil {
-			return fmt.Errorf("pre-apply skill %s: %w", name, err)
+			return fmt.Errorf("%s skill %s: %w", operation, name, err)
 		}
 		absDir, err := filepath.Abs(dir)
 		if err != nil {
 			return err
 		}
 
-		fmt.Fprintf(out, "── pre-apply %s\n", name)
+		fmt.Fprintf(out, "── %s %s\n", operation, name)
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, python, "pre-invoke.py")
 		cmd.Dir = dir
-		cmd.Env = append(envWithout(os.Environ(), "SPEC_REPO_ROOT", "SPEC_APPLY_TARGETS", "SPEC_SKILL_DIR"),
+		cmd.Env = append(envWithout(os.Environ(), "SPEC_REPO_ROOT", "SPEC_APPLY_TARGETS", "SPEC_ACCEPT_TARGETS", "SPEC_SKILL_DIR"),
 			"SPEC_REPO_ROOT="+root,
-			"SPEC_APPLY_TARGETS="+strings.Join(targetIDs, ","),
+			targetEnv+"="+strings.Join(targetIDs, ","),
 			"SPEC_SKILL_DIR="+absDir,
 		)
 		cmd.Stdout = out
@@ -64,33 +78,39 @@ func runPreApplyHooks(st Store, cfg Config, targetIDs []string, out, errOut io.W
 		cancel()
 		switch {
 		case ctx.Err() == context.DeadlineExceeded:
-			return fmt.Errorf("pre-apply skill %s timed out after %ds", name, cfg.AgentTimeout)
+			return fmt.Errorf("%s skill %s timed out after %ds", operation, name, cfg.AgentTimeout)
 		case runErr != nil:
-			return fmt.Errorf("pre-apply skill %s failed: %w", name, runErr)
+			return fmt.Errorf("%s skill %s failed: %w", operation, name, runErr)
 		}
-		fmt.Fprintf(out, "OK    pre-apply %s\n", name)
+		fmt.Fprintf(out, "OK    %s %s\n", operation, name)
 	}
 	return nil
 }
 
-// preApplySkillDir resolves a hook skill first through spec-managed sources,
-// then through skill dirs installed in the repo for known agents. The latter
-// keeps manually installed harness skills usable without making generated
-// installs a preferred source.
-func preApplySkillDir(st Store, cfg Config, name string) (string, error) {
+// preOperationSkillDir resolves a hook skill first through spec-managed
+// sources, then through skill dirs installed in the repo for known agents.
+// The latter keeps manually installed harness skills usable without making
+// generated installs a preferred source.
+func preOperationSkillDir(st Store, cfg Config, name, operation string) (string, error) {
 	src := resolveSkill(st, cfg, name)
 	if src.dir != "" {
 		return src.dir, nil
 	}
 	if src.kind == "built-in" && isManagedGlobalSkill(name) {
-		return "", fmt.Errorf("pre-apply skill %q is managed globally but its library copy is missing — run 'spec sync --global'", name)
+		return "", fmt.Errorf("%s skill %q is managed globally but its library copy is missing — run 'spec sync --global'", operation, name)
 	}
 	for _, target := range unionStrings(skillTargets(cfg), mapValues(agentSkillDirs)) {
 		if dir := joinTarget(st.Root, target, name); isDir(dir) {
 			return dir, nil
 		}
 	}
-	return "", fmt.Errorf("pre-apply skill %q not found — enable it in skills:, add .spec/skills/%s, or install it in an agent skill dir", name, name)
+	return "", fmt.Errorf("%s skill %q not found — enable it in skills:, add .spec/skills/%s, or install it in an agent skill dir", operation, name, name)
+}
+
+// preApplySkillDir is the apply-specific form retained for tests and callers
+// that inspect hook resolution directly.
+func preApplySkillDir(st Store, cfg Config, name string) (string, error) {
+	return preOperationSkillDir(st, cfg, name, "pre-apply")
 }
 
 func envWithout(env []string, names ...string) []string {

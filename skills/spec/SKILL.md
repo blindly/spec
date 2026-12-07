@@ -195,10 +195,14 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 - `spec accept <id>…` marks specs accepted — the human approval bare
   `spec apply` (no ids) consumes. Refine first, read the result, then
   accept; acceptance isn't something the agent does to its own output.
-  Accept and apply refuse specs that still carry template placeholder
-  lines (bare TODO markers, TODO hint lines, checkbox stubs) — fill in
-  every section before approval; drafts are exempt working space, and
-  `spec check` warns about placeholders in later statuses.
+  `pre_accept_skills: [name]` runs each skill's `pre-invoke.py` once for
+  transition candidates before validation; hooks get `SPEC_REPO_ROOT`,
+  `SPEC_ACCEPT_TARGETS`, and `SPEC_SKILL_DIR`, and hook failure stops all
+  status writes for that accept invocation. Accept and apply refuse specs
+  that still carry template placeholder lines (bare TODO markers, TODO hint
+  lines, checkbox stubs) after any hook edits — fill in every section before
+  approval; drafts are exempt working space, and `spec check` warns about
+  placeholders in later statuses.
 - `spec apply` succeeds only if the spec's status reaches `implemented` and
   `verify:` passes — so when applying a spec, set its status to
   `implemented` only once the work is really done.
@@ -265,8 +269,9 @@ environments.
   sources at `~/.config/spec/skills/<name>` and install only into
   user-level agent skill dirs, not every repo. The binary owns those copies:
   global sync refreshes them when the binary changes, so direct edits are
-  overwritten. `spec-ready` supplies an optional pre-apply readiness gate;
-  enable it per repo with `pre_apply_skills: [spec-ready]`.
+  overwritten. `spec-ready` supplies an optional readiness gate; enable it
+  per repo with `pre_apply_skills: [spec-ready]`,
+  `pre_accept_skills: [spec-ready]`, or both.
 - `spec skill` lists enabled skills (with descriptions) plus `local`
   dirs spec didn't install; `spec skill library` is the vault listing —
   entries only become harness-visible via `spec skill use` (repo) or

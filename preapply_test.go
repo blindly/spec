@@ -271,17 +271,20 @@ s
 	if err != nil {
 		t.Skip("python hook runtime unavailable")
 	}
-	runHook := func(target string) (string, error) {
+	runHookWithEnv := func(target, targetEnv string) (string, error) {
 		t.Helper()
 		cmd := exec.Command(python, "pre-invoke.py")
 		cmd.Dir = hookDir
-		cmd.Env = append(envWithout(os.Environ(), "SPEC_REPO_ROOT", "SPEC_APPLY_TARGETS", "SPEC_SKILL_DIR"),
+		cmd.Env = append(envWithout(os.Environ(), "SPEC_REPO_ROOT", "SPEC_APPLY_TARGETS", "SPEC_ACCEPT_TARGETS", "SPEC_SKILL_DIR"),
 			"SPEC_REPO_ROOT="+root,
-			"SPEC_APPLY_TARGETS="+target,
+			targetEnv+"="+target,
 			"SPEC_SKILL_DIR="+hookDir,
 		)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
+	}
+	runHook := func(target string) (string, error) {
+		return runHookWithEnv(target, "SPEC_APPLY_TARGETS")
 	}
 
 	writeTarget(validFeature)
@@ -292,6 +295,11 @@ s
 	}
 	if after := readTextFile(t, targetPath); after != before {
 		t.Fatal("spec-ready modified the target spec")
+	}
+
+	out, err = runHookWithEnv("FEAT-001", "SPEC_ACCEPT_TARGETS")
+	if err != nil {
+		t.Fatalf("valid accept target failed spec-ready: %v\n%s", err, out)
 	}
 
 	cases := []struct {

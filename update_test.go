@@ -1,10 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +60,40 @@ func TestReleaseTagExplicitStrict(t *testing.T) {
 	}
 	if rel.Tag != "v1.0.0-build-999999" {
 		t.Fatalf("explicit tag should return exactly it, got %s", rel.Tag)
+	}
+}
+
+func TestPostUpdateRepoSyncNotePointsAtFindings(t *testing.T) {
+	// Build before setupRepo redirects HOME: the build cache lives there.
+	bin := filepath.Join(t.TempDir(), "spec")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	build := exec.Command("go", "build", "-o", bin, ".")
+	if data, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, data)
+	}
+
+	st := setupRepo(t)
+	writeLibrarySkill(t, "review", simpleSkill("review", "v1"))
+	if err := cmdSkill(io.Discard, io.Discard, []string{"use", "review"}); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(st.Root, ".devin", "skills", "review")
+	materializeInstall(t, installed)
+	if err := os.WriteFile(filepath.Join(installed, "SKILL.md"), []byte("hand edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	resyncAfterUpdate(bin, &out, &errOut, false)
+	if !strings.Contains(errOut.String(), "note: 'spec sync' did not fully sync — see the findings above") {
+		t.Fatalf("post-update note should point at sync findings:\n%s", errOut.String())
+	}
+	if strings.Contains(errOut.String(), "run it to resolve") {
+		t.Fatalf("post-update note suggests a plain rerun cannot resolve clobber protection:\n%s", errOut.String())
+	}
+	if !strings.Contains(out.String(), "inspect: spec skill diff review") {
+		t.Fatalf("sync finding should point at diff inspection:\n%s", out.String())
 	}
 }

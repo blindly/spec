@@ -99,7 +99,7 @@ func TestAcceptRefusesPlaceholders(t *testing.T) {
 	good := featureWithStatus(t, st, "well formed", "proposed")
 
 	var out bytes.Buffer
-	err := cmdAccept(&out, []string{bad, good})
+	err := cmdAccept(&out, io.Discard, []string{bad, good})
 	if err == nil {
 		t.Fatal("accept should fail when one spec has placeholders")
 	}

@@ -58,3 +58,12 @@ This repository uses spec for spec-driven development.
   refreshes the stamp, and `spec release` stamps a VERSION-only commit,
   pushes, and tags `v<stamp>` — only where repo config sets
   `release: true`.
+
+<!-- spec:role -->
+## Development role
+
+This repo defines a development persona for agents: `.spec/role.md`, or a
+shared persona selected by `persona:` in `.spec/config.yml` (library:
+`~/.config/spec/personas/`). When one is set, adopt that persona and its
+conventions for all work here.
+<!-- /spec:role -->

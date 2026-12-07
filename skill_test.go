@@ -248,6 +248,9 @@ func TestSkillSyncClobberProtection(t *testing.T) {
 	if err == nil {
 		t.Fatal("sync should refuse to clobber a modified copy")
 	}
+	if !strings.Contains(out.String(), "inspect: spec skill diff review; overwrite: spec sync --force") {
+		t.Fatalf("stale sync output should point at diff inspection before force:\n%s", out.String())
+	}
 	if data, _ := os.ReadFile(installed); string(data) != "hand edit" {
 		t.Fatal("sync overwrote a modified copy")
 	}
@@ -874,6 +877,9 @@ func TestCheckSkillInstalls(t *testing.T) {
 	out.Reset()
 	if n := checkSkillInstalls(st, &out); n == 0 || !strings.Contains(out.String(), "FAIL") {
 		t.Fatalf("stale copy should FAIL, got %d:\n%s", n, out.String())
+	}
+	if !strings.Contains(out.String(), "inspect: spec skill diff shared") {
+		t.Fatalf("stale check output should point at diff inspection:\n%s", out.String())
 	}
 
 	// missing install: FAIL

@@ -365,8 +365,8 @@ var commandDocs = []commandDoc{
   if coverage is still missing for the spec-ready gate. Refining an
   implemented feature does not change its coverage.`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
-                                       bare 'spec apply' (no ids) run them; refuses specs
-                                       with unresolved template placeholders`},
+                                       bare 'spec apply' (no ids) run them; pre_accept_skills
+                                       hooks run before validation; refuses unresolved placeholders`},
 	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks
                                        (no ids: accepted work, after confirmation)
                                        pre_apply_skills hooks run first · --print outputs prompts

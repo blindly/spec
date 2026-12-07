@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail spec apply before agent execution when target specs are not ready."""
+"""Fail spec apply or accept when target specs are not ready."""
 
 import os
 import re
@@ -103,13 +103,14 @@ def spec_validate_command(root):
 
 def main():
     root = Path(os.environ["SPEC_REPO_ROOT"])
-    targets = [
-        target
-        for target in os.environ.get("SPEC_APPLY_TARGETS", "").split(",")
-        if target
-    ]
+    operation = "apply"
+    target_env = os.environ.get("SPEC_APPLY_TARGETS")
+    if target_env is None:
+        operation = "accept"
+        target_env = os.environ.get("SPEC_ACCEPT_TARGETS", "")
+    targets = [target for target in target_env.split(",") if target]
     if not targets:
-        print("spec-ready: no apply targets supplied")
+        print(f"spec-ready: no {operation} targets supplied")
         return 0
 
     errors = []
@@ -165,7 +166,7 @@ def main():
         print("spec-ready gate failed:", file=sys.stderr)
         for error in errors:
             print(f"- {error}", file=sys.stderr)
-        print("Update the target spec, then rerun spec apply.", file=sys.stderr)
+        print(f"Update the target spec, then rerun spec {operation}.", file=sys.stderr)
         return 1
 
     print(f"spec-ready: {len(targets)} target(s) passed")

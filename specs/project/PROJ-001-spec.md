@@ -147,6 +147,11 @@ and implement specs. A local web UI provides browsing and editing.
   action. The guidance must use cheap deterministic repository state,
   explain its evidence and mode, preserve offline operation without an
   agent, and never execute the recommended action implicitly.
+- REQ-025: Repositories can opt into skill-provided pre-accept hooks. Before
+  `spec accept` validates placeholders or writes approval status, the hooks
+  for configured skills run with repository and candidate target context;
+  hook failures stop the acceptance, and validation uses any spec edits the
+  hooks made.
 
 ## Architecture
 

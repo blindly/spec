@@ -598,13 +598,16 @@ func TestConfigParsing(t *testing.T) {
 		t.Fatalf("defaults: %+v", cfg)
 	}
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
-		[]byte("agent: none\nagent_timeout: 42\npre_apply_skills: [one, two]\n"), 0o644)
+		[]byte("agent: none\nagent_timeout: 42\npre_apply_skills: [one, two]\npre_accept_skills: [three]\n"), 0o644)
 	cfg = loadConfig(st.Root)
 	if cfg.Agent != "none" || cfg.AgentTimeout != 42 {
 		t.Fatalf("parsed: %+v", cfg)
 	}
 	if len(cfg.PreApplySkills) != 2 || cfg.PreApplySkills[0] != "one" || cfg.PreApplySkills[1] != "two" {
 		t.Fatalf("pre_apply_skills not parsed: %+v", cfg)
+	}
+	if len(cfg.PreAcceptSkills) != 1 || cfg.PreAcceptSkills[0] != "three" {
+		t.Fatalf("pre_accept_skills not parsed: %+v", cfg)
 	}
 }
 
@@ -843,7 +846,7 @@ func TestConfigInitRegenerate(t *testing.T) {
 	}
 	data, _ := os.ReadFile(cfgPath)
 	for _, key := range []string{"agent:", "agent_cmd:", "agent_timeout:",
-		"web_host:", "web_port:", "statuses:", "verify:", "pre_apply_skills:", "editor:"} {
+		"web_host:", "web_port:", "statuses:", "verify:", "pre_apply_skills:", "pre_accept_skills:", "editor:"} {
 		if !strings.Contains(string(data), key) {
 			t.Fatalf("regenerated config missing key %q", key)
 		}
@@ -864,7 +867,7 @@ func TestConfigStringShowsAllKeys(t *testing.T) {
 	if err := cmdConfig(&buf, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"verify:", "pre_apply_skills:", "editor:"} {
+	for _, key := range []string{"verify:", "pre_apply_skills:", "pre_accept_skills:", "editor:"} {
 		if !strings.Contains(buf.String(), key) {
 			t.Fatalf("spec config output missing %q: %s", key, buf.String())
 		}
@@ -1080,7 +1083,7 @@ func TestSpecAccept(t *testing.T) {
 	idea, _ := st.Create("idea", "an-idea", "# x\n", nil)
 
 	var out bytes.Buffer
-	if err := cmdAccept(&out, []string{draft, proposed}); err != nil {
+	if err := cmdAccept(&out, io.Discard, []string{draft, proposed}); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
 	for _, id := range []string{draft, proposed} {
@@ -1091,7 +1094,7 @@ func TestSpecAccept(t *testing.T) {
 
 	// per-id refusals → non-zero, others still processed
 	out.Reset()
-	if err := cmdAccept(&out, []string{"FEAT-999", done, idea.ID()}); err == nil {
+	if err := cmdAccept(&out, io.Discard, []string{"FEAT-999", done, idea.ID()}); err == nil {
 		t.Fatalf("want failure on refused ids:\n%s", out.String())
 	}
 	s := out.String()
@@ -1103,7 +1106,7 @@ func TestSpecAccept(t *testing.T) {
 
 	// already accepted → note, not failure
 	out.Reset()
-	if err := cmdAccept(&out, []string{draft}); err != nil || !strings.Contains(out.String(), "already accepted") {
+	if err := cmdAccept(&out, io.Discard, []string{draft}); err != nil || !strings.Contains(out.String(), "already accepted") {
 		t.Fatalf("already-accepted should be a no-op note: %v\n%s", err, out.String())
 	}
 }

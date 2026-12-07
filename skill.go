@@ -890,11 +890,11 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 			case "current", "copied":
 			case "stale":
 				problems++
-				fix := "'" + verb + " --force' to overwrite"
+				fix := verb + " --force"
 				if src.kind == "built-in" {
-					fix = "'" + verb + "' repairs"
+					fix = verb
 				}
-				fmt.Fprintf(out, "FAIL  %s stale (differs from source; %s)\n", dst, fix)
+				fmt.Fprintf(out, "FAIL  %s stale (differs from source; inspect: spec skill diff %s; overwrite: %s)\n", dst, name, fix)
 			default:
 				problems++
 				fmt.Fprintf(out, "FAIL  %s %s — run '%s'\n", dst, status, verb)
@@ -972,7 +972,7 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 			case status == "current":
 			case status == "stale" && !force:
 				bad++
-				fmt.Fprintf(out, "%-8s %s (differs from source; sync --force to overwrite)\n", "stale", dst)
+				fmt.Fprintf(out, "%-8s %s (differs from source; inspect: spec skill diff %s; overwrite: spec sync --force)\n", "stale", dst, name)
 				continue
 			default:
 				what, err := installSkill(st.Root, dst, src, srcFiles)

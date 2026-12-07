@@ -1,5 +1,5 @@
 ---
-covers: [update.go, facts.go, skill.go, spec_test.go, skill_test.go, help.go, README.md]
+covers: [update.go, facts.go, skill.go, spec_test.go, skill_test.go, update_test.go, help.go, README.md]
 created: 2026-11-20
 id: FEAT-031
 status: implemented
@@ -41,17 +41,20 @@ Addresses: REQ-016, REQ-017
   - `spec sync --global` always, covering the user-level dirs
   - Best-effort: the update already succeeded, so a sync that exits
     non-zero (e.g. clobber-protected stale copies) prints a note, not
-    an error.
+    an error. The note points at the findings above; it must not imply
+    that rerunning plain `spec sync` will resolve a protected stale copy.
 - `spec check` performs a read-only skill audit. Repo checks retain
-  missing, stale/relink, and orphaned failures and warn on copies awaiting
-  repo link upgrades. At user level, verified current copies are valid;
-  report missing/stale installs, obsolete installs, and blocked repairs
-  with ownership-aware guidance (FEAT-077). Unsupported versions require
-  a compatible binary, and uncertain ownership requires inspection.
+  missing, stale/relink, and orphaned failures. Exact copies are valid
+  link-fallback installs (FEAT-030); stale output points first at
+  `spec skill diff <name>` so users can see what `--force` would discard.
+  At user level, verified current copies are valid; report missing/stale
+  installs, obsolete installs, and blocked repairs with ownership-aware
+  guidance (FEAT-077). Unsupported versions require a compatible binary,
+  and uncertain ownership requires inspection.
 
 ## Acceptance Criteria
 
 - [x] `spec update` runs `spec sync` (repo, when in one) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
 - [x] `spec update` picks the most recent release carrying the platform asset — a broken/incomplete release (empty asset list, e.g. a tag that failed the VERSION check) is skipped with a note, never strands updates; an explicit `--version`-style tag request stays strict; drafts and prereleases are never selected
-- [x] `spec check` fails on missing/stale/orphaned or blocked managed state with appropriate guidance; warns on repo copies awaiting link upgrades
+- [x] `spec check` fails on missing/stale/orphaned or blocked managed state with appropriate diff-first guidance; exact repo copies pass as valid fallback installs
 - [x] Tests cover the check audit statuses (FAIL and WARN cases)

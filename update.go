@@ -186,7 +186,7 @@ func resyncAfterUpdate(self string, out, errOut io.Writer, verbose bool) {
 		run := exec.Command(self, syncArgs...)
 		run.Stdout, run.Stderr = out, errOut
 		if err := run.Run(); err != nil {
-			fmt.Fprintf(errOut, "note: 'spec sync' did not fully sync — run it to resolve\n")
+			fmt.Fprintf(errOut, "note: 'spec sync' did not fully sync — see the findings above\n")
 		}
 	}
 	globalArgs := append(append([]string{}, syncArgs...), "--global")

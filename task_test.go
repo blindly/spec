@@ -95,7 +95,7 @@ func TestTaskInboxWorkflow(t *testing.T) {
 		t.Fatalf("promotion failed: %+v, %v", s, err)
 	}
 	writeBody(t, st, s.ID(), filledTemplate("task", s.Title()))
-	if err := cmdAccept(io.Discard, []string{s.ID()}); err != nil {
+	if err := cmdAccept(io.Discard, io.Discard, []string{s.ID()}); err != nil {
 		t.Fatal(err)
 	}
 	back, err := demoteSpec(st, s.ID())

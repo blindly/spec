@@ -16,8 +16,8 @@ depends_on: [FEAT-052, FEAT-065]
 binary in the same way as the `spec` skill: embedded as the bootstrap/update
 payload, materialized in the global skill library, implicitly enabled at
 user level, and installed only into user-level agent skill directories.
-Repositories can use its pre-apply hook without copying the skill into
-`.spec/skills/` or opting it into `skills:`.
+Repositories can use its pre-apply or pre-accept hook without copying the
+skill into `.spec/skills/` or opting it into `skills:`.
 
 ## Motivation
 
@@ -40,12 +40,13 @@ Addresses: REQ-016, REQ-017
   payloads.
 - Make `spec-ready` implicitly enabled at user level, installed only into
   user-level agent skill directories, and resolvable by `pre_apply_skills`
-  without a repository `skills:` entry.
+  or `pre_accept_skills` without a repository `skills:` entry.
 - Preserve explicit repo forks: `.spec/skills/spec-ready` shadows the global
   copy at repo scope and follows normal repo-owned skill rules.
 - Keep hook execution opt-in: distributing `spec-ready` makes the skill
   visible and resolvable, but the hook runs only when a repository configures
-  `pre_apply_skills: [spec-ready]` (or a list containing it).
+  `pre_apply_skills: [spec-ready]`, `pre_accept_skills: [spec-ready]`, or a
+  list containing it.
 
 ## Design
 
@@ -71,8 +72,8 @@ managed operational skills are inert; they do not alter install scope.
 `spec skill library` and status output identify it as globally enabled in the
 same way as `spec`.
 
-The gate itself remains deterministic and read-only. For each apply target it
-requires a live, unarchived spec with no unresolved template placeholder
+The gate itself remains deterministic and read-only. For each apply or accept
+target it requires a live, unarchived spec with no unresolved template placeholder
 lines. Feature targets need checkbox acceptance criteria and a nonempty
 `covers:` declaration; task targets need Spec Impact content. Authors can
 add expected feature paths by hand or through `spec refine` (FEAT-078).
@@ -85,8 +86,8 @@ The product source of the hook moves from this repository's
 `.spec/skills/spec-ready/` to `skills/spec-ready/`. This repository removes
 the repo-owned duplicate so its configured `pre_apply_skills: [spec-ready]`
 resolves the managed global copy. If the physical library copy is missing
-when a pre-apply hook is needed, resolution fails clearly and tells the user
-to run `spec sync --global`.
+when a pre-operation hook is needed, resolution fails clearly and tells the
+user to run `spec sync --global`.
 
 ## Acceptance Criteria
 
@@ -100,7 +101,7 @@ to run `spec sync --global`.
       agent-skill targets and removes obsolete generated installs when no
       repo fork exists.
 - [x] `.spec/skills/spec-ready` remains an explicit repo override and wins
-      at repo scope, including for pre-apply hook resolution.
+      at repo scope, including for pre-operation hook resolution.
 - [x] A repository with `pre_apply_skills: [spec-ready]` but no
       `skills: [spec-ready]` entry resolves and runs the managed global hook.
 - [x] This repository no longer carries the duplicate repo-owned
@@ -108,6 +109,6 @@ to run `spec sync --global`.
 - [x] The distributed hook preserves the readiness rules above, is
       executable in installed copies, and remains read-only.
 - [x] Tests cover multi-file embedding, global seed/update, repo migration,
-      repo override, user-level install scoping, and pre-apply resolution.
+      repo override, user-level install scoping, and pre-operation resolution.
 - [x] Documentation and the project requirement for managed operational
       skills describe both `spec` and `spec-ready`.
