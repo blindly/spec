@@ -321,8 +321,14 @@ template-like, or invalid targets before implementation or approval.
 
 `spec sync --global` records the sources and user-level installs it manages
 in `~/.config/spec/skill-ownership.json` (or under `$XDG_CONFIG_HOME/spec`).
-It keeps verified links and copies, repairs missing installs, and removes
-verified obsolete ones, including installs in former custom targets.
+Global sync, including after `spec update`, and `spec check --global` inspect
+only desired paths in configured global targets and paths recorded in the
+inventory, including former targets. They leave unrelated harness-local skills
+alone without warning, even if they match a library skill that isn't enabled.
+A local install at a desired path blocks installation if ownership cannot be
+verified. Global sync keeps verified links and copies, repairs missing installs,
+and removes verified obsolete ones.
+
 An unsupported inventory, a newer managed source, or an install that no
 longer matches its record is not safe to overwrite, even with `--force`.
 Run `spec check --global` for a read-only diagnosis. Upgrade the binary

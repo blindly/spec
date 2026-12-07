@@ -267,11 +267,16 @@ environments.
   `~/.config/spec/skills/` — so harnesses always see current content.
   The managed operational `spec` and `spec-ready` skills have physical
   sources at `~/.config/spec/skills/<name>` and install only into
-  user-level agent skill dirs, not every repo. The binary owns those copies:
-  global sync refreshes them when the binary changes, so direct edits are
-  overwritten. `spec-ready` supplies an optional readiness gate; enable it
-  per repo with `pre_apply_skills: [spec-ready]`,
-  `pre_accept_skills: [spec-ready]`, or both.
+  user-level agent skill dirs, not every repo. A compatible binary refreshes
+  verified managed state; use a repo fork instead of editing these copies.
+  `spec-ready` supplies an optional readiness gate; enable it per repo with
+  `pre_apply_skills: [spec-ready]`, `pre_accept_skills: [spec-ready]`, or both.
+- Global sync (including after `spec update`) and `spec check --global` audit
+  desired skill paths in configured global targets and installs recorded in
+  `skill-ownership.json`, even in former targets. They ignore unrelated
+  harness-local skills. If a local install blocks a desired path or a
+  recorded install changed, inspect the reported path; `--force` won't
+  override ownership checks.
 - `spec skill` lists enabled skills (with descriptions) plus `local`
   dirs spec didn't install; `spec skill library` is the vault listing —
   entries only become harness-visible via `spec skill use` (repo) or

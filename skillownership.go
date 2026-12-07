@@ -397,30 +397,18 @@ func globalSkillFindingsForBlockedInventory(out io.Writer, err error) {
 const inspectSkillPath = "; inspect the affected path (left untouched)"
 const repairGlobalSkill = "; run 'spec sync --global' with a compatible binary to repair"
 
-// Track current targets, known agent dirs, and arbitrary former targets
-// named by the inventory. Only the current target set can request installs.
+// Audit only desired paths and inventory records (including former targets).
+// For an explicit unuse, also check the active paths of the skill being
+// disabled, since an ambiguous install can block safe detachment.
 func collectGlobalSkillPaths(inv skillInventory, globalConfig string, skills []string, onlyRemove string, fail func(string, string)) map[string]map[string]bool {
 	active := map[string]bool{}
-	known := map[string]bool{}
-	addTarget := func(target string, current bool) {
+	for _, target := range skillGlobalTargets() {
 		dir, err := canonicalSkillDir(target)
 		if err != nil {
 			fail(target, "cannot determine target directory: "+err.Error()+inspectSkillPath)
-			return
+			continue
 		}
-		if current {
-			active[dir] = true
-		}
-		known[dir] = true
-	}
-	for _, t := range skillGlobalTargets() {
-		addTarget(t, true)
-	}
-	home, _ := os.UserHomeDir()
-	if home != "" {
-		for _, t := range mapValues(agentGlobalSkillDirs) {
-			addTarget(filepath.Join(home, t), false)
-		}
+		active[dir] = true
 	}
 
 	byName := map[string]map[string]bool{} // name -> path -> desired
@@ -450,18 +438,6 @@ func collectGlobalSkillPaths(inv skillInventory, globalConfig string, skills []s
 			byName[name] = map[string]bool{}
 		}
 	}
-	for _, t := range sortedKeys(known) {
-		entries, err := os.ReadDir(t)
-		if err != nil && !os.IsNotExist(err) {
-			fail(t, "cannot inspect target directory: "+err.Error()+inspectSkillPath)
-		}
-		for _, e := range entries {
-			if e.IsDir() || e.Type()&os.ModeSymlink != 0 || e.Name() == onlyRemove {
-				add(e.Name(), filepath.Join(t, e.Name()), false)
-			}
-		}
-	}
-
 	return byName
 }
 
@@ -538,13 +514,6 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 			}
 			continue
 		}
-		if !personaNamePattern.MatchString(name) {
-			for _, dst := range sortedKeys(paths) {
-				warn(dst, "unrecognized local entry; preserving")
-			}
-			continue
-		}
-
 		var files map[string][]byte
 		var sourceDigest string
 		var sourceErr error
@@ -609,12 +578,8 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 					if recorded && proof.Form == "copy" && actual.Form == "copy" {
 						condition = "stale or locally changed copy; ownership cannot be verified"
 					}
-					if desired || recorded || onlyRemove != "" {
-						fail(dst, condition+inspectSkillPath)
-						good = false
-					} else {
-						warn(dst, "not recorded as managed; preserving local or unknown install")
-					}
+					fail(dst, condition+inspectSkillPath)
+					good = false
 					continue
 				}
 			}

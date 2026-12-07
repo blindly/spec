@@ -40,12 +40,12 @@ harnesses actually read:
 
 ## Design
 
-- **Prune scans former targets.** Repo pruning scans current targets and
+- **Prune reaches former targets.** Repo pruning scans current targets and
   known agent dirs, requiring evidence tied to the repo or same-named
-  library source. Global pruning also reaches former custom targets in
-  the ownership inventory (FEAT-077), removing only verified records
-  outside the currently desired set. Repository sync does not claim
-  paths that overlap user-level state.
+  library source. Global pruning uses only recorded paths in the ownership
+  inventory (FEAT-077), including former custom targets. Global sync and check
+  don't scan for unrecorded installs outside desired paths (FEAT-083).
+  Repository sync does not claim paths that overlap user-level state.
 - **Global rows report `~/` status.** `spec skill` still lists
   `library(global)` rows — the agent sees them via the user dirs — but
   the status column checks the global target paths. `spec check`
@@ -71,9 +71,9 @@ harnesses actually read:
 - [x] Repo sync does not install global-only library skills into repo
   targets; `spec skill` still lists them as `library(global)` with
   `~/`-dir status
-- [x] Prune and local scanning cover former targets (every dir in the
-  agent maps); a provable install survives only when resolved AND in a
-  current target
+- [x] Repo prune and local scanning cover former known targets. Global prune
+  removes verified obsolete records, including in former targets, without
+  auditing unrelated local paths.
 - [x] Unknown `skill_agents` names warn in `spec check`, never fail
 - [x] `spec config keys`, seed comments, README, help, and the spec
   skill document the additive model

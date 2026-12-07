@@ -134,6 +134,65 @@ func TestSkillLegacyPruningProtection(t *testing.T) {
 	}
 }
 
+func TestSkillOwnershipIgnoresIndependentLocalInstalls(t *testing.T) {
+	globalSkillTestHome(t)
+	writeGlobalConfig(t, "agent: codex\n")
+	target := skillGlobalTargets()[0]
+	home, _ := os.UserHomeDir()
+	inactive := filepath.Join(home, agentGlobalSkillDirs["claude"], "guidelines")
+	active := filepath.Join(target, "guidelines")
+	writeLibrarySkill(t, "guidelines", map[string]string{"SKILL.md": "library payload"})
+	// Even an exact library copy is local when spec has not enabled or recorded it.
+	writeSkillAt(t, active, "library payload")
+	writeSkillAt(t, inactive, "Claude-only guidance")
+	beforeActive, beforeInactive := skillTestLstat(t, active), skillTestLstat(t, inactive)
+
+	var out bytes.Buffer
+	for i := 0; i < 2; i++ {
+		if err := cmdSync(&out, io.Discard, []string{"--global", "--quiet"}); err != nil || out.Len() != 0 {
+			t.Fatalf("global sync should ignore local installs: %v\n%s", err, &out)
+		}
+		if err := cmdCheckArgs(&out, io.Discard, []string{"--global"}); err != nil || strings.TrimSpace(out.String()) != "OK  check passed" {
+			t.Fatalf("global check should ignore local installs: %v\n%s", err, &out)
+		}
+		out.Reset()
+	}
+	assertSkillTestAbsent(t, filepath.Join(filepath.Dir(inactive), "spec"))
+	if err := cmdSkill(&out, io.Discard, []string{"use", "guidelines", "--global", "--quiet"}); err == nil ||
+		!strings.Contains(out.String(), active+": unknown or unexpected install") || strings.Contains(out.String(), inactive) {
+		t.Fatalf("enablement should report only the desired-path conflict: %v\n%s", err, &out)
+	}
+	out.Reset()
+	if err := cmdCheckArgs(&out, io.Discard, []string{"--global"}); err == nil ||
+		!strings.Contains(out.String(), active+": unknown or unexpected install") || strings.Contains(out.String(), inactive) {
+		t.Fatalf("global check should report only the desired-path conflict: %v\n%s", err, &out)
+	}
+	inv, _ := readSkillTestInventory(t)
+	for _, path := range []string{active, inactive} {
+		if _, recorded := inv.Installs[path]; recorded {
+			t.Fatalf("claimed ownership of %s", path)
+		}
+	}
+	if !os.SameFile(beforeActive, skillTestLstat(t, active)) || !os.SameFile(beforeInactive, skillTestLstat(t, inactive)) ||
+		string(readSkillTestFile(t, filepath.Join(active, "SKILL.md"))) != "library payload" ||
+		string(readSkillTestFile(t, filepath.Join(inactive, "SKILL.md"))) != "Claude-only guidance" {
+		t.Fatal("a local install was modified")
+	}
+}
+
+func TestSkillOwnershipDoesNotResolveInactiveTarget(t *testing.T) {
+	globalSkillTestHome(t)
+	writeGlobalConfig(t, "agent: codex\n")
+	home, _ := os.UserHomeDir()
+	inactive := filepath.Join(home, agentGlobalSkillDirs["claude"])
+	// Resolving this dangling target would produce a finding if it were active.
+	skillTestSymlink(t, filepath.Join(home, "absent"), inactive)
+	var out bytes.Buffer
+	if err := cmdSync(&out, io.Discard, []string{"--global", "--quiet"}); err != nil || out.Len() != 0 {
+		t.Fatalf("global sync inspected an inactive target: %v\n%s", err, &out)
+	}
+}
+
 func TestSkillOwnershipPrunesOnlyVerifiedGlobalInstalls(t *testing.T) {
 	st := setupRepo(t)
 	custom := filepath.Join(st.Root, "custom-target")
@@ -160,21 +219,48 @@ func TestSkillOwnershipPrunesOnlyVerifiedGlobalInstalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	skillTestSymlink(t, librarySkillDir("unrelated"), redirected)
-	unknown := filepath.Join(target, "untracked")
-	skillTestSymlink(t, librarySkillDir("untracked"), unknown) // unrecorded exact library link
+	unknown := filepath.Join(custom, "untracked")
+	skillTestSymlink(t, librarySkillDir("untracked"), unknown) // unrecorded exact library link in a former target
+	before, _ := readSkillTestInventory(t)
 	writeGlobalConfig(t, "skill_global_targets: ["+target+"]\nskills: [unrelated]\n")
 	var out bytes.Buffer
+	if err := cmdCheckArgs(&out, io.Discard, []string{"--global"}); err == nil {
+		t.Fatal("check should report obsolete and changed installs in a former target")
+	}
+	for path, finding := range map[string]string{
+		filepath.Join(custom, "old-link"): "obsolete verified managed install",
+		filepath.Join(custom, "old-copy"): "obsolete verified managed install",
+		changed:                           "stale or locally changed copy",
+		redirected:                        "unknown or unexpected install",
+	} {
+		if !strings.Contains(out.String(), path+": "+finding) {
+			t.Fatalf("missing finding for %s:\n%s", path, &out)
+		}
+		skillTestLstat(t, path) // check is read-only
+	}
+	if strings.Contains(out.String(), unknown) {
+		t.Fatalf("check reported an unrecorded path:\n%s", &out)
+	}
+	out.Reset()
 	if err := cmdSync(&out, io.Discard, []string{"--global", "--force", "--quiet"}); err == nil {
 		t.Fatal("sync should report blocked cleanup")
 	}
+	inv, _ := readSkillTestInventory(t)
 	for _, name := range []string{"old-link", "old-copy"} {
-		assertSkillTestAbsent(t, filepath.Join(custom, name))
-	}
-	for _, dst := range []string{changed, redirected, unknown} {
-		skillTestLstat(t, dst)
-		if !strings.Contains(out.String(), dst) {
-			t.Fatalf("finding missing path %s:\n%s", dst, &out)
+		dst := filepath.Join(custom, name)
+		assertSkillTestAbsent(t, dst)
+		if _, recorded := inv.Installs[dst]; recorded {
+			t.Fatalf("obsolete install record kept for %s", dst)
 		}
+	}
+	for _, dst := range []string{changed, redirected} {
+		skillTestLstat(t, dst)
+		if !strings.Contains(out.String(), dst) || inv.Installs[dst] != before.Installs[dst] {
+			t.Fatalf("finding missing or inventory changed for %s:\n%s", dst, &out)
+		}
+	}
+	if link, err := os.Readlink(unknown); err != nil || link != librarySkillDir("untracked") || strings.Contains(out.String(), unknown) {
+		t.Fatalf("sync reported or changed an unrecorded path: %q, %v\n%s", link, err, &out)
 	}
 	if !strings.Contains(string(readSkillTestFile(t, filepath.Join(override, "SKILL.md"))), "repo override") ||
 		!isDir(filepath.Join(target, "unrelated")) || string(readSkillTestFile(t, filepath.Join(changed, "SKILL.md"))) != "local edit" {
@@ -204,18 +290,24 @@ func TestSkillOwnershipMigration(t *testing.T) {
 	conflict := filepath.Join(target, "extra")
 	writeLibrarySkill(t, "extra", simpleSkill("extra", "from library"))
 	writeSkillAt(t, conflict, "independent install")
+	local := filepath.Join(target, "local")
+	writeLibrarySkill(t, "local", map[string]string{"SKILL.md": "matching but not enabled"})
+	writeSkillAt(t, local, "matching but not enabled")
+	beforeLocal := skillTestLstat(t, local)
 	beforeLink, beforeCopy := skillTestLstat(t, link), skillTestLstat(t, copyPath)
 	for i := 0; i < 2; i++ {
 		var out bytes.Buffer
 		if err := cmdSkillGlobal(&out, io.Discard, "sync", "", true, true); err == nil ||
-			!strings.Contains(out.String(), conflict) || !strings.Contains(out.String(), "inspect") {
-			t.Fatalf("ambiguous install not reported: %v\n%s", err, &out)
+			!strings.Contains(out.String(), conflict) || !strings.Contains(out.String(), "inspect") || strings.Contains(out.String(), local) {
+			t.Fatalf("expected a finding only for the desired-path conflict: %v\n%s", err, &out)
 		}
 		inv, _ := readSkillTestInventory(t)
-		if inv.Installs[link].Form != "link" || inv.Installs[copyPath].Form != "copy" || inv.Installs[conflict].Scope != "" {
+		if inv.Installs[link].Form != "link" || inv.Installs[copyPath].Form != "copy" ||
+			inv.Installs[conflict].Scope != "" || inv.Installs[local].Scope != "" {
 			t.Fatalf("wrong migration inventory: %+v", inv.Installs)
 		}
 		if !os.SameFile(beforeLink, skillTestLstat(t, link)) || !os.SameFile(beforeCopy, skillTestLstat(t, copyPath)) ||
+			!os.SameFile(beforeLocal, skillTestLstat(t, local)) ||
 			string(readSkillTestFile(t, filepath.Join(conflict, "SKILL.md"))) != "independent install" {
 			t.Fatal("sync changed an install during migration")
 		}
@@ -324,15 +416,39 @@ func TestSkillOwnershipPostUpdateResync(t *testing.T) {
 	if data, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, data)
 	}
-	target := globalSkillTestHome(t)
+	// Keep the updater's repository sync away from the development checkout.
+	setupRepo(t)
+	writeGlobalConfig(t, "agent: codex\n")
+	target := skillGlobalTargets()[0]
 	runGlobalSkillTestSync(t, func(string) bool { return true })
+	home, _ := os.UserHomeDir()
+	locals := map[string]string{
+		filepath.Join(home, agentGlobalSkillDirs["claude"], "guidelines"): "Claude guidance",
+		filepath.Join(target, "review"):                                   "unenabled review skill",
+	}
+	writeLibrarySkill(t, "review", map[string]string{"SKILL.md": "unenabled review skill"})
+	for path, body := range locals {
+		writeSkillAt(t, path, body)
+	}
+	var out, stderr bytes.Buffer
+	for _, verbose := range []bool{false, false, true} {
+		resyncAfterUpdate(bin, &out, &stderr, verbose)
+		if stderr.Len() != 0 || (!verbose && out.Len() != 0) || strings.Contains(out.String(), "WARN") {
+			t.Fatalf("update emitted a finding for local skills:\n%s\n%s", &out, &stderr)
+		}
+		for path, body := range locals {
+			if strings.Contains(out.String(), path) || string(readSkillTestFile(t, filepath.Join(path, "SKILL.md"))) != body {
+				t.Fatalf("update reported or changed %s:\n%s", path, &out)
+			}
+		}
+		out.Reset()
+	}
 	dst := filepath.Join(target, "spec-ready")
 	before := skillTestLstat(t, dst)
 	data := []byte(`{"format":2}`)
 	if err := os.WriteFile(skillInventoryPath(), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var out, stderr bytes.Buffer
 	resyncAfterUpdate(bin, &out, &stderr, false)
 	if !strings.Contains(out.String(), "unsupported skill metadata") || !strings.Contains(out.String(), dst) ||
 		!strings.Contains(stderr.String(), "did not fully sync") || !bytes.Equal(readSkillTestFile(t, skillInventoryPath()), data) ||
@@ -409,7 +525,7 @@ func TestSkillOwnershipPreservesUnrecognizedOperationalSkill(t *testing.T) {
 	}
 	dst := filepath.Join(target, "future")
 	before := skillTestLstat(t, dst)
-	writeGlobalConfig(t, "agent: claude\n") // not desired by this binary
+	writeGlobalConfig(t, "agent: codex\n") // inactive target and no longer enabled
 	var out bytes.Buffer
 	if err := cmdSkillGlobal(&out, io.Discard, "sync", "", true, true); err == nil ||
 		!strings.Contains(out.String(), dst) || !strings.Contains(out.String(), "unrecognized operational skill") {

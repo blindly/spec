@@ -75,10 +75,12 @@ unsupported-format protection.
 
 For supported formats, prune only an install that is no longer desired in the
 relevant scope and whose current identity can be verified. Preserve and report
-unknown entries, unexpected links, changed copies, and repo-local overrides.
-Normal `use` and `unuse` operations continue to install and detach verified
-managed skills; if a requested removal cannot be completed safely, report it
-rather than implying that it succeeded.
+unverified occupants of desired paths and recorded installs with unexpected
+links or changed copies. Preserve independent harness-local skills and repo
+overrides without global ownership warnings. Normal `use` and `unuse`
+operations continue to install and detach verified managed skills; if a
+requested removal cannot be completed safely, report it rather than implying
+that it succeeded.
 
 ### Older binaries and migration
 
@@ -96,9 +98,9 @@ warning.
 
 On first sync after upgrade, adopt pre-metadata installs only when ownership can
 be established without losing user changes. Create supported metadata without
-disrupting working links or copies. Leave ambiguous installs untouched and
-report their paths for manual inspection. Repeated sync must remain safe and
-stable.
+disrupting working links or copies. Leave ambiguous installs at desired paths
+untouched and report their paths for manual inspection. Do not adopt or warn
+about unrelated, unrecorded installs. Repeated sync must remain safe and stable.
 
 If an older binary has already removed a managed install, a compatible global
 sync restores it when the destination is missing and the source and surrounding
@@ -115,7 +117,10 @@ compatible global sync to repair a missing install. Where automatic repair is
 unsafe, guidance directs the user to inspect the affected state rather than
 suggesting an unconditional overwrite.
 
-The ordinary unscoped `spec check` includes these global findings.
+Global sync (including post-update sync) and the global audit inspect desired
+paths in configured global targets and exact recorded paths, including former
+targets (FEAT-083). They do not scan harness directories for unrelated local
+skills. The ordinary unscoped `spec check` includes these global findings.
 `spec check --repo` remains repository-scoped and does not perform a global
 audit. Checks must not create, repair, or rewrite files.
 
@@ -159,13 +164,15 @@ audit. Checks must not create, repair, or rewrite files.
       skipped paths and reasons without silently downgrading state. Independently
       understood unrelated state can still be synchronized.
 - [x] Pruning removes a verified obsolete managed link or unchanged copy in
-      the relevant scope, but preserves and reports an unknown install, an
-      unexpected link, and a locally modified copy. Force does not bypass
-      unsupported-format protection.
+      the relevant scope, including former targets. It preserves and reports
+      unverified desired-path occupants, unexpected recorded links, and
+      locally modified recorded copies. Unrelated local installs are left
+      untouched without findings. Force does not bypass unsupported-format
+      protection.
 - [x] Migration adopts verifiable pre-metadata installs without disrupting
-      them; ambiguous installs remain untouched and are reported. A compatible
-      global sync restores a missing managed install without overwriting a
-      conflicting local install or unsupported state.
+      them; ambiguous installs at desired paths remain untouched and are
+      reported. A compatible global sync restores a missing managed install
+      without overwriting a conflicting local install or unsupported state.
 - [x] `spec check --global` and unscoped `spec check` report compatibility,
       cleanup, and repair findings with affected paths and actionable guidance,
       without changing files. `spec check --repo` does not audit global state.

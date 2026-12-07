@@ -152,6 +152,11 @@ and implement specs. A local web UI provides browsing and editing.
   for configured skills run with repository and candidate target context;
   hook failures stop the acceptance, and validation uses any spec edits the
   hooks made.
+- REQ-026: Global skill ownership auditing must distinguish actionable
+  managed-state conflicts from independent user-local installs. Unrecorded
+  installs that spec neither desires nor previously recorded must not produce
+  repeated warnings merely because they exist in a known agent skill
+  directory.
 
 ## Architecture
 

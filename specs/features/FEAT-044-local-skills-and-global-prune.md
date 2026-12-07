@@ -64,6 +64,7 @@ labeled "foreign" — debris to be removed — when they're local skills.
 ## Deferred / known edges
 
 - Legacy global migration only adopts currently enabled installs with
-  positive evidence. Untracked obsolete installs remain local or ambiguous.
+  positive evidence. Untracked installs outside desired paths remain local
+  and don't produce ownership findings (FEAT-083).
 - `local` is reported per repo-level target only; a global-level
   local listing (`spec skill --global`) is unimplemented.

@@ -6,7 +6,7 @@ promoted_from: IDEA-005
 status: implemented
 title: Detect unresolved template placeholders before approval
 type: feature
-verified: 85792a515d8a9265440043d09c0a77edfc31e7f8
+verified: e453fa99cc5095d0d2c894ab295bdd885ff02367
 ---
 
 # Detect unresolved template placeholders before approval

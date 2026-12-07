@@ -386,7 +386,8 @@ var commandDocs = []commandDoc{
                                        repo skills, generated pointers/ignores, and resolved
                                        git hooks (.spec/hooks additions/overrides plus
                                        built-in defaults). --all-repos syncs registered local
-                                       repositories. --global syncs verified user-level installs;
+                                       repositories. --global syncs desired and recorded user-level
+                                       skill paths; unrelated local skills are not audited.
                                        --force does not bypass global ownership checks.
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
@@ -423,8 +424,9 @@ var commandDocs = []commandDoc{
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
                                        Model warnings use only the local Freehand catalog;
                                        no Devin lookup or Claude model validation.
-                                       --repo limits to repository state; --global audits user
-                                       skills and ownership metadata without writing files`},
+                                       --repo limits to repository state; --global audits desired
+                                       and recorded user-level skills and ownership metadata
+                                       without writing files. It ignores unrelated local skills`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},
@@ -444,7 +446,8 @@ var commandDocs = []commandDoc{
                                        dirs; repo root or git URL picks a .spec/skills entry;
                                        --library: into the library; in-repo sources are moved)
   spec skill check|sync [--force]       Verify / regenerate installs — links to the source
-                                       (--global: ownership-checked user dirs; --quiet: problems only)`},
+                                       --global checks desired and recorded paths, not unrelated
+                                       local skills; --quiet shows problems only`},
 	{"verify", `  spec verify                        Run configured verification commands`},
 	{"build", `  spec build                         Run configured build: commands (plain argv,
                                        no shell — the canonical "build this repo")`},
@@ -488,8 +491,8 @@ var commandDocs = []commandDoc{
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface — prints ephemeral Basic Auth credentials
                                        (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
-                                       the post-update sync reports problems only
-                                       (--verbose shows every install)`},
+                                       post-update sync reports problems only (--verbose shows
+                                       managed installs); unrelated user-local skills are ignored`},
 	{"version", `  spec version                       Print version`},
 	{"help", `  spec help [command]                 Full help, or one command's help block`},
 	{"completion", `  spec completion <bash|zsh|fish> [--install]   Print a completion script (or install it to your shell dir)`},

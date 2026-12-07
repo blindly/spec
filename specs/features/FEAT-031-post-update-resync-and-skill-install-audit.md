@@ -38,7 +38,8 @@ Addresses: REQ-016, REQ-017
   binary** (the running process still holds the old embedded skill):
   - `spec sync` when cwd is inside a spec-managed repo
     (`mustStore` succeeds)
-  - `spec sync --global` always, covering the user-level dirs
+  - `spec sync --global` always, covering desired and recorded user-level
+    paths, not unrelated harness-local skills (FEAT-083)
   - Best-effort: the update already succeeded, so a sync that exits
     non-zero (e.g. clobber-protected stale copies) prints a note, not
     an error. The note points at the findings above; it must not imply
@@ -48,9 +49,10 @@ Addresses: REQ-016, REQ-017
   link-fallback installs (FEAT-030); stale output points first at
   `spec skill diff <name>` so users can see what `--force` would discard.
   At user level, verified current copies are valid; report missing/stale
-  installs, obsolete installs, and blocked repairs with ownership-aware
-  guidance (FEAT-077). Unsupported versions require a compatible binary,
-  and uncertain ownership requires inspection.
+  desired installs, verified obsolete installs, and blocked repairs with
+  ownership-aware guidance (FEAT-077). Unrelated local skills are not findings.
+  Unsupported versions require a compatible binary, and uncertain ownership
+  requires inspection.
 
 ## Acceptance Criteria
 
