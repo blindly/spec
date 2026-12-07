@@ -20,10 +20,11 @@ manifests, CI workflows, lockfiles, Makefile targets, agent CLIs on PATH.
 Keys already set in the effective config are reported as configured, not
 re-suggested. `--apply` appends only the missing keys to
 `.spec/config.yml`, reusing the cached scan (`.spec/suggest.cache`,
-deleted on apply) rather than re-running the agent. FEAT-075 adds advisory
-local model guidance for supported structured harnesses; that guidance is
-not part of the applyable flat-key suggestions and model/effort settings are
-never auto-applied.
+deleted on apply) rather than re-running the agent. Advisory model guidance
+uses Freehand’s local catalog (FEAT-075), Devin’s account catalog
+(FEAT-079), or a note that Claude resolves configured models at launch
+without a local catalog (FEAT-080). The guidance is separate from the
+applyable flat-key suggestions: model/effort settings are never auto-applied.
 
 ## Motivation
 

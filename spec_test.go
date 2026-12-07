@@ -1212,3 +1212,27 @@ agents:
 		t.Fatalf("missing catalog warning:\n%s", out.String())
 	}
 }
+
+func TestCheckDoesNotValidateClaudeModels(t *testing.T) {
+	writeFakeClaude(t, `printf '%s\n' "$*" >> "$CLAUDE_CALLS"
+exit 42
+`)
+	st := setupRepo(t)
+	calls := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("CLAUDE_CALLS", calls)
+	writeFile(t, st, ".spec/config.yml", `agent: claude
+agents:
+  implementation:
+    model: typo-model
+`)
+	var out, errs bytes.Buffer
+	if err := cmdCheckScoped(&out, &errs, checkRepo); err != nil {
+		t.Fatalf("check must accept an opaque Claude model: %v\n%s\n%s", err, &out, &errs)
+	}
+	if text := out.String(); strings.Contains(text, "model catalog") || strings.Contains(text, "typo-model") || errs.Len() != 0 {
+		t.Fatalf("check must be silent about Claude models:\n%s\n%s", text, &errs)
+	}
+	if data, err := os.ReadFile(calls); !os.IsNotExist(err) {
+		t.Fatalf("check must not run Claude: calls = %q, err = %v", data, err)
+	}
+}

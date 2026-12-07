@@ -96,7 +96,7 @@ coverage alone.
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |
-| `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`agent`/`release` entries with evidence — a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Supported harnesses can also report local model availability as advisory structured-agent guidance; model/effort choices are never auto-applied. `--apply` appends missing flat keys to `.spec/config.yml` |
+| `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`agent`/`release` entries with evidence — a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Advisory model guidance uses Freehand’s local catalog, Devin’s account catalog, or a Claude note (no catalog); model/effort choices are never auto-applied. `--apply` appends missing flat keys to `.spec/config.yml` |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
 | `spec config set <agents.GROUP.model|agents.GROUP.effort> <value> [global\|repo]` | Narrow structured writer for agent model/effort leaves; preserves unrelated lines/comments. `spec check` warns when a configured Freehand model is absent from the local catalog |
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080). Prints ephemeral Basic Auth credentials; all routes require them |
@@ -239,10 +239,20 @@ Groups are `base`, `design`, and `implementation`; fields are `harness`,
 and `timeout` follow the same precedence and null-reset rules as their flat
 equivalents. `model` and `effort` fall back from an operation group to
 `base`; `null` resets an inherited value. Structured options require a
-named harness. Freehand supports `model` and `effort`; Codex supports
-`model` only. Custom commands must carry their own flags, so an effective
-structured option reaching one is a configuration error rather than being
-silently ignored.
+named harness. Claude and Freehand support `model` and `effort`; Codex and
+Devin support `model` only. Spec passes Claude aliases and full model names
+through unchanged. For Devin, choose the model UID directly (e.g.
+`model: swe-2-1-high`), not a separate `effort` setting. Custom commands
+must carry their own flags; effective structured options reaching one
+are configuration errors.
+
+`spec config suggest` lists models from `freehand models` locally or, for
+Devin, queries the account catalog with `devin models` in-process. A
+failed catalog lookup warns without blocking ordinary suggestions. For
+Claude, suggest notes that there is no local catalog; Claude resolves
+model names at launch. `spec check` warns about unknown Freehand models
+using the local catalog, but does not query Devin or validate Devin or
+Claude model names.
 
 `spec config` uses canonical dotted labels for all six settings in each
 class, regardless of the input spelling. The source annotation shows the

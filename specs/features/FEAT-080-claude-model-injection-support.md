@@ -2,7 +2,7 @@
 covers: [agent.go, suggest.go, suggest_test.go, agentconfig_test.go, spec_test.go, help.go, README.md]
 created: 2026-12-07
 id: FEAT-080
-status: accepted
+status: implemented
 title: claude model injection support
 type: feature
 ---
@@ -11,34 +11,30 @@ type: feature
 
 ## Summary
 
-Extend structured agent configuration to the claude harness with
-model-only injection: structured `agents.*.model` settings become
-`--model` arguments on claude launches. Unlike devin, claude has no
-verified read-only local catalog command, so this feature is injection
-only — no discovery, no suggest-time catalog listing, no `spec check`
-typo warnings.
+Extend structured agent configuration to the Claude harness: structured
+`agents.*.model` and `agents.*.effort` settings become `--model` and
+`--effort` arguments on Claude launches. Claude has no verified read-only
+catalog command, so there is no discovery, suggest-time catalog listing,
+or `spec check` typo warning.
 
 ## Motivation
 
 Claude is the first harness in spec's detection preference order and a
-common configuration, yet structured `agents.*.model` settings are
-rejected for it because claude is not in `adapterStructuredOptionFlags`.
+common configuration, but before this feature it rejected structured
+`agents.*.model` settings.
 Claude supports `--model <model>` accepting either aliases (`opus`,
 `sonnet`, `fable`) or full model names (`claude-fable-5`), so injection
 is straightforward. What claude lacks is a non-interactive local catalog
 command: there is no `claude models` subcommand (the words are treated
 as a prompt), so catalog discovery cannot be implemented within
-FEAT-075's read-only local-catalog constraints.
+FEAT-075's read-only discovery constraints.
 
 ## Requirements
 
 Addresses: REQ-012
 
-- Register claude in `adapterStructuredOptionFlags` with model-only
-  injection (`--model`). Structured `effort` for claude must remain a
-  configuration error unless a verified claude effort mechanism is
-  documented during implementation; if one is found, record it in this
-  spec before wiring it.
+- Register Claude in `adapterStructuredOptionFlags` for `--model` and
+  the verified `--effort` flag documented below.
 - Both aliases (`opus`, `sonnet`) and full model names pass through
   verbatim; spec does not validate, rewrite, or canonicalize them.
 - Do not ship a static built-in model/alias list for validation or
@@ -58,25 +54,19 @@ Addresses: REQ-012
 ### Injection
 
 ```go
-"claude": {modelFlag: "--model"}
+"claude": {modelFlag: "--model", effortFlag: "--effort"}
 ```
 
-With no `effortFlag`, existing validation rejects structured `effort` for
-claude with a clear error. Model values pass through verbatim — claude
-itself resolves aliases against the account's available models, which is
-more accurate than anything spec could hardcode.
+Model and effort values pass through as separate argv entries before the
+prompt. Claude resolves aliases and interprets effort for the selected model.
 
 ### No catalog, honestly represented
 
-The adapter capability model should treat catalog discovery as optional
-per adapter — which it already is (`adapterModelCatalogArgs` simply has
-no claude entry). The gap is user communication: suggest output currently
-says nothing at all for adapters without catalogs. A single advisory
-line such as the following is sufficient:
+Claude has no entry in `adapterModelCatalogs`. `spec config suggest`
+prints a standalone advisory rather than a catalog section for Claude:
 
 ```text
-claude: no local model catalog; set agents.<class>.model to an alias
-(opus, sonnet) or full model name — claude resolves it at launch
+claude: no local model catalog; set agents.<class>.model to an alias or full model name (Claude resolves it at launch).
 ```
 
 This line must not imply validation will catch typos, because it will
@@ -85,30 +75,28 @@ accepted trade-off documented in this spec.
 
 ### Effort investigation
 
-Claude's effort/thinking configuration surface may exist in some form
-(settings, environment, or flags not evident in top-level help). During
-implementation, check the installed claude version's documented flags.
-If a verified non-interactive effort mechanism exists, record it here
-and wire it; otherwise effort stays unsupported and this spec is the
-record of why.
+On 2026-12-07, installed Claude Code 2.1.220 documented `--effort <level>`
+as a session flag in `claude --print --help`, with no interactive-only
+restriction. The [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference.md)
+confirms that it overrides the session's effort without persisting it,
+and that available levels depend on the model. Spec passes the setting
+through to the existing `claude -p` launch without validating levels.
 
 ## Acceptance Criteria
 
-- [ ] `agents.implementation.model: opus` with `agent: claude` injects
+- [x] `agents.implementation.model: opus` with `agent: claude` injects
   `--model opus` into claude launches; full model names pass through
   equally.
-- [ ] Structured `effort` for claude is rejected with a clear
-  configuration error (unless a verified mechanism was found and the
-  spec updated accordingly).
-- [ ] No static model list exists anywhere in the change.
-- [ ] `spec config suggest` in a claude-configured repo prints an honest
+- [x] Structured `effort` for Claude injects `--effort <level>` using the
+  verified session flag.
+- [x] No static model list exists anywhere in the change.
+- [x] `spec config suggest` in a claude-configured repo prints an honest
   one-line advisory rather than silence or a misleading catalog section.
-- [ ] `spec check` neither warns about missing claude catalogs nor
+- [x] `spec check` neither warns about missing claude catalogs nor
   validates claude model values.
-- [ ] Tests cover injection for base/design/implementation, effort
-  rejection, suggest advisory output, and check silence with a fake
-  claude binary.
-- [ ] Help, README, and living specs FEAT-072/075/076 updated in the
+- [x] Tests cover model and effort injection for base/design/implementation,
+  suggest advisory output, and check silence with a fake Claude binary.
+- [x] Help, README, and living specs FEAT-072/075/076 updated in the
   same change.
 
 ## Deferred / known edges
@@ -116,5 +104,4 @@ record of why.
 - Claude model catalog discovery (blocked on a verified read-only local
   catalog mechanism existing at all).
 - Typo warnings for claude models (impossible without a catalog).
-- Effort support (pending verified mechanism).
 - `--fallback-model` or other claude-specific launch options.

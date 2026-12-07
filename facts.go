@@ -359,7 +359,7 @@ func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
 	byHarness := map[string][]use{}
 	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
 		settings, err := cfg.agentSettings(class)
-		if err != nil || settings.model == "" || settings.name == "" || settings.name == "none" {
+		if err != nil || settings.model == "" || !adapterModelCatalogs[settings.name].local {
 			continue
 		}
 		if scope == checkGlobal && settings.modelSetting.path != globalConfigPath() {

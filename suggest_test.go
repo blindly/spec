@@ -437,3 +437,37 @@ func TestSuggestFreehandModelDiscoveryFailureDegrades(t *testing.T) {
 		t.Fatalf("ordinary suggestions should continue:\n%s", out.String())
 	}
 }
+
+func TestSuggestClaudeNoCatalogAdvisory(t *testing.T) {
+	writeFakeClaude(t, `printf '%s\n' "$1" >> "$CLAUDE_CALLS"
+[ "$#" -eq 4 ] && [ "$1 $2 $3" = "-p --model opus" ] || exit 2
+printf '%s\n' 'verify: [make test]  # from agent'
+`)
+	st := setupRepo(t)
+	calls := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("CLAUDE_CALLS", calls)
+	const config = "agent: claude\nagents:\n  base:\n    model: opus\n"
+	writeFile(t, st, ".spec/config.yml", config)
+	var out, errs bytes.Buffer
+	for _, args := range [][]string{nil, {"--apply"}} {
+		out.Reset()
+		if err := cmdConfigSuggest(&out, &errs, args); err != nil {
+			t.Fatal(err)
+		}
+		text := out.String()
+		const advisory = "claude: no local model catalog; set agents.<class>.model to an alias or full model name (Claude resolves it at launch)."
+		if strings.Count(text, advisory) != 1 || strings.Contains(text, "Agent model guidance") || errs.Len() != 0 {
+			t.Fatalf("expected one advisory and no catalog section for %v:\n%s\nstderr: %s", args, text, errs.String())
+		}
+		if len(args) == 0 && !strings.Contains(text, "make test") {
+			t.Fatalf("ordinary suggestions must remain visible:\n%s", text)
+		}
+	}
+	if data, err := os.ReadFile(calls); err != nil || string(data) != "-p\n" {
+		t.Fatalf("suggest must run Claude only for repo inspection: calls = %q, err = %v", data, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml")); err != nil ||
+		string(data) != config+"\n# suggested by spec config suggest\nverify: [make test]\n" {
+		t.Fatalf("suggest --apply should append only the flat suggestion: config = %q, err = %v", data, err)
+	}
+}

@@ -421,6 +421,8 @@ var commandDocs = []commandDoc{
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
+                                       Model warnings use only the local Freehand catalog;
+                                       no Devin lookup or Claude model validation.
                                        --repo limits to repository state; --global audits user
                                        skills and ownership metadata without writing files`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
@@ -469,8 +471,12 @@ var commandDocs = []commandDoc{
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends
                                        missing flat keys to .spec/config.yml;
-                                       local harness model guidance is advisory
-                                       and model/effort are never auto-applied
+                                       model guidance is advisory: local Freehand catalog,
+                                       Devin account catalog, or a Claude note (no catalog);
+                                       model/effort are never auto-applied
+
+  Claude and Freehand support structured model and effort. Codex and Devin
+  support model only; for Devin select the desired UID (e.g. swe-2-1-high).
 
   Agent settings are reported under dotted paths, e.g. agents.base.harness.
   Write nested YAML rather than a literal dotted key:
@@ -526,7 +532,8 @@ Optional nested agents input (legacy flat keys above remain valid):
       model: gpt-6.2-sol
       effort: high
 Groups: base, design, implementation. Fields: harness, cmd, env, timeout,
-model, effort. Freehand accepts model/effort; Codex accepts model.
+model, effort. Claude and Freehand accept model/effort; Codex and Devin
+accept model only.
 `)
 	return b.String()
 }()

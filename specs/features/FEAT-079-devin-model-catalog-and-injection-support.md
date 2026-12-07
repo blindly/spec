@@ -1,8 +1,8 @@
 ---
-covers: [agent.go, suggest.go, suggest_test.go, facts.go, facts_test.go, spec_test.go, agentconfig_test.go, help.go, README.md]
+covers: [agent.go, suggest.go, suggest_test.go, facts.go, facts_test.go, spec_test.go, agentconfig_test.go, devin_models_test.go, testdata/devin-models.txt, help.go, README.md]
 created: 2026-12-07
 id: FEAT-079
-status: accepted
+status: implemented
 title: devin model catalog and injection support
 type: feature
 ---
@@ -12,11 +12,10 @@ type: feature
 ## Summary
 
 Extend structured agent configuration to the devin harness: `--model`
-injection for configured model settings, local model-catalog discovery via
-`devin models` for `spec config suggest` guidance and `spec check` catalog
-warnings. Devin encodes effort in model UID suffixes rather than a separate
-flag, so this feature is model-only injection; `effort` remains unsupported
-for devin.
+injection for configured model settings and account model-catalog discovery
+via `devin models` for advisory `spec config suggest` guidance. Devin encodes
+effort in model UID suffixes rather than a separate flag, so this feature is
+model-only injection. `spec check` does not query the Devin catalog.
 
 ## Motivation
 
@@ -43,16 +42,13 @@ Addresses: REQ-012
 - Parse devin's family-grouped catalog output accurately: model UIDs are
   the indented first-column tokens; family headers, aliases lines, pricing
   annotations, and summary lines must not be captured as model names.
-- Before wiring discovery into `spec check`, verify whether `devin models`
-  is a local/cached catalog or a live account API query. If it is
-  API-backed, document that explicitly and decide: either accept it with
-  the existing short-timeout/degrade-on-failure behavior, or restrict
-  devin discovery to `spec config suggest` (explicitly invoked) and skip
-  catalog warnings in `spec check`. The decision and rationale must be
-  recorded in this spec before implementation.
-- Model-family aliases (e.g. `swe-2-1` resolving within the family) and
-  effort-suffixed UIDs (`swe-2-1-high`) are all valid catalog entries;
-  catalog warnings must accept any UID the catalog lists.
+- Restrict account-backed Devin discovery to explicit `spec config suggest`
+  runs. Keep `spec check` offline: it must not call `devin models` or emit
+  Devin catalog warnings.
+- Model-family aliases and slugs are accepted verbatim at launch. A family
+  default listed as a UID (e.g. `swe-2-1`) and effort-suffixed UIDs
+  (`swe-2-1-high`) both appear in guidance; `aliases:` metadata is not a
+  list of model UIDs.
 - `spec config suggest` model guidance for devin must not apply or suggest
   effort settings, since devin has no separate effort flag.
 - Update help, README, FEAT-072/FEAT-075/FEAT-076 living-spec text where
@@ -100,34 +96,38 @@ representative output, including aliases lines and lightning variants.
 
 ### Network behavior
 
-This is the one open design question. `devin models` describes its output
-as "models available to your account", which may be API-backed. The
-implementation must first determine (e.g. by observing behavior offline or
-documentation) whether it reads a synced local cache. Record the finding
-in this spec. If API-backed, prefer restricting warnings-independent
-discovery to suggest-time use rather than making `spec check` depend on
-account reachability; check-time catalog warnings are only appropriate for
-a local cache.
+On 2026-12-07, Devin 3000.16.16 returned the account catalog from
+`devin models --process-model in-process` with network access. With
+`connect` calls blocked via `strace`, the same command failed on
+`ApiServerService/GetCliModelConfigs` and returned no catalog. The
+catalog is API-backed, not a synced local cache.
+
+Use this read-only listing only during explicit `spec config suggest`
+runs, with a five-second timeout and nonfatal warnings. In-process mode
+avoids starting or contacting the Devin daemon; spec does not sync
+catalogs, change Devin settings, or inspect credentials. Keep
+`spec check` limited to verified local catalogs so its results and
+runtime are independent of Devin account or network availability.
 
 ## Acceptance Criteria
 
-- [ ] `agents.implementation.model: swe-2-1-high` with `agent: devin`
+- [x] `agents.implementation.model: swe-2-1-high` with `agent: devin`
   injects `--model swe-2-1-high` into devin launches.
-- [ ] Structured `effort` for devin is rejected with a clear configuration
+- [x] Structured `effort` for devin is rejected with a clear configuration
   error.
-- [ ] `spec config suggest` in a devin-configured repo prints devin model
+- [x] `spec config suggest` in a devin-configured repo prints devin model
   guidance with accurately parsed UIDs and no effort suggestions.
-- [ ] The catalog parser ignores family headers, aliases lines, pricing
+- [x] The catalog parser ignores family headers, aliases lines, pricing
   annotations, and summary lines in captured representative output.
-- [ ] Discovery failure (devin missing, timeout, nonzero exit) degrades to
+- [x] Discovery failure (devin missing, timeout, nonzero exit) degrades to
   a warning with normal output otherwise unaffected.
-- [ ] The network-vs-local-cache finding is recorded in this spec, and
+- [x] The network-vs-local-cache finding is recorded in this spec, and
   `spec check` warning behavior matches the recorded decision.
-- [ ] If catalog warnings are enabled for devin, a typo'd model produces a
-  WARN (not failure) naming the setting key and source.
-- [ ] Tests cover parsing, injection, effort rejection, discovery failure
+- [x] `spec check` never runs Devin catalog discovery or warns about Devin
+  model names, including names not listed by `devin models`.
+- [x] Tests cover parsing, injection, effort rejection, discovery failure
   degradation, and suggest/check integration with a fake devin binary.
-- [ ] Help, README, and living specs FEAT-072/075/076 updated in the same
+- [x] Help, README, and living specs FEAT-072/075/076 updated in the same
   change.
 
 ## Deferred / known edges

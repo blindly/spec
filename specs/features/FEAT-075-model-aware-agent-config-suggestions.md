@@ -14,7 +14,7 @@ type: feature
 
 Make `spec config suggest` aware of first-class agent model and effort
 configuration. The command should be able to inspect supported harnesses
-for locally available models, report that evidence usefully, understand
+for available models, report that evidence usefully, understand
 existing structured agent settings, and present copyable structured
 configuration guidance. It must not silently apply opinionated model or
 effort choices that encode unstated cost, latency, or quality preferences.
@@ -46,11 +46,13 @@ the user to a model policy.
 Addresses: REQ-004
 
 - Extend agent suggestion beyond executable detection so supported
-  harnesses can expose structured-option capabilities and locally
-  available model information.
-- Initial model discovery support targets Freehand, using local/read-only
-  harness inspection such as `freehand models`. Do not perform network
-  synchronization, mutate Freehand configuration, or require credentials.
+  harnesses can expose structured-option capabilities and available model
+  information.
+- Use `freehand models` for local, read-only discovery without credentials
+  or catalog synchronization. Devin discovery uses its read-only account
+  listing only during `spec config suggest` (FEAT-079). Claude has no
+  verified listing; show an advisory without running a catalog command
+  (FEAT-080).
 - Represent model-discovery failures as warnings or absent evidence, not
   as hard configuration-suggestion failures.
 - Make suggestions aware of existing effective base/design/implementation
@@ -73,21 +75,28 @@ Addresses: REQ-004
 
 ### Adapter model discovery
 
-Add adapter metadata describing structured-option support and optional
-local model discovery. The initial implementation should be deliberately
-narrow:
+Adapter metadata describes structured-option support and optional model
+discovery:
 
 - Freehand supports `model` and `effort` injection and can list locally
   available models with `freehand models`.
-- Codex supports `model` injection, but no local model-catalog command is
-  currently verified, so it initially reports no model catalog.
+- Devin supports `model` injection only. `devin models` queries a live
+  account catalog, so the output is account availability, not local
+  availability. It runs in-process with a short timeout on explicit
+  `spec config suggest` invocations only, never in `spec check` (FEAT-079).
+  Its implementation example omits `effort`.
+- Claude supports both `model` and `effort` injection. Suggest prints a
+  one-line advisory that Claude resolves configured aliases or model names
+  at launch; it does not show a catalog section for Claude (FEAT-080).
+- Codex supports `model` injection, but no model-catalog command is
+  verified, so it does not list models.
 - Other adapters continue to have no structured-option discovery until
   their commands and flags are verified.
 
-Discovery must be read-only and local. In particular, do not run
-`freehand models --sync`, do not query provider APIs, and do not inspect
-or mutate credentials. A missing executable, nonzero exit, timeout, or
-unparseable output simply means no catalog evidence is available.
+Discovery only runs read-only harness commands. Spec does not run
+`freehand models --sync`, call provider APIs directly, or inspect or
+mutate credentials. A missing executable, nonzero exit, timeout, or
+unparseable output means no catalog evidence is available.
 
 Do not read Freehand's private configuration files to infer its default
 model unless Freehand exposes that as a stable public interface. Spec may
@@ -128,8 +137,8 @@ assignments are right for a repository. Output must make that distinction
 clear. It may be better to use placeholders rather than concrete models
 when catalog evidence does not justify a recommendation.
 
-When settings are already configured, report them using canonical dotted
-paths:
+With catalog guidance, report already configured settings using canonical
+dotted paths:
 
 ```text
 Already configured:
@@ -190,8 +199,8 @@ safe representation for them.
 
 - Reading Freehand's private default-model configuration is deferred
   unless Freehand exposes a stable public query.
-- Codex model catalog discovery is deferred until a verified local CLI
-  interface exists.
+- Claude and Codex model catalog discovery are deferred until verified
+  read-only CLI commands exist.
 - Automatic ranking of models by cost, quality, speed, or provider is out
   of scope; local catalogs may not carry enough trustworthy metadata.
 - Comment-preserving edits to existing structured `agents:` blocks remain

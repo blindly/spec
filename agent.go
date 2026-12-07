@@ -52,44 +52,72 @@ type adapterStructuredOptions struct {
 // adapterStructuredOptionFlags lists only flags verified against each CLI.
 // Unsupported adapters reject structured settings rather than guessing.
 var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
+	"claude":   {modelFlag: "--model", effortFlag: "--effort"},
 	"freehand": {modelFlag: "--model", effortFlag: "--effort"},
 	"codex":    {modelFlag: "--model"},
+	"devin":    {modelFlag: "--model"},
 }
 
-var adapterModelCatalogArgs = map[string][]string{
-	"freehand": {"models"},
+type adapterModelCatalog struct {
+	args  []string
+	local bool // safe to query during spec check
 }
 
-// discoverAdapterModels returns the locally advertised models for adapters
-// with a verified read-only catalog command. It intentionally does not sync
-// catalogs or query provider APIs.
+var adapterModelCatalogs = map[string]adapterModelCatalog{
+	"freehand": {args: []string{"models"}, local: true},
+	// The account catalog is suggest-only. Don't start or contact a daemon.
+	"devin": {args: []string{"models", "--process-model", "in-process"}},
+}
+
+// discoverAdapterModels runs a verified read-only listing. It does not sync
+// catalogs or inspect credentials; Devin's CLI queries its own account API.
 func discoverAdapterModels(name string) ([]string, error) {
-	args, ok := adapterModelCatalogArgs[name]
+	catalog, ok := adapterModelCatalogs[name]
 	if !ok {
 		return nil, nil
 	}
-	if _, err := exec.LookPath(name); err != nil {
-		return nil, err
-	}
-	argv := append([]string{name}, args...)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	const timeout = 5 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := exec.CommandContext(ctx, name, catalog.args...)
+	// Bound the wait for output even if a child inherits the output pipes.
+	cmd.WaitDelay = 100 * time.Millisecond
 	data, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, fmt.Errorf("timed out after %s", timeout)
+	}
 	if err != nil {
 		return nil, err
 	}
-	var models []string
-	seen := map[string]bool{}
-	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Fields(strings.TrimSpace(line))
-		if len(fields) == 0 || seen[fields[0]] {
-			continue
-		}
-		seen[fields[0]] = true
-		models = append(models, fields[0])
+	models := parseAdapterModels(name, string(data))
+	if name == "devin" && len(models) == 0 {
+		return nil, fmt.Errorf("no model UIDs in catalog output")
 	}
 	return models, nil
+}
+
+// Devin's rows are indented and start with a UID column followed by a display
+// name. Headers and the footer are unindented; `aliases:` is not a UID.
+var devinModelRow = regexp.MustCompile(`^[ \t]+([A-Za-z0-9][A-Za-z0-9._/-]*)[ \t]+[^ \t\r]`)
+
+func parseAdapterModels(name, data string) []string {
+	var models []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(data, "\n") {
+		var model string
+		if name == "devin" {
+			if match := devinModelRow.FindStringSubmatch(line); match != nil {
+				model = match[1]
+			}
+		} else if fields := strings.Fields(line); len(fields) > 0 {
+			model = fields[0]
+		}
+		if model != "" && !seen[model] {
+			seen[model] = true
+			models = append(models, model)
+		}
+	}
+	return models
 }
 
 // resolveAgent picks an agent per config. Returns (nil, nil) when no agent is
@@ -108,19 +136,21 @@ func resolveAgent(cfg Config) (*agent, error) {
 }
 
 func injectAdapterOption(argv []string, flag, value string) []string {
-	out := make([]string, 0, len(argv)+2)
-	inserted := false
-	for _, arg := range argv {
-		if !inserted && (strings.Contains(arg, "{prompt}") || strings.Contains(arg, "{prompt-file}")) {
-			out = append(out, flag, value)
-			inserted = true
+	at := len(argv)
+	for i, arg := range argv {
+		if strings.Contains(arg, "{prompt}") || strings.Contains(arg, "{prompt-file}") {
+			at = i
+			// Insert before the flag/value pair, not between --prompt-file
+			// (or another adapter's prompt-file flag) and its argument.
+			if arg == "{prompt-file}" && i > 1 && strings.HasPrefix(argv[i-1], "-") {
+				at--
+			}
+			break
 		}
-		out = append(out, arg)
 	}
-	if !inserted {
-		out = append(out, flag, value)
-	}
-	return out
+	out := append(make([]string, 0, len(argv)+2), argv[:at]...)
+	out = append(out, flag, value)
+	return append(out, argv[at:]...)
 }
 
 func adapterArgvWithStructuredOptions(s agentSettings, argv []string) ([]string, error) {

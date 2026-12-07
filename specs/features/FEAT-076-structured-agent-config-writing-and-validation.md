@@ -13,7 +13,7 @@ type: feature
 ## Summary
 
 Add a narrow, comment-preserving structured writer for agent model/effort
-settings and use FEAT-075's local model catalogs to warn about likely model
+settings and use Freehand's local model catalog to warn about likely model
 typos during `spec check`. The writer is exposed through an explicit
 user-directed `spec config set` operation; `spec config suggest --apply`
 continues not to choose model policy automatically.
@@ -53,7 +53,9 @@ Addresses: REQ-004
   is a warning, not a failure, because catalogs can be stale or account-
   specific. Catalog discovery failure is also a warning at most.
 - Do not validate opaque model names for adapters without a verified
-  catalog command. Do not perform network synchronization.
+  local catalog command, including Claude (FEAT-080). Do not perform
+  network synchronization or query the Devin account catalog during checks
+  (FEAT-079).
 - Update FEAT-072/FEAT-075 living descriptions and user documentation.
 
 ## Design
@@ -93,9 +95,9 @@ responsible for reviewing repository diffs.
 ### Model catalog warnings
 
 `spec check` resolves effective base/design/implementation settings. For
-named harnesses with a verified local catalog command (initially
-Freehand), it discovers the catalog once per harness and warns when an
-effective model is absent:
+named harnesses with a verified local catalog command (Freehand), it
+discovers the catalog once per harness and warns when an effective model
+is absent:
 
 ```text
 WARN  agents.implementation.model: "bad-model" not in local freehand catalog
@@ -104,7 +106,11 @@ WARN  agents.implementation.model: "bad-model" not in local freehand catalog
 Warnings do not increment the check failure count. Missing executables,
 catalog command failures, and timeouts are warnings only when a model
 otherwise needs validation; they must not make unrelated checks fail.
-Effort remains opaque in this feature.
+Effort remains opaque in this feature. Devin’s catalog is API-backed, so
+only `spec config suggest` queries it; `spec check` neither calls Devin
+nor warns about unknown Devin model names. Claude has no catalog command;
+`spec check` neither validates Claude model names nor warns about the absence
+of a catalog.
 
 ## Acceptance Criteria
 

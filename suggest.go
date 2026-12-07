@@ -490,7 +490,11 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 	names := suggestAgentHarnesses(cfg, sugs)
 	printed := false
 	for _, name := range names {
-		if len(adapterStructuredOptionFlags[name].modelFlag) == 0 {
+		catalog, ok := adapterModelCatalogs[name]
+		if !ok {
+			if name == "claude" {
+				fmt.Fprintln(out, "\nclaude: no local model catalog; set agents.<class>.model to an alias or full model name (Claude resolves it at launch).")
+			}
 			continue
 		}
 		models, err := discoverAdapterModels(name)
@@ -505,15 +509,23 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 			fmt.Fprintln(out, "\nAgent model guidance (advisory; not applied):")
 			printed = true
 		}
-		fmt.Fprintf(out, "  %s models available locally: %s\n", name, strings.Join(models, ", "))
+		availability := "locally"
+		if !catalog.local {
+			availability = "to your account"
+		}
+		fmt.Fprintf(out, "  %s models available %s: %s\n", name, availability, strings.Join(models, ", "))
 	}
 	if !printed {
 		return
 	}
+	var implementationHarness string
 	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
 		settings, err := cfg.agentSettings(class)
 		if err != nil {
 			continue
+		}
+		if class == implementationAgent {
+			implementationHarness = settings.name
 		}
 		prefix := "agents." + structuredClassName(class)
 		if settings.name != "" && settings.name != "none" {
@@ -522,16 +534,28 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 		if settings.model != "" {
 			fmt.Fprintf(out, "  already configured: %s.model: %s\n", prefix, settings.model)
 		}
-		if settings.effort != "" {
+		if settings.effort != "" && adapterStructuredOptionFlags[settings.name].effortFlag != "" {
 			fmt.Fprintf(out, "  already configured: %s.effort: %s\n", prefix, settings.effort)
 		}
 	}
-	fmt.Fprintln(out, "  Model and effort choices encode cost/quality preferences, so suggest does not apply them.")
+	if implementationHarness == "" && len(names) == 1 {
+		if suggested := findSuggestion(sugs, "agent"); suggested != nil && suggested.value == names[0] {
+			implementationHarness = suggested.value
+		}
+	}
+	withEffort := adapterStructuredOptionFlags[implementationHarness].effortFlag != ""
+	choices := "Model"
+	if withEffort {
+		choices += " and effort"
+	}
+	fmt.Fprintf(out, "  %s choices encode cost/quality preferences, so suggest does not apply them.\n", choices)
 	fmt.Fprintln(out, "  Structured example (edit manually; dotted paths are reporting names, not flat input keys):")
 	fmt.Fprintln(out, "    agents:")
 	fmt.Fprintln(out, "      implementation:")
 	fmt.Fprintln(out, "        model: <model>")
-	fmt.Fprintln(out, "        effort: <effort>")
+	if withEffort {
+		fmt.Fprintln(out, "        effort: <effort>")
+	}
 }
 
 func cmdConfigSuggest(out, errOut io.Writer, args []string) error {

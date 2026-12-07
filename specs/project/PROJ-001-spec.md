@@ -39,9 +39,11 @@ and implement specs. A local web UI provides browsing and editing.
 - REQ-002: `spec validate` enforces required sections, configured statuses,
   feature references to defined `REQ-xxx` ids, and the absence of dependency cycles.
 - REQ-003: All operations other than agent commands work offline. Agents
-  run only when configured. The single networked non-agent operation is
-  `spec skill import <git-url>`, which clones only when the user passes
-  a remote URL.
+  run only when configured. Outside harness invocations, the networked
+  exception is `spec skill import <git-url>`, which clones only when the user passes
+  a remote URL. `spec config suggest` may also ask a harness for its
+  account model catalog (FEAT-079); ordinary suggestions remain available
+  offline, and `spec check` only queries local catalogs.
 - REQ-004: Agent commands (`draft`, `refine`, `apply`, `fact discover`, `role refine`) run the configured
   agent CLI with a timeout and report the actual outcome to the user.
   Design and implementation can each select a separate non-interactive agent

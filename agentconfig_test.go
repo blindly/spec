@@ -487,8 +487,56 @@ func TestStructuredAdapterOptionInjection(t *testing.T) {
 	if _, err := adapterArgvWithStructuredOptions(agentSettings{name: "codex", effort: "high", effortSetting: effort}, knownAdapters["codex"]); err == nil || !strings.Contains(err.Error(), "does not support structured effort") {
 		t.Fatalf("codex effort should be unsupported: %v", err)
 	}
-	if _, err := adapterArgvWithStructuredOptions(agentSettings{name: "claude", model: "m", modelSetting: setting}, knownAdapters["claude"]); err == nil || !strings.Contains(err.Error(), "does not support structured model") {
-		t.Fatalf("claude model should be unsupported: %v", err)
+	if _, err := adapterArgvWithStructuredOptions(agentSettings{name: "gemini", model: "m", modelSetting: setting}, knownAdapters["gemini"]); err == nil || !strings.Contains(err.Error(), "does not support structured model") {
+		t.Fatalf("gemini model should be unsupported: %v", err)
+	}
+}
+
+func writeFakeClaude(t *testing.T, script string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake Claude")
+	}
+	bin := quietPATH(t)
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestClaudeStructuredOptionsLaunch(t *testing.T) {
+	writeFakeClaude(t, `printf '%s\n' "$@"`)
+	st := setupRepo(t)
+	writeAgentConfigs(t, st, `agent: claude
+agents:
+  base:
+    model: sonnet
+    effort: medium
+  design:
+    model: claude-fable-5
+    effort: high
+  implementation:
+    model: opus
+`, "")
+	cfg := loadConfig(st.Root)
+	for _, tc := range []struct {
+		class         agentClass
+		model, effort string
+	}{
+		{baseAgent, "sonnet", "medium"},
+		{designAgent, "claude-fable-5", "high"},
+		{implementationAgent, "opus", "medium"},
+	} {
+		t.Run(structuredClassName(tc.class), func(t *testing.T) {
+			a, err := resolveAgentFor(cfg, tc.class)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := a.run("test prompt", st.Root, 5)
+			want := "-p\n--model\n" + tc.model + "\n--effort\n" + tc.effort + "\ntest prompt\n"
+			if err != nil || got != want {
+				t.Fatalf("Claude launch: output = %q, want %q, err = %v", got, want, err)
+			}
+		})
 	}
 }
 

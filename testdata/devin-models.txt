@@ -1,0 +1,26 @@
+Available models (57 families)
+
+Adaptive (adaptive)
+  adaptive                                                                   Adaptive  [$0.5 / 1M Input · $0.1 / 1M Cached input · $2 / 1M Output]
+
+SWE-2.1 (swe-2.1)
+  swe-2-1-medium                                                             SWE-2.1 Medium  [262K context, Free]
+  swe-2-1                                                                    SWE-2.1  [262K context, Free]
+  swe-2-1-low                                                                SWE-2.1 Low  [262K context, Free]
+  swe-2-1-high                                                               SWE-2.1 High  [262K context, Free]
+  swe-2-1-xhigh                                                              SWE-2.1 XHigh  [262K context, Free]
+  swe-2-1-max                                                                SWE-2.1 Max  [262K context, Free]
+  swe-2-1-low-lightning                                                      SWE-2.1 Ultrafast Low  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+  swe-2-1-medium-lightning                                                   SWE-2.1 Ultrafast Medium  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+  swe-2-1-lightning                                                          SWE-2.1 Ultrafast  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+  swe-2-1-high-lightning                                                     SWE-2.1 Ultrafast High  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+  swe-2-1-xhigh-lightning                                                    SWE-2.1 Ultrafast XHigh  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+  swe-2-1-max-lightning                                                      SWE-2.1 Ultrafast Max  [262K context, $5 / 1M Input · $0.5 / 1M Cached input · $25 / 1M Output]
+
+SWE-2 (swe-2)
+  aliases: swe
+  swe-2-high                                                                 SWE-2 High  [262K context, Free]
+  swe-2-medium                                                               SWE-2 Medium  [262K context, Free]
+  swe-2-max                                                                  SWE-2 Max  [262K context, Free]
+Pass a family slug, alias, or model UID to `--model` (e.g. `--model opus`)
+or switch models in a session with `/model <name>`.

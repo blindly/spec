@@ -17,7 +17,7 @@ design, and implementation agent settings. The overlay lets users group
 operation-specific harness, model, effort, command, environment, and
 timeout settings in the existing config files while flat keys remain
 valid. Structured model and effort settings are injected into supported
-named adapters, starting with Freehand and Codex, without replacing the
+named adapters without replacing the
 adapter launch contract.
 
 This is intentionally not a full config-file migration. It is an
@@ -72,8 +72,9 @@ Addresses: REQ-004
   settings. Within one file, configuring the same semantic field in both
   flat and structured form is an error.
 - Inject model and effort into supported named adapters without a shell
-  and without disturbing prompt delivery. Freehand supports both;
-  Codex supports model. Unsupported combinations fail with clear errors.
+  and without disturbing prompt delivery. Claude and Freehand support both;
+  Codex and Devin support model only. Unsupported combinations fail with
+  clear errors.
 - Report all effective agent settings under canonical dotted labels in
   `spec config` (FEAT-073), with the winning input spelling as the source.
   Document nested input paths and legacy flat equivalents in `spec config keys`.
@@ -176,18 +177,21 @@ mode of a displayed model that is never passed to the subprocess.
 ### Adapter injection
 
 Adapter metadata records which structured options each named adapter
-supports and which argv flags receive them. Initial support is limited
-to flags verified against the installed CLIs:
+supports and which argv flags receive them. Support is limited to flags
+verified against the installed CLIs:
 
 - Freehand: `model` → `--model`, `effort` → `--effort`
+- Claude: `model` → `--model`, `effort` → `--effort` (FEAT-080)
 - Codex: `model` → `--model`; structured `effort` is unsupported
+- Devin: `model` → `--model`; structured `effort` is unsupported. Choose
+  an effort-suffixed model UID directly when desired (FEAT-079).
 
 Other adapters reject structured model/effort settings with a clear
 unsupported-adapter error until their flags are verified and added.
 
-Injection inserts options before the adapter's prompt placeholder when
-one exists, or appends them when the adapter reads the prompt from
-stdin. Values are separate argv entries. No shell is involved, and the
+Injection inserts options before the adapter's prompt argument (before
+the flag/value pair for a prompt file), or appends them when the adapter
+reads the prompt from stdin. Values are separate argv entries. No shell is involved, and the
 adapter's existing prompt channel does not change.
 
 ### Reporting, documentation, and validation
@@ -283,10 +287,12 @@ longer described as only Freehand-owned or custom-command configuration.
   read-only model-aware guidance to `spec config suggest`; FEAT-076 adds
   a narrow line-preserving writer for model/effort leaves and local model
   catalog warnings.
-- Model and effort values are opaque. Spec validates presence and
-  adapter support but not catalog membership or provider availability.
-- Structured options for adapters other than Freehand and Codex wait for
-  per-CLI flag verification.
+- Model and effort values are opaque at launch. `spec check` can warn
+  from Freehand’s local model catalog (FEAT-076) but does not check Devin
+  catalog membership or provider availability (FEAT-079) or validate
+  Claude model names (FEAT-080).
+- Structured options for adapters other than Claude, Freehand, Codex, and
+  Devin wait for per-CLI flag verification.
 - Older spec binaries ignore `agents:` blocks. Spec documents the
   version-skew caveat but cannot make already released binaries reject a
   format they do not know.
