@@ -1,7 +1,9 @@
 ---
 created: 2026-12-05
 id: IDEA-006
-status: new
+status: refined
+suggested_reason: This adds a checkable inbox review and triage workflow to the existing idea lifecycle.
+suggested_type: feature
 title: Inbox triage at scale
 type: idea
 ---
@@ -10,9 +12,8 @@ type: idea
 
 ## Notes
 
-Batch refinement helps create refined ideas, but triage is still mostly one idea at a time. A larger inbox needs a flow for quickly reviewing each refined idea and choosing promote, discard, defer, or merge.
+Batch refinement makes it easier to prepare ideas, but a large inbox still takes too much one-by-one work to review and turn into typed specs. The goal is a quick, deliberate pass through refined ideas: see enough context to decide, then promote, discard, defer, or merge without losing track of what happened.
 
-Possible shape: `spec inbox triage` as an interactive CLI flow, plus batch promotion with explicit confirmation. Duplicate or overlap detection using title/body token similarity could prevent several near-identical ideas from being promoted separately.
+An interactive `spec inbox triage` flow could offer those choices in the CLI, with batch promotion for clearly selected ideas and an explicit confirmation before changes. Simple title/body similarity could flag possible overlaps for review, rather than automatically treating them as duplicates.
 
-Open questions: CLI versus web UI first, how much confirmation destructive promotion needs, what defer means in the idea lifecycle, and whether merge combines notes or just discards duplicates with cross-references.
-
+Open questions: Should this start in the CLI or web UI? What should a batch confirmation show, and how reversible are promotion and discard? Does deferring change an idea’s status or just leave it for later? When merging, should notes be combined, or should duplicates be closed with cross-references?

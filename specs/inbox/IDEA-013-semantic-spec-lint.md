@@ -1,7 +1,9 @@
 ---
 created: 2026-12-05
 id: IDEA-013
-status: new
+status: refined
+suggested_reason: This adds user-visible linting behavior with checkable rules, reporting, and configuration.
+suggested_type: feature
 title: Semantic spec lint
 type: idea
 ---
@@ -10,9 +12,8 @@ type: idea
 
 ## Notes
 
-Validation enforces structure, but specs can still be structurally valid and operationally misleading. Examples include implemented specs with unchecked acceptance criteria, empty required sections, living documentation written as future plans, or status/version contradictions.
+Structural validation can pass a spec that is still misleading or hard to act on: an implemented spec might have unchecked acceptance criteria, a required section might be empty, or living documentation might describe shipped behavior as a future plan. Status and version metadata can also contradict each other.
 
-Add semantic lint rules as warnings or check failures, potentially shared with `spec-ready`. Rules should be conservative and configurable because prose false positives are inevitable.
+Add conservative semantic linting to flag likely problems with useful, actionable messages. It should complement structural validation and agent refinement, not claim to understand all prose or replace human judgment.
 
-Open questions: initial rule set, warning versus failure severity, per-repo configuration, whether autofixes are appropriate, and how this interacts with agent refinement rather than replacing it.
-
+Start by considering rules that can be checked reliably, such as empty sections and unchecked criteria on implemented specs. Open questions: which status and version combinations are genuinely contradictory; whether findings belong in `spec validate`, a separate command, or both; and which should warn versus fail a check. Repos may need to configure or suppress rules to manage false positives. Also decide whether `spec-ready` should share these checks and whether any safe autofixes are worth offering.
