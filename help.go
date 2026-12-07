@@ -386,7 +386,8 @@ var commandDocs = []commandDoc{
                                        repo skills, generated pointers/ignores, and resolved
                                        git hooks (.spec/hooks additions/overrides plus
                                        built-in defaults). --all-repos syncs registered local
-                                       repositories. --global syncs user-level installs.
+                                       repositories. --global syncs verified user-level installs;
+                                       --force does not bypass global ownership checks.
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
 	{"advise", `  spec advise [--agent|--no-agent] [--all] [--json]
@@ -420,7 +421,8 @@ var commandDocs = []commandDoc{
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
-                                       --repo limits to repository state, --global to user skills`},
+                                       --repo limits to repository state; --global audits user
+                                       skills and ownership metadata without writing files`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},
@@ -440,7 +442,7 @@ var commandDocs = []commandDoc{
                                        dirs; repo root or git URL picks a .spec/skills entry;
                                        --library: into the library; in-repo sources are moved)
   spec skill check|sync [--force]       Verify / regenerate installs — links to the source
-                                       (--global: user dirs; --quiet: problems only)`},
+                                       (--global: ownership-checked user dirs; --quiet: problems only)`},
 	{"verify", `  spec verify                        Run configured verification commands`},
 	{"build", `  spec build                         Run configured build: commands (plain argv,
                                        no shell — the canonical "build this repo")`},

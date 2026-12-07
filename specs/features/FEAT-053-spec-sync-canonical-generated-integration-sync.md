@@ -51,8 +51,9 @@ Addresses: REQ-014, REQ-017
   continues past individual failures, returning an error if any repo fails.
   It can run outside a repo and is mutually exclusive with `--global`.
 - `spec sync --global` is the canonical user-level spelling for the global
-  skill sync currently exposed as `spec skill sync --global`; it refreshes
-  the managed `spec` skill library copy and user-level installs.
+  skill sync exposed as `spec skill sync --global`. It reconciles managed
+  operational sources and user-level installs using FEAT-077's version and
+  ownership checks; `--force` does not bypass them.
 - `spec skill sync` remains fully supported for compatibility. It is not
   narrowed in this change: existing automation and older instructions must
   continue to repair hooks as well as skills. The canonical documentation,

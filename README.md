@@ -86,7 +86,7 @@ coverage alone.
 | `spec skill adopt\|push <name>` | `adopt` forks a managed skill into `.spec/skills/`; `push` publishes a repo skill to the library (`--force` overwrites a differing shared copy) |
 | `spec skill new\|edit\|view\|refine <name>` | Manage skills — `--library` targets the library file, `--local` forks to `.spec/skills/` first (refine is repo-blind for shared skills, repo-aware for repo skills); `new --no-edit` scaffolds without opening `$EDITOR` (also skipped when stdin isn't a terminal) |
 | `spec skill import <name\|path\|url> [name] [--library]` | Copy a skill dir from the usual agent skill dirs, an explicit path, a spec repo root (`.spec/skills/`), or a git URL into `.spec/skills/` (or the library) |
-| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes installs spec provably made that are no longer resolved (library links, library-identical dirs). Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec` and `spec-ready` skills — are NOT also installed into every repo; harnesses merge both scopes) |
+| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec` and `spec-ready` skills — are NOT also installed into every repo; harnesses merge both scopes) |
 | `SPEC_TRACE=1 spec …` | Print every git command spec runs, with its duration, to stderr — for diagnosing slow drift checks or `/system` loads on a given machine |
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
 | `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
@@ -289,6 +289,36 @@ a repo can opt into its deterministic readiness gate with
 `pre_apply_skills: [spec-ready]` without copying the skill or adding it to
 `skills:`. The gate rejects missing, template-like, or invalid apply targets
 before the implementation agent starts.
+
+## Managed skills and mixed versions
+
+`spec sync --global` records the sources and user-level installs it manages
+in `~/.config/spec/skill-ownership.json` (or under `$XDG_CONFIG_HOME/spec`).
+It keeps verified links and copies, repairs missing installs, and removes
+verified obsolete ones, including installs in former custom targets.
+An unsupported inventory, a newer managed source, or an install that no
+longer matches its record is not safe to overwrite, even with `--force`.
+Run `spec check --global` for a read-only diagnosis. Upgrade the binary
+for a newer format or payload; use compatible global sync for a missing
+install. For a conflict or malformed inventory, inspect and back up the
+named paths before moving anything aside. Do not delete the inventory as
+an automatic repair. Use `.spec/skills/<name>` for repository overrides.
+
+A compatible sync adds `spec-ready` (and future implicit operational skills
+other than the already-known `spec`) to **global** `skills:` once their
+installs are verified. This is a compatibility entry, not repo enablement.
+The pre-FEAT-070 pruning logic from commit `40a954b` is tested against both a
+link and a fallback copy made by the new binary: it skips enabled names in
+current targets. Without the entry it prunes both. This does **not** constrain
+older binaries' refresh logic: they may relink a copy, overwrite the `spec`
+payload or other state they believe is theirs, or prune a former target or
+an install outside their current target set. It does not cover binaries
+with different pruning rules. Keep the compatibility entry and target set
+if you must run that older sync; for full protection, upgrade every binary
+used for global sync (check `PATH` and explicitly invoked binaries). If an
+older sync relinked a recorded copy, inspect the reported path before moving
+it aside and letting compatible sync recreate it. Avoid running global sync
+concurrently with another sync or manual edits.
 
 ## Facts
 

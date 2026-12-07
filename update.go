@@ -193,7 +193,7 @@ func resyncAfterUpdate(self string, out, errOut io.Writer, verbose bool) {
 	run := exec.Command(self, globalArgs...)
 	run.Stdout, run.Stderr = out, errOut
 	if err := run.Run(); err != nil {
-		fmt.Fprintf(errOut, "note: 'spec sync --global' did not fully sync — run it to resolve\n")
+		fmt.Fprintf(errOut, "note: 'spec sync --global' did not fully sync — see the findings above\n")
 	}
 	// regenerate completion scripts that are already installed — they
 	// embed the old binary's command table; don't create ones the user

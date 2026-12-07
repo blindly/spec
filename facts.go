@@ -389,9 +389,13 @@ func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
 }
 
 func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
-	st, err := mustStore()
-	if err != nil {
-		return err
+	var st Store
+	if scope != checkGlobal {
+		var err error
+		st, err = mustStore()
+		if err != nil {
+			return err
+		}
 	}
 	problems := 0
 	checkCfg := loadConfig(st.Root)

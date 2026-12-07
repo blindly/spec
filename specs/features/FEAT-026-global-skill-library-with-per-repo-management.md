@@ -200,11 +200,13 @@ Addresses: REQ-017
   install to the user dirs, not into repo targets
 - [x] `spec skill` lists every skill with source and status; all states
   (local/managed/stale/shadowed/missing/orphaned/available) are derived
-  from path membership and byte-compare alone; managed skills are
+  from path membership and content comparison for listings; user-level
+  sync and audits also verify inventory records (FEAT-077). Managed skills are
   labeled `library(repo)`/`library(global)` by enabling level
 - [x] `spec skill use/unuse` manage the repo config entry and installed
   copies (`--global` variants manage the global entry and user-level
-  dirs); `unuse` never deletes a differing copy
+  dirs); global `unuse` never deletes a copy that differs from its
+  ownership record
 - [x] `spec skill adopt` copies the resolved source into `.spec/skills/`
   and drops the config entry; `push` publishes a repo skill to the
   library with the `--force` overwrite contract; `rm` deletes a repo

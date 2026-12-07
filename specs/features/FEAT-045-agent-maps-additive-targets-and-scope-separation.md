@@ -40,21 +40,17 @@ harnesses actually read:
 
 ## Design
 
-- **Prune scans former targets.** `pruneSkillTargets` and the `local`
-  listing scan the union of current targets ∪ every dir in the agent
-  maps — a config change that removes a dir must not strand spec-made
-  installs as invisible orphans. A provable install is removed unless
-  it's resolved *and* in a current target — so former-target links die
-  even when the skill stays enabled elsewhere. Provable means: link
-  into `.spec/skills`/library, or a dir byte-identical to a library entry.
-  Differing dirs generally stay listed as locals. The reserved name
-  `spec` is the migration exception: when no `.spec/skills/spec` fork is
-  resolved, old target copies are obsolete generated output and are
-  removed even if their bytes differ.
+- **Prune scans former targets.** Repo pruning scans current targets and
+  known agent dirs, requiring evidence tied to the repo or same-named
+  library source. Global pruning also reaches former custom targets in
+  the ownership inventory (FEAT-077), removing only verified records
+  outside the currently desired set. Repository sync does not claim
+  paths that overlap user-level state.
 - **Global rows report `~/` status.** `spec skill` still lists
   `library(global)` rows — the agent sees them via the user dirs — but
   the status column checks the global target paths. `spec check`
-  failures there point at `spec skill sync --global`.
+  reports user-level paths and distinguishes repairable state from
+  unsupported formats and collisions (FEAT-077).
 - **Accepted coupling**: `agent:` still means both "the apply
   subprocess" and "an agent whose skill dirs are targets". A repo that
   sets `agent:` for apply cannot exclude that agent's skill dir from

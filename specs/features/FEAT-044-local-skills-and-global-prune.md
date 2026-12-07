@@ -24,16 +24,14 @@ labeled "foreign" — debris to be removed — when they're local skills.
 
 ## Design
 
-- **Prune only provable installs.** A shared `pruneSkillTargets`
-  removes installs not in the resolved set *only* when they are a
-  symlink into `.spec/skills/` or the library (`generatedLink`), or a
-  real dir byte-identical to a library entry — content recoverable
-  from the vault. This identical-copy rule is what makes `unuse` hold
-  on copy-install systems (Windows, cross-device) where links can't
-  be created. Everything else is left untouched.
-- **Global sync gets the same pass** for `sync`/`update`, resolved =
-  `{spec} ∪ global skills:` — closing the asymmetry. `check` stays
-  read-only.
+- **Prune only provable installs.** Repo pruning requires a matching
+  source link or copy; a reserved name alone is not proof. User-level
+  pruning uses a versioned inventory and verifies the installed link or
+  copy against its record (FEAT-077).
+- **Run pruning in the right scope.** Global `sync`/`update` remove
+  verified installs no longer needed in the user-level resolved set or
+  target set. Local and ambiguous installs are reported without removal.
+  `check` stays read-only.
 - **`spec skill` shows what's enabled here** — the resolved set with
   status plus a `local` group: dirs present in target dirs but not in
   the resolved set, naming where each sits (`installed by other means —
@@ -44,23 +42,17 @@ labeled "foreign" — debris to be removed — when they're local skills.
   enabled) and description. Works outside a repo too.
 - **`use`/`unuse` flips enablement** — the only path between the vault
   and the harness's view.
-- **Local ≠ problem**: quiet syncs don't narrate them, `spec check`
-  doesn't fail them, and `--force` never removes them. Force affects
-  only managed installs (stale copies of *enabled* skills).
-- **Collision semantics unchanged**: `use` of a library skill whose
-  name already sits in a target dir as a differing local reports
-  stale; `--force` overwrites. `unuse` of an install that was
-  hand-edited leaves it behind as a local — spec can't eat user edits.
+- **Local ≠ problem**: an unmanaged local skill isn't a failed check.
+  A collision at a desired path or an unverified recorded install is
+  reported. Global `--force` never bypasses the ownership gate, and
+  global `unuse` leaves enablement in place if it cannot safely detach.
 
 ## Acceptance Criteria
 
-- [x] Global `sync`/`update` prune generated links and
-  library-identical dirs not in the resolved set — same rule as repo
-- [x] Differing real dirs and non-library names are generally never removed;
-  they appear under `local` in `spec skill` with their target dirs. The
-  reserved name `spec` is the FEAT-052 migration exception: obsolete
-  target copies are generated output unless `.spec/skills/spec` is an
-  explicit repo fork
+- [x] Global `sync`/`update` prune verified recorded links and copies
+  not in the desired set, and keep changed or unverified installs.
+- [x] Locals are never pruned solely because of their name; repo listings
+  label independently installed dirs as local.
 - [x] `use`/`unuse` is the harness-visibility gate for managed
   installs on both repo and global targets
 - [x] `spec skill` shows enabled + `local` groups; `spec skill
@@ -71,11 +63,7 @@ labeled "foreign" — debris to be removed — when they're local skills.
 
 ## Deferred / known edges
 
-- Installs that predate spec management are indistinguishable from
-  hand-installed locals — the gate applies going forward; identical
-  leftovers are pruned, differing ones stay local by definition.
-- `unuse --global` of an install with local edits still refuses
-  without `--force` (explicit consent), rather than silently leaving
-  a local — stricter than the model requires.
+- Legacy global migration only adopts currently enabled installs with
+  positive evidence. Untracked obsolete installs remain local or ambiguous.
 - `local` is reported per repo-level target only; a global-level
   local listing (`spec skill --global`) is unimplemented.

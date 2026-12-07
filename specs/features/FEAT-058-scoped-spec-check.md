@@ -33,14 +33,15 @@ Addresses: REQ-014, REQ-016, REQ-017
   hooks, and spec drift.
 - `spec check --global` checks only user-level managed skill installs,
   including the managed `spec` skill and skills enabled from the global
-  config. It still runs in a spec-managed repository to determine skill
-  scope.
+  config, plus their compatibility inventory (FEAT-077). It does not
+  require a spec-managed repository and never writes files.
 - Scoped checks skip out-of-scope skills before source resolution, linting,
   and install validation. A missing source fails only checks that include
   the skill’s scope.
 - `--repo` and `--global` are mutually exclusive.
-- Warnings and failures retain their existing semantics; scoping changes
-  only which checks run.
+- Missing or stale user-level installs fail with repair guidance. If an
+  unsupported format or ambiguous ownership blocks repair, findings name
+  the path and tell the user to upgrade or inspect instead (FEAT-077).
 - Completion and help document both flags.
 
 ## Acceptance Criteria

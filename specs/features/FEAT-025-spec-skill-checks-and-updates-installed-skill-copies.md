@@ -47,35 +47,20 @@ Addresses: REQ-016
   `spec skill sync --global` remains the compatibility spelling.
 - Repo-facing checks report the global skill against user-level install
   dirs rather than expecting repo-local copies.
-- Like `spec init`, update writes files verbatim — it does not merge
-  local edits; a customized copy is "stale" and gets overwritten, which
-  the command reports.
-
-FEAT-026 generalizes this: `check`/`sync` cover the whole resolved skill
-set (repo `.spec/skills/`, library `skills:` entries, built-in `spec`),
-installed copies are generated into the resolved install dirs,
-`update` remains as a `sync --force` alias, and `--global` covers the
-user-level dirs.
-
-FEAT-030 changes the install material: repo and library skills install
-as symlinks to their source, so "current" means the link resolves — the
-byte-compare staleness model above applies to copied installs only
-(the embedded bootstrap fallback and the link-failure fallback).
-
-Fork protection (FEAT-033/034) later made plain `sync` *report* a
-differing copy as `stale` rather than overwrite it, requiring
-`--force` — except the managed `spec` skill: its global library copy and
-generated installs are binary-owned update output, so sync overwrites
-them unconditionally, same as the built-in managed git hooks. Repo skill
-customization belongs in an explicit `.spec/skills/spec` fork (just as hook
-customization lives in `.spec/hooks/`).
+- Matching links serve current source content; missing installs can be
+  regenerated. Repo-target copies that differ from their source are stale;
+  repository `update` is a `sync --force` alias.
+- At user level, FEAT-077 governs sync/update: the source and install must
+  be understood before replacing or pruning them. A verified copy remains
+  a copy; unknown or locally changed content is reported and preserved.
+  `--force` does not override global ownership or version checks.
 
 ## Acceptance Criteria
 
 - [x] `spec skill` prints per-location status (current/stale/missing)
 - [x] `spec skill` exits non-zero when any global copy or install is stale or missing,
   zero when all are current
-- [x] `spec skill update` rewrites stale/missing copies to match the
-  embedded skill and leaves current copies untouched
+- [x] `spec skill update --global` repairs missing or verified stale managed
+  installs and preserves current or ambiguous paths
 - [x] `--global` checks/updates the user-level skill dirs
 - [x] Unit tests cover the three statuses, the exit code, and update

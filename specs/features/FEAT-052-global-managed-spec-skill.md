@@ -36,8 +36,8 @@ Addresses: REQ-016, REQ-017
   library directory `~/.config/spec/skills/spec`. The embedded skill
   payload remains in the binary as the bootstrap and update payload:
   global sync writes or replaces the library copy with the embedded
-  content. The copy is managed, not a user fork — direct edits are
-  overwritten by the next sync/update.
+  content when the current source can be verified and is not newer.
+  Unknown versions and direct edits are reported and preserved (FEAT-077).
 - **Global scope.** `spec` is implicitly enabled at user level. It does
   not appear in `skills:` and cannot be disabled through `use`/`unuse`.
   Global sync installs it into the user-level agent skill dirs, normally
@@ -53,11 +53,9 @@ Addresses: REQ-016, REQ-017
   embedded fallback. The fallback exists so a fresh binary can bootstrap
   and so inspection remains meaningful before the first global sync.
 - **Migration.** When no `.spec/skills/spec` fork exists, repo sync
-  removes obsolete `spec` installs from repo agent-skill targets, including
-  byte-different copies written by older binaries. Agent target dirs are
-  generated output and `spec` is a reserved operational skill name; repo
-  customization must use `.spec/skills/spec`, not hand-edited target
-  copies.
+  removes obsolete `spec` installs from repo agent-skill targets only
+  when ownership can be established. A reserved name alone is not proof;
+  byte-different legacy copies are left for inspection (FEAT-077).
 - **Update propagation.** `spec update` already re-runs global sync
   through the new binary; that path now refreshes the managed library
   copy first and then refreshes user-level installs. Manual binary
@@ -71,8 +69,8 @@ Addresses: REQ-016, REQ-017
 ## Acceptance Criteria
 
 - [x] Global sync seeds a missing `~/.config/spec/skills/spec` and
-  replaces a differing one with the embedded skill without requiring
-  `--force`
+  refreshes verified older sources without requiring `--force`, while
+  preserving unverified changes
 - [x] `spec` resolves as a library skill once seeded; `spec skill
   which spec` names the physical library path
 - [x] Repo sync does not install the default global `spec` skill into

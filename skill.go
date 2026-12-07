@@ -18,9 +18,8 @@ import (
 //   - repo:      <root>/.spec/skills/<name>/ — repo-owned (local + forks)
 //   - installed: <root>/<target>/<name>/ per resolved target dir — generated
 //
-// Provenance is derived from path membership and byte-compare; there is no
-// manifest. The embedded skill payloads are bootstrap/update sources for the
-// managed global library copies of the operational spec skills.
+// Global installs have a versioned ownership inventory. The embedded
+// payloads bootstrap and update the managed operational library sources.
 
 // agentSkillDirs maps agent names to their repo-level skill dir; agents not
 // listed have no known skill-dir convention.
@@ -214,6 +213,10 @@ func writeSkillFiles(dir string, files map[string][]byte) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
+	return writeSkillTree(dir, files)
+}
+
+func writeSkillTree(dir string, files map[string][]byte) error {
 	for rel, data := range files {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -281,13 +284,6 @@ func skillFilePermsCurrent(dir string, files map[string][]byte) bool {
 	return true
 }
 
-// specLibraryStatus compares the physical managed spec library copy with
-// the binary's embedded update payload. Kept for the spec skill's existing
-// callers and tests; managedSkillLibraryStatus is the generalized form.
-func specLibraryStatus() string {
-	return managedSkillLibraryStatus("spec")
-}
-
 // managedSkillLibraryStatus compares one physical managed library copy with
 // the binary's embedded update payload.
 func managedSkillLibraryStatus(name string) string {
@@ -303,49 +299,6 @@ func managedSkillLibraryStatus(name string) string {
 	default:
 		return "current"
 	}
-}
-
-// syncSpecSkillLibrary maintains the physical managed library copy of the
-// spec skill. Kept for existing callers and tests; syncManagedSkillLibrary
-// is the generalized form.
-func syncSpecSkillLibrary() (bool, error) {
-	return syncManagedSkillLibrary("spec")
-}
-
-// syncManagedSkillLibrary maintains one physical managed library copy. The
-// embedded skill is the update payload; the library copy is operational
-// source material, not a user fork, so differing content is replaced without
-// --force. Returns whether the library changed.
-func syncManagedSkillLibrary(name string) (bool, error) {
-	dir := librarySkillDir(name)
-	if dir == "" {
-		return false, fmt.Errorf("no global spec config dir")
-	}
-	embedded, err := embeddedSkillFiles(name)
-	if err != nil {
-		return false, err
-	}
-	installed, err := skillFiles(dir)
-	if err != nil {
-		return false, err
-	}
-	if skillFilesEqual(installed, embedded) {
-		changed, err := repairSkillFilePerms(dir, embedded)
-		return changed, err
-	}
-	if err := writeSkillFiles(dir, embedded); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-func syncManagedSkillLibraries() error {
-	for _, name := range managedGlobalSkillNames {
-		if _, err := syncManagedSkillLibrary(name); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // skillFilesForSource resolves the bytes for a source, including embedded
@@ -457,29 +410,6 @@ func installSkill(root, dst string, src skillSource, srcFiles map[string][]byte)
 		}
 	}
 	return "copied", writeSkillFiles(dst, srcFiles)
-}
-
-// generatedLink reports whether dst is a symlink pointing inside a skill
-// source root (.spec/skills/ or the library) — one spec created and may
-// remove. Links elsewhere are local and left alone.
-func generatedLink(st Store, dst string) bool {
-	t, err := os.Readlink(dst)
-	if err != nil {
-		return false
-	}
-	if !filepath.IsAbs(t) {
-		t = filepath.Join(filepath.Dir(dst), t)
-	}
-	t = filepath.Clean(t)
-	for _, root := range []string{repoSkillDir(st.Root, ""), skillLibraryDir()} {
-		if root == "" {
-			continue
-		}
-		if strings.HasPrefix(t, filepath.Clean(root)+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
 }
 
 func skillDirNames(dir string) []string {
@@ -892,7 +822,7 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 		var bad []string
 		for _, t := range targets {
 			dst := joinTarget(st.Root, t, name)
-			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" {
+			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" && !(globalScope && s == "copied") {
 				ok = false
 				bad = append(bad, t+":"+s)
 			}
@@ -920,36 +850,25 @@ func checkSkillInstalls(st Store, out io.Writer) int {
 }
 
 func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
-	cfg := loadConfig(st.Root)
-	repoSet := stringSet(configFileSkills(repoConfigPath(st.Root)))
-	globalSet := stringSet(configFileSkills(globalConfigPath()))
-	targets := skillTargets(cfg)
 	problems := 0
 	if scope != checkRepo {
-		for _, managed := range managedGlobalSkillNames {
-			if isDir(repoSkillDir(st.Root, managed)) {
-				continue
-			}
-			if status := managedSkillLibraryStatus(managed); status != "current" {
-				problems++
-				fmt.Fprintf(out, "FAIL  %s %s — run 'spec sync --global'\n", librarySkillDir(managed), status)
-			}
+		n, err := reconcileGlobalSkills(out, false, true, "", os.Symlink)
+		problems += n
+		if err != nil {
+			fmt.Fprintf(out, "FAIL  %v\n", err)
+			problems++
 		}
 	}
-	if scope != checkGlobal {
-		for _, n := range unknownSkillAgents(cfg) {
-			fmt.Fprintf(out, "WARN  skill_agents entry %q has no known skill dir\n", n)
-		}
+	if scope == checkGlobal {
+		return problems
 	}
-	for _, name := range skillNames(st, cfg) {
-		globalSkill := skillUsesGlobalTargets(st, repoSet, globalSet, name)
-		if (scope == checkRepo && globalSkill) || (scope == checkGlobal && !globalSkill) {
-			continue
-		}
+	cfg := loadConfig(st.Root)
+	targets := skillTargets(cfg)
+	for _, n := range unknownSkillAgents(cfg) {
+		fmt.Fprintf(out, "WARN  skill_agents entry %q has no known skill dir\n", n)
+	}
+	for _, name := range repoSkillNames(st) {
 		src := resolveSkill(st, cfg, name)
-		if globalSkill {
-			src = resolveGlobalSkill(name)
-		}
 		if src.kind == "" {
 			problems++
 			fmt.Fprintf(out, "FAIL  skill %s in skills: has no resolvable source\n", name)
@@ -961,13 +880,8 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 				fmt.Fprintf(out, "WARN  %s: %s\n", src.dir, p)
 			}
 		}
-		// global-scope skills live in the user dirs — check those, and
-		// point fixes at the --global sync
-		rowTargets, verb := targets, "spec sync"
-		if globalSkill {
-			rowTargets, verb = skillGlobalTargets(), "spec sync --global"
-		}
-		for _, t := range rowTargets {
+		const verb = "spec sync"
+		for _, t := range targets {
 			dst := joinTarget(st.Root, t, name)
 			switch status := skillInstallStatus(st.Root, dst, src, srcFiles); status {
 			case "current":
@@ -1013,6 +927,7 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 		ensureSpecHooks(st.Root, out)
 	}
 	bad := 0
+	guard := newRepoSkillGuard()
 	resolved := map[string]bool{}
 	for _, name := range repoSkillNames(st) {
 		src := resolveSkill(st, cfg, name)
@@ -1022,20 +937,39 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 			fmt.Fprintf(out, "%-8s %s (in skills: but no library entry)\n", "orphaned", name)
 			continue
 		}
+		if src.kind != "repo" {
+			if err := guard.libraryAccess(name); err != nil {
+				bad++
+				fmt.Fprintln(out, "SKIP", err)
+				continue
+			}
+		}
 		srcFiles, err := skillFilesForSource(src)
 		if err != nil {
 			return bad, err
 		}
 		for _, t := range targets {
-			dst := filepath.Join(st.Root, t, name)
+			dst := joinTarget(st.Root, t, name)
+			if err := guard.destinationAccess(dst); err != nil {
+				bad++
+				fmt.Fprintln(out, "SKIP", err)
+				continue
+			}
 			status := skillInstallStatus(st.Root, dst, src, srcFiles)
-			managedSpec := isManagedGlobalSkill(name) && src.kind != "repo"
+			if guard.loadErr != nil && status != "current" && status != "missing" {
+				// With an opaque inventory, a former custom global target may
+				// now look repo-scoped. Only replace an independently known
+				// repo install in this case.
+				source, _ := filepath.Abs(src.dir)
+				if !possibleLegacyInstall(dst, source, embeddedSkillDigest(srcFiles)) {
+					bad++
+					fmt.Fprintf(out, "SKIP  %s (cannot establish repository ownership: %v)\n", dst, guard.loadErr)
+					continue
+				}
+			}
 			switch {
 			case status == "current":
-			// a stale copy might be a user fork — but managed operational installs
-			// are generated output, so staleness just means an older binary
-			// or sync wrote them
-			case status == "stale" && !force && src.kind != "built-in" && !managedSpec:
+			case status == "stale" && !force:
 				bad++
 				fmt.Fprintf(out, "%-8s %s (differs from source; sync --force to overwrite)\n", "stale", dst)
 				continue
@@ -1051,64 +985,42 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 			}
 		}
 	}
-	// installs no longer resolved: remove only what spec provably made —
-	// links into .spec/skills or the library, and real dirs identical to
-	// the library (recoverable; also what makes unuse hold for copy
-	// installs). Everything else is a local skill — never removed.
-	return bad, pruneSkillTargets(st, targets, unionStrings(targets, mapValues(agentSkillDirs)), resolved, quiet, out)
+	return bad, pruneRepoSkillTargets(st, guard, targets, resolved, quiet, out)
 }
 
-// pruneSkillTargets removes un-resolved installs spec provably created.
-// Anything else — a differing dir, a name the library doesn't know — is
-// a local skill: never deleted, narrated only in verbose output.
-// pruneSkillTargets removes spec-made installs that shouldn't be there:
-// anything un-resolved, and anything in a dir outside the current
-// targets (a former target). scan covers the union of current targets
-// and every dir a known agent could use, so a config change can't
-// strand installs invisibly. Only provable installs go — provable =
-// link into .spec/skills or the library, dir byte-identical to a
-// library entry; unresolved spec target copies are obsolete generated output.
-func pruneSkillTargets(st Store, targets, scan []string, resolved map[string]bool, quiet bool, out io.Writer) error {
+// Repository pruning is independent of the global inventory and requires
+// evidence tied to this repo or the same-named library entry. A reserved
+// operational name alone does not establish ownership of an old install.
+func pruneRepoSkillTargets(st Store, guard repoSkillGuard, targets []string, resolved map[string]bool, quiet bool, out io.Writer) error {
 	inTarget := stringSet(targets)
-	for _, t := range scan {
+	for _, t := range unionStrings(targets, mapValues(agentSkillDirs)) {
 		tdir := targetDir(st.Root, t)
 		entries, _ := os.ReadDir(tdir)
 		for _, e := range entries {
-			if !(e.IsDir() || e.Type()&os.ModeSymlink != 0) || (resolved[e.Name()] && inTarget[t]) {
+			name := e.Name()
+			if !(e.IsDir() || e.Type()&os.ModeSymlink != 0) || (resolved[name] && inTarget[t]) {
 				continue
 			}
-			dst := filepath.Join(tdir, e.Name())
-			removable := false
-			if isManagedGlobalSkill(e.Name()) && (!resolved[e.Name()] || !inTarget[t]) {
-				// these are reserved operational skills. Before FEAT-052/FEAT-070 their
-				// global form was copied into every repo target; those installs
-				// are generated output even when an older binary's bytes differ
-				// from the current embedded skill. Repo customization belongs in
-				// .spec/skills/spec, which keeps the name resolved and out of this branch.
-				removable = true
-			} else if e.Type()&os.ModeSymlink != 0 {
-				removable = generatedLink(st, dst)
-			} else {
-				installed, _ := skillFiles(dst)
-				lib, _ := skillFiles(librarySkillDir(e.Name()))
-				removable = lib != nil && skillFilesEqual(installed, lib)
-				if !removable && isManagedGlobalSkill(e.Name()) {
-					// a built-in has no library dir before bootstrap — a copy equal
-					// to its embedded source is likewise provable
-					embedded, _ := embeddedSkillFiles(e.Name())
-					removable = skillFilesEqual(installed, embedded)
-				}
+			dst := filepath.Join(tdir, name)
+			if err := guard.destinationAccess(dst); err != nil {
+				fmt.Fprintln(out, "SKIP", err)
+				continue
+			}
+			removable, err := repoLegacySkillInstall(st, guard, dst, name)
+			if err != nil {
+				fmt.Fprintf(out, "SKIP  %s (%v)\n", dst, err)
+				continue
 			}
 			if !removable {
-				if !quiet {
-					fmt.Fprintf(out, "%-8s %s (local — not managed)\n", "local", dst)
+				if !quiet || isManagedGlobalSkill(name) {
+					fmt.Fprintf(out, "%-8s %s (ownership not established; leaving untouched)\n", "local", dst)
 				}
 				continue
 			}
 			if err := os.RemoveAll(dst); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "%-8s %s\n", "removed", dst)
+			fmt.Fprintln(out, "removed", dst)
 		}
 	}
 	return nil
@@ -1317,21 +1229,17 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 			}
 		}
 		if sub == "check" {
-			for _, managed := range managedGlobalSkillNames {
-				if isDir(repoSkillDir(st.Root, managed)) {
-					continue
-				}
-				if status := managedSkillLibraryStatus(managed); status != "current" {
-					bad++
-					fmt.Fprintf(out, "%s library %s — run 'spec sync --global'\n", managed, status)
-				}
+			n, err := reconcileGlobalSkills(out, false, true, "", os.Symlink)
+			if err != nil {
+				return err
 			}
+			bad += n
 		}
 		if sub == "" {
 			return nil
 		}
 		if bad > 0 {
-			return fmt.Errorf("%d skill(s) not current — run 'spec sync'", bad)
+			return fmt.Errorf("%d skill(s) not current; see findings above", bad)
 		}
 		return nil
 	case "sync", "update":
@@ -1455,6 +1363,7 @@ func reportSkillUsers(st Store, name string, out io.Writer) {
 // name → the target dirs holding it.
 func localSkillDirs(st Store, targets []string, resolved map[string]bool) map[string][]string {
 	out := map[string][]string{}
+	guard := newRepoSkillGuard()
 	for _, t := range targets {
 		tdir := targetDir(st.Root, t)
 		entries, _ := os.ReadDir(tdir)
@@ -1463,19 +1372,11 @@ func localSkillDirs(st Store, targets []string, resolved map[string]bool) map[st
 				continue
 			}
 			dst := filepath.Join(tdir, e.Name())
-			// a provable install (link into a source, or a
-			// library-identical copy) is a stranded install, not a
-			// local — sync's prune narrates/removes it
-			if e.Type()&os.ModeSymlink != 0 && generatedLink(st, dst) {
+			if guard.destinationAccess(dst) != nil {
 				continue
 			}
-			installed, _ := skillFiles(dst)
-			lib, _ := skillFiles(librarySkillDir(e.Name()))
-			if lib != nil && skillFilesEqual(installed, lib) {
-				continue
-			}
-			if isManagedGlobalSkill(e.Name()) {
-				continue // reserved operational skills — target copies are generated/migration output, not local skills
+			if removable, _ := repoLegacySkillInstall(st, guard, dst, e.Name()); removable {
+				continue // stranded generated install, not local
 			}
 			out[e.Name()] = append(out[e.Name()], t)
 		}
@@ -1754,32 +1655,41 @@ func cmdSkillUnuse(st Store, cfg Config, targets []string, name string, force bo
 		fmt.Fprintf(out, "Skill %q removed from repo skills: — still enabled via global skills:\n", name)
 		return nil
 	}
-	// installed copies may only be removed when they still match the
-	// source; a differing copy is a fork the user must keep or discard
 	src := resolveSkill(st, cfg, name)
-	srcFiles, _ := skillFilesForSource(src)
+	if src.kind == "repo" {
+		// Detach the library selection, not the repository-owned override.
+		if err := writeSkillsConfig(repoConfigPath(st.Root), withoutSkill(repoSkills, name)); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Skill %q removed from repo skills: — repo override remains installed\n", name)
+		return nil
+	}
+	guard := newRepoSkillGuard()
+	if err := guard.libraryAccess(name); err != nil {
+		return err
+	}
+	var remove []string
+	source, _ := filepath.Abs(librarySkillDir(name))
+	_, digest, _ := inspectSkillTree(source, false)
 	for _, t := range targets {
-		dst := filepath.Join(st.Root, t, name)
+		dst := joinTarget(st.Root, t, name)
+		if err := guard.destinationAccess(dst); err != nil {
+			return err
+		}
 		li, err := os.Lstat(dst)
-		if err != nil {
+		if os.IsNotExist(err) {
 			continue
 		}
-		if li.Mode()&os.ModeSymlink != 0 {
-			continue // links are removed by unlinking — nothing to protect
-		}
-		installed, err := skillFiles(dst)
 		if err != nil {
 			return err
 		}
-		if installed == nil {
-			continue
+		if !possibleLegacyInstall(dst, source, digest) && !(li.IsDir() && force) {
+			return fmt.Errorf("install at %s has ambiguous ownership — inspect it before detaching", dst)
 		}
-		if !force && (srcFiles == nil || !skillFilesEqual(installed, srcFiles)) {
-			return fmt.Errorf("installed copy at %s differs — use spec skill adopt %s to keep it, or --force to discard", dst, name)
-		}
+		remove = append(remove, dst)
 	}
-	for _, t := range targets {
-		if err := os.RemoveAll(filepath.Join(st.Root, t, name)); err != nil {
+	for _, dst := range remove {
+		if err := os.RemoveAll(dst); err != nil {
 			return err
 		}
 	}
@@ -2132,145 +2042,4 @@ func removeSkillSource(root, dir string) error {
 		return nil
 	}
 	return os.RemoveAll(dir)
-}
-
-// cmdSkillGlobal applies check/sync to the user-level agent dirs, resolving
-// the globally enabled set (global skills: plus managed operational skills).
-// use/unuse --global edit the global skills: list itself.
-func cmdSkillGlobal(out, errOut io.Writer, sub, name string, force, quiet bool) error {
-	switch sub {
-	case "", "check", "sync", "update", "use", "unuse":
-	default:
-		return fmt.Errorf("usage: spec skill [check|sync|use|unuse <name>] --global")
-	}
-	if (sub == "use" || sub == "unuse") && (name == "" || !personaNamePattern.MatchString(name)) {
-		return fmt.Errorf("usage: spec skill %s <name> --global", sub)
-	}
-	globalPath := globalConfigPath()
-	skills := configFileSkills(globalPath)
-	targets := skillGlobalTargets()
-
-	if sub == "sync" || sub == "update" {
-		if err := syncManagedSkillLibraries(); err != nil {
-			return err
-		}
-	}
-
-	if sub == "use" {
-		if isManagedGlobalSkill(name) {
-			return fmt.Errorf("the %s skill is managed globally and always enabled", name)
-		}
-		if contains(skills, name) {
-			fmt.Fprintf(out, "Skill %q already enabled globally\n", name)
-			return nil
-		}
-		if !isDir(librarySkillDir(name)) {
-			return fmt.Errorf("no library skill %q (see: spec skill)", name)
-		}
-		if err := writeSkillsConfig(globalPath, append(skills, name)); err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "Using library skill %q globally\n", name)
-		sub = "sync"
-		skills = append(skills, name)
-	}
-	if sub == "unuse" {
-		if isManagedGlobalSkill(name) {
-			return fmt.Errorf("the %s skill is managed globally and always enabled", name)
-		}
-		if !contains(skills, name) {
-			return fmt.Errorf("skill %q is not in global skills:", name)
-		}
-		libFiles, _ := skillFiles(librarySkillDir(name))
-		libAbs, _ := filepath.Abs(librarySkillDir(name))
-		for _, t := range targets {
-			dst := filepath.Join(t, name)
-			li, err := os.Lstat(dst)
-			if err != nil {
-				continue
-			}
-			removable := false
-			if li.Mode()&os.ModeSymlink != 0 {
-				tg, _ := os.Readlink(dst)
-				if !filepath.IsAbs(tg) {
-					tg = filepath.Join(filepath.Dir(dst), tg)
-				}
-				removable = filepath.Clean(tg) == filepath.Clean(libAbs)
-			} else {
-				installed, _ := skillFiles(dst)
-				removable = libFiles != nil && skillFilesEqual(installed, libFiles)
-			}
-			if !removable && !force {
-				return fmt.Errorf("installed copy at %s differs — --force to discard it", dst)
-			}
-			if err := os.RemoveAll(dst); err != nil {
-				return err
-			}
-		}
-		if err := writeSkillsConfig(globalPath, withoutSkill(skills, name)); err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "Skill %q no longer managed globally\n", name)
-		return nil
-	}
-	names := unionStrings(managedGlobalSkillNames, skills)
-	bad := 0
-	if sub == "" || sub == "check" {
-		for _, managed := range managedGlobalSkillNames {
-			if status := managedSkillLibraryStatus(managed); status != "current" {
-				bad++
-				fmt.Fprintf(out, "FAIL  %s %s — run 'spec sync --global'\n", librarySkillDir(managed), status)
-			}
-		}
-	}
-	for _, name := range names {
-		src := resolveGlobalSkill(name)
-		if src.kind == "" {
-			bad++
-			fmt.Fprintf(out, "%-8s %s (in global skills: but no library entry)\n", "orphaned", name)
-			continue
-		}
-		srcFiles, err := skillFilesForSource(src)
-		if err != nil {
-			return err
-		}
-		for _, t := range targets {
-			dst := filepath.Join(t, name)
-			status := skillInstallStatus("", dst, src, srcFiles)
-			if status != "current" {
-				bad++
-				if sub == "sync" || sub == "update" {
-					managedSpec := isManagedGlobalSkill(name)
-					if status == "stale" && !force && sub != "update" && src.kind != "built-in" && !managedSpec {
-						fmt.Fprintf(out, "%-8s %s (differs from source; sync --force to overwrite)\n", "stale", dst)
-						continue
-					}
-					what, err := installSkill("", dst, src, srcFiles)
-					if err != nil {
-						return err
-					}
-					status = what
-				}
-			}
-			if !quiet {
-				fmt.Fprintf(out, "%-8s %s\n", status, dst)
-			}
-		}
-	}
-	// same prune as the repo path — remove installs spec provably made
-	// that aren't in the resolved set or aren't in a current target
-	if sub == "sync" || sub == "update" {
-		home, _ := os.UserHomeDir()
-		var known []string
-		for _, d := range mapValues(agentGlobalSkillDirs) {
-			known = append(known, filepath.Join(home, d))
-		}
-		if err := pruneSkillTargets(Store{Root: ""}, targets, unionStrings(targets, known), stringSet(names), quiet, out); err != nil {
-			return err
-		}
-	}
-	if bad > 0 && sub != "sync" && sub != "update" {
-		return fmt.Errorf("%d skill file(s) not current — run 'spec sync --global'", bad)
-	}
-	return nil
 }

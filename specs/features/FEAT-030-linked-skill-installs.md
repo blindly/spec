@@ -50,7 +50,8 @@ Addresses: REQ-016, REQ-017
   `current`; a missing entry `missing`; a real directory where a link
   is expected reports `copied` — sync upgrades it in place (contents
   equal → replace with link; differing → `stale`, needs `--force`,
-  same clobber rule as today).
+  same clobber rule as today). This upgrade applies only to repo
+  installs: global sync preserves recorded copy form (FEAT-077).
 - A link failure (Windows privileges, cross-device targets) falls back
   to the copy path with a note — sync never fails over linking.
 - `rm`/`unuse`/stale-cleanup remove the link itself (`os.RemoveAll` on
@@ -58,7 +59,9 @@ Addresses: REQ-016, REQ-017
   reported, not touched.
 - When resolution changes (e.g. `adopt` forks library → repo), sync
   re-points the link — an existing link to a different source is
-  replaced, not reported stale.
+  replaced for known repository transitions. At user level, a link
+  that does not match the recorded managed install is preserved and
+  reported (FEAT-077).
 
 ## Acceptance Criteria
 
@@ -66,7 +69,7 @@ Addresses: REQ-016, REQ-017
 - [x] Library skills install as absolute symlinks to the library, repo and --global alike
 - [x] Managed spec library installs link like other library skills; only the embedded bootstrap fallback copies and keeps content-staleness checks
 - [x] Editing the library source changes what `.claude/skills/` serves without running sync
-- [x] check reports missing/link/copied/stale correctly; sync upgrades equal-content copies to links, protects differing ones
+- [x] check reports missing/link/copied/stale correctly; repo sync upgrades equal-content copies to links, while global sync keeps verified copies
 - [x] Link failure falls back to copy, not an error
 - [x] adopt/use/unuse/rm move links correctly; RemoveAll never touches the source dir
-- [x] Tests cover link creation, live-read, legacy-copy upgrade, and clobber protection (link-failure fallback has no portable test — symlink can't be made to fail on a normal local fs)
+- [x] Tests cover link creation, live-read, legacy-copy upgrade, and clobber protection (FEAT-077 injects a link failure to test the copy fallback)

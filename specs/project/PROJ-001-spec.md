@@ -103,7 +103,8 @@ and implement specs. A local web UI provides browsing and editing.
   implicitly enabled at user level and install only into user-level agent
   skill directories. `spec skill` reports whether those copies and their
   user-level installs match the versions embedded in the running binary,
-  and global sync refreshes stale or missing copies.
+  and global sync refreshes missing or verified older copies while preserving
+  newer, unsupported, or ambiguous state (FEAT-077).
 - REQ-017: Agent skills are managed from a shared library at
   `~/.config/spec/skills/<name>/` (a plain directory the user may version
   with git) plus repo-owned skills under `.spec/skills/`. A `skills:`

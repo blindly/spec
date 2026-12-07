@@ -260,44 +260,6 @@ func TestSkillSyncClobberProtection(t *testing.T) {
 	}
 }
 
-// A differing built-in install is an older binary's work, not a user
-// fork — the embedded skill has no source dir to fork. Plain sync
-// overwrites it without --force (FEAT-025); clobber protection stays
-// for skills with real source dirs.
-func TestSkillSyncBuiltInAlwaysOverwrites(t *testing.T) {
-	st := setupRepo(t)
-	cfg := loadConfig(st.Root)
-	var out bytes.Buffer
-	if _, err := syncSkills(st, cfg, skillTargets(cfg), false, false, &out); err != nil {
-		t.Fatal(err)
-	}
-	installed := filepath.Join(st.Root, ".devin", "skills", "spec", "SKILL.md")
-	os.WriteFile(installed, []byte("written by an older binary"), 0o644)
-	out.Reset()
-	bad, err := syncSkills(st, cfg, skillTargets(cfg), false, false, &out)
-	if err != nil || bad != 0 {
-		t.Fatalf("stale built-in should auto-repair: bad=%d err=%v\n%s", bad, err, out.String())
-	}
-	if data, _ := os.ReadFile(installed); string(data) == "written by an older binary" {
-		t.Fatal("stale built-in install not overwritten")
-	}
-
-	// same repair on the --global path (user-level agent dirs)
-	setHome(t, t.TempDir())
-	writeGlobalConfig(t, "agent: claude\n")
-	home, _ := os.UserHomeDir()
-	gdst := filepath.Join(home, ".claude", "skills", "spec")
-	os.MkdirAll(gdst, 0o755)
-	os.WriteFile(filepath.Join(gdst, "SKILL.md"), []byte("written by an older binary"), 0o644)
-	var gout bytes.Buffer
-	if err := cmdSkillGlobal(&gout, io.Discard, "sync", "", false, false); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := os.ReadFile(filepath.Join(gdst, "SKILL.md")); string(data) == "written by an older binary" {
-		t.Fatalf("stale global built-in install not overwritten:\n%s", gout.String())
-	}
-}
-
 func TestSkillOrphaned(t *testing.T) {
 	st := setupRepo(t)
 	writeLibrarySkill(t, "review", simpleSkill("review", "shared"))
@@ -1350,47 +1312,6 @@ func TestSkillExternalTargetAbsoluteLink(t *testing.T) {
 	}
 }
 
-// FEAT-044: global sync prunes only what spec provably made — links into
-// the library and dirs byte-identical to it. Differing dirs are locals.
-func TestSkillGlobalSyncPrunes(t *testing.T) {
-	setupRepo(t)
-	home := t.TempDir()
-	setHome(t, home)
-	writeGlobalConfig(t, "skills: [kept]\nskill_global_targets: ["+filepath.Join(home, "skills")+"]\n")
-	writeLibrarySkill(t, "kept", simpleSkill("kept", "K"))
-	writeLibrarySkill(t, "gone", simpleSkill("gone", "G"))
-
-	tdir := filepath.Join(home, "skills")
-	// provable: a dir byte-identical to the library entry
-	identical := filepath.Join(tdir, "gone")
-	os.MkdirAll(identical, 0o755)
-	for f, body := range simpleSkill("gone", "G") {
-		os.WriteFile(filepath.Join(identical, f), []byte(body), 0o644)
-	}
-	// provable: a link into the library
-	link := filepath.Join(tdir, "gone2")
-	os.MkdirAll(tdir, 0o755)
-	os.Symlink(librarySkillDir("kept"), link)
-	// local: differing content, never touched
-	local := filepath.Join(tdir, "handmade")
-	os.MkdirAll(local, 0o755)
-	os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("handmade local skill"), 0o644)
-
-	var out bytes.Buffer
-	if err := cmdSkill(&out, io.Discard, []string{"sync", "--global"}); err != nil {
-		t.Fatal(err)
-	}
-	if isDir(identical) {
-		t.Fatal("library-identical leftover not pruned by global sync")
-	}
-	if _, err := os.Lstat(link); !os.IsNotExist(err) {
-		t.Fatal("library link not pruned by global sync")
-	}
-	if !isDir(local) {
-		t.Fatal("local dir removed — locals are never pruned")
-	}
-}
-
 // FEAT-044: 'spec skill library' shows enablement scope per vault entry.
 func TestSkillLibraryEnablementLabels(t *testing.T) {
 	st := setupRepo(t)
@@ -1520,9 +1441,8 @@ func TestSkillFormerTargetPruned(t *testing.T) {
 	}
 }
 
-// FEAT-052: the physical library copy is the managed global source. Global
-// sync seeds it, repairs it without --force, and installs spec only in
-// user-level targets.
+// FEAT-052 / FEAT-077: global sync seeds the library source, preserves
+// unverified changes, and installs spec only in user-level targets.
 func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 	dir := t.TempDir()
 	setHome(t, filepath.Join(dir, "home"))
@@ -1547,8 +1467,8 @@ func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 		t.Fatalf("global install links to %q, want %q", tg, librarySkillDir("spec"))
 	}
 
-	// The library is managed: local edits are reported by check and plain
-	// sync replaces them with the binary's embedded update payload.
+	// An edited source no longer matches the inventory. Sync reports it
+	// without clobbering it.
 	if err := os.WriteFile(libSkill, []byte("local edit"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1559,12 +1479,12 @@ func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 	if !strings.Contains(out.String(), "stale") {
 		t.Fatalf("check should report stale managed library copy:\n%s", out.String())
 	}
-	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
-		t.Fatal(err)
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err == nil {
+		t.Fatal("sync should report the changed source")
 	}
 	data, _ = os.ReadFile(libSkill)
-	if string(data) != specSkillPayload() {
-		t.Fatal("plain global sync did not repair the managed library copy")
+	if string(data) != "local edit" {
+		t.Fatal("global sync overwrote an unverified source")
 	}
 }
 
@@ -1581,7 +1501,7 @@ func TestSpecSkillEmbeddedFallbackThenLibrary(t *testing.T) {
 	if src.kind != "built-in" {
 		t.Fatalf("unseeded spec resolution = %q, want built-in", src.kind)
 	}
-	if _, err := syncSpecSkillLibrary(); err != nil {
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
 		t.Fatal(err)
 	}
 	src = resolveSkill(st, cfg, "spec")
@@ -1590,9 +1510,8 @@ func TestSpecSkillEmbeddedFallbackThenLibrary(t *testing.T) {
 	}
 }
 
-// FEAT-052: repo sync migrates obsolete generated spec installs away even
-// when their bytes differ from the current binary. An explicit
-// .spec/skills/spec fork remains the only repo-scope override.
+// FEAT-052 / FEAT-077: repo sync preserves ambiguous old spec installs;
+// a deliberate repo fork is installed after the collision is moved aside.
 func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 	st := setupRepo(t)
 	for _, target := range []string{".devin/skills", ".agents/skills"} {
@@ -1608,8 +1527,12 @@ func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, target := range []string{".devin/skills", ".agents/skills"} {
-		if _, err := os.Lstat(filepath.Join(st.Root, target, "spec")); !os.IsNotExist(err) {
-			t.Fatalf("obsolete repo spec install survives in %s", target)
+		dst := filepath.Join(st.Root, target, "spec")
+		if data, _ := os.ReadFile(filepath.Join(dst, "SKILL.md")); string(data) != "written by an older binary" {
+			t.Fatalf("ambiguous repo spec install not preserved in %s", target)
+		}
+		if err := os.RemoveAll(dst); err != nil {
+			t.Fatal(err)
 		}
 	}
 
@@ -1628,7 +1551,7 @@ func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 }
 
 // FEAT-070: spec-ready is embedded as a complete multi-file managed skill,
-// seeded into the physical library, repaired without --force, and installed
+// seeded into the physical library, protected from unverified writes, and installed
 // in user-level agent skill dirs with an executable hook.
 func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	dir := t.TempDir()
@@ -1680,8 +1603,7 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 		}
 	}
 
-	// The library is managed: edits are reported and plain global sync
-	// replaces them with the embedded update payload.
+	// Changes to the source are reported rather than overwritten.
 	if err := os.WriteFile(libHook, []byte("local edit"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1692,15 +1614,18 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if status := managedSkillLibraryStatus("spec-ready"); status != "stale" {
 		t.Fatalf("edited spec-ready library status = %s, want stale", status)
 	}
-	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
-		t.Fatal(err)
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err == nil {
+		t.Fatal("sync should report the changed source")
 	}
 	data, _ = os.ReadFile(libHook)
-	if string(data) != string(embedded["pre-invoke.py"]) {
-		t.Fatal("plain global sync did not repair the spec-ready library copy")
+	if string(data) != "local edit" {
+		t.Fatal("global sync overwrote an unverified source")
 	}
-	if _, err := os.Lstat(extra); !os.IsNotExist(err) {
-		t.Fatal("plain global sync did not remove a file absent from the embedded payload")
+	if err := os.RemoveAll(librarySkillDir("spec-ready")); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
 	}
 
 	// Copy fallback installs are exact generated mirrors too: payload files
@@ -1763,7 +1688,7 @@ func TestManagedSkillsIgnoreRedundantSkillsEntries(t *testing.T) {
 }
 
 // FEAT-070: default spec-ready installs are global-only. Obsolete generated
-// repo-target copies migrate away, while .spec/skills/spec-ready remains an
+// repo-target copies of unknown ownership stay intact, while .spec/skills/spec-ready is an
 // explicit repo override.
 func TestSpecReadyRepoMigrationAndOverride(t *testing.T) {
 	st := setupRepo(t)
@@ -1780,8 +1705,12 @@ func TestSpecReadyRepoMigrationAndOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, target := range []string{".devin/skills", ".agents/skills"} {
-		if _, err := os.Lstat(filepath.Join(st.Root, target, "spec-ready")); !os.IsNotExist(err) {
-			t.Fatalf("obsolete repo spec-ready install survives in %s", target)
+		dst := filepath.Join(st.Root, target, "spec-ready")
+		if data, _ := os.ReadFile(filepath.Join(dst, "SKILL.md")); string(data) != "written by an older binary" {
+			t.Fatalf("ambiguous repo spec-ready install not preserved in %s", target)
+		}
+		if err := os.RemoveAll(dst); err != nil {
+			t.Fatal(err)
 		}
 	}
 
@@ -1804,7 +1733,7 @@ func TestSpecReadyRepoMigrationAndOverride(t *testing.T) {
 func TestSpecReadyImplicitGlobalEnablement(t *testing.T) {
 	st := setupRepo(t)
 	cfg := loadConfig(st.Root)
-	if contains(cfg.Skills, "spec-ready") {
+	if contains(configFileSkills(repoConfigPath(st.Root)), "spec-ready") {
 		t.Fatal("spec-ready should not be added to repo skills:")
 	}
 	src := resolveSkill(st, cfg, "spec-ready")

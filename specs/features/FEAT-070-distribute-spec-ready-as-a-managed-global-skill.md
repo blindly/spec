@@ -50,23 +50,24 @@ Addresses: REQ-016, REQ-017
 ## Design
 
 Embed complete skill directory payloads for `spec` and `spec-ready` in the
-binary rather than embedding only `skills/spec/SKILL.md`. Global sync writes
-or replaces each managed physical library copy with the complete embedded
-payload, including removing payload files that no longer exist upstream;
-direct library edits remain managed modifications that sync overwrites.
+binary rather than embedding only `skills/spec/SKILL.md`. Global sync seeds
+missing library sources and updates verified older sources with the complete
+embedded payload, including removing payload files absent upstream. It
+preserves unverified or newer content (FEAT-077).
 Update propagation continues to run global sync through the new binary.
 
 Generalize the managed-global skill rules currently specific to `spec` so
 they apply to both names. At repo scope, resolution is repo fork → physical
 library copy → embedded fallback. Global resolution is physical library copy
 → embedded fallback. Repo sync does not install the default global copies
-into repository agent skill targets and removes obsolete generated installs
-when no repo fork exists. Global sync installs both managed skills into
+into repository agent skill targets and removes obsolete installs only
+when ownership can be established (FEAT-077). Global sync installs both managed skills into
 user-level agent skill targets, normally as symlinks to their library copies.
 
-`spec-ready` is not added to `skills:` and cannot be detached through the
-ordinary library enablement commands. Redundant hand-written `skills:` entries
-for managed operational skills are inert: they do not alter install scope.
+`spec-ready` cannot be detached through ordinary library enablement commands.
+Compatible global sync records an explicit global `skills:` entry to protect
+active installs from older pruning (FEAT-077). Repo `skills:` entries for
+managed operational skills are inert; they do not alter install scope.
 `spec skill library` and status output identify it as globally enabled in the
 same way as `spec`.
 
@@ -91,7 +92,7 @@ to run `spec sync --global`.
 
 - [x] Embedded payloads include every file under `skills/spec/` and
       `skills/spec-ready/`, including `spec-ready/pre-invoke.py`.
-- [x] Global sync seeds missing library copies and replaces differing managed
+- [x] Global sync seeds missing library copies and refreshes verified older managed
       copies for both `spec` and `spec-ready` without requiring `--force`.
 - [x] `spec-ready` resolves as a library skill once seeded, appears as
       globally enabled, and installs only into user-level agent skill dirs.
