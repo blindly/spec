@@ -55,8 +55,10 @@ Addresses: REQ-013
   - bug fixes, investigations, refactors, migrations, and chores lean task
     unless decision or new-behavior wording takes precedence
   - otherwise, no suggestion
-- **Typed specs:** no change. Refine still only warns on a mismatch and
-  never changes the type.
+- **Typed specs:** a type suggestion still only warns on a mismatch and
+  never changes the type. For an eligible feature, the optional type line
+  goes before the final `SPEC-COVERS:` line if both are emitted (FEAT-078).
+  Both machine lines are stripped before saving the body.
 
 ## Acceptance Criteria
 
@@ -67,5 +69,5 @@ Addresses: REQ-013
 - [x] A missing or invalid suggestion prints "no type suggestion from agent" and keeps any previous suggestion
 - [x] On a terminal and in non-interactive use, refine prints the separate promote command without prompting or promoting
 - [x] With no agent, refine on an idea records a heuristic suggestion and leaves the body unchanged
-- [x] Refining a typed spec behaves exactly as before
+- [x] Refining a typed spec warns about a suggested type without changing its type
 - [x] Tests cover each case with fake agents

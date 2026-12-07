@@ -29,6 +29,14 @@ work, say so in the task's Spec Impact. If a task changes behavior, create
 or update the relevant PROJ/FEAT spec in the same change. Implemented tasks
 remain searchable execution history and can be archived without force.
 
+If `spec-ready` is enabled, a feature needs nonempty `covers:` frontmatter
+before apply. List the repository-relative paths you expect to change,
+including direct tests and relevant docs or templates. `spec refine <id>` can
+add those paths before implementation; you can also edit `covers:` yourself.
+The estimate can include files that don't exist yet. Apply can add changed
+implementation files later, and routine refinement leaves implemented
+coverage alone.
+
 ## Commands
 
 | Command | Description |
@@ -56,7 +64,7 @@ remain searchable execution history and can be archived without force.
 | `spec graph [--mermaid]` | Dependency graph from `depends_on` frontmatter |
 | `spec trace` | Requirements traceability matrix (REQ → features) |
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
-| `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and prints the separate promotion command; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
+| `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. Before feature implementation, it can add expected paths to `covers:`. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and prints the separate promotion command; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
 | `spec accept <id>…` | Mark specs `accepted` — the human approval that lets bare `spec apply` (no ids) run them; refuses specs with unresolved template placeholders |
 | `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Configured `pre_apply_skills:` hooks run once before execution prompts are built; `--print` outputs prompts without running hooks. Named project, feature, and task ids may be accepted or proposed; targets with unresolved template placeholders are refused unless `--force`, and the implicit sweep skips them with a warning. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |

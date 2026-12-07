@@ -1,8 +1,8 @@
 ---
-covers: [agent.go, commands.go, templates.go, refine_idea_test.go, spec_test.go, driftcmd.go, help.go, README.md]
+covers: [agent.go, commands.go, templates.go, refine_idea_test.go, spec_test.go, driftcmd.go, help.go, README.md, refine_coverage.go, refine_coverage_test.go]
 created: 2026-12-07
 id: FEAT-078
-status: draft
+status: implemented
 title: coverage-aware feature refinement
 type: feature
 ---
@@ -70,7 +70,7 @@ Addresses: REQ-012
 ### Agent output contract
 
 Keep the existing body-only output, then permit one final machine line
-after the body:
+after the body and any `SPEC-TYPE-SUGGESTION:` line:
 
 ```text
 SPEC-COVERS: agent.go, commands.go, spec_test.go
@@ -120,10 +120,10 @@ added.
 
 ### Scope by status
 
-Coverage refinement applies automatically only while a feature is in a
-configured pre-implementation status, with `implemented` as the terminal
-living-spec boundary. These statuses are exactly where expected
-implementation coverage is useful and where apply is gated.
+Coverage refinement applies to live features in active statuses before
+`implemented` in the configured lifecycle order. If `implemented` isn't
+listed, all configured active statuses qualify. Archived, deprecated,
+rejected, and configured done statuses don't qualify.
 
 For `implemented` features, refinement ignores coverage proposals and does
 not change `covers:`. Implemented coverage is living evidence about the
@@ -149,28 +149,28 @@ coverage. Neither path removes entries automatically.
 
 ## Acceptance Criteria
 
-- [ ] Feature refinement accepts a final machine-readable coverage proposal
+- [x] Feature refinement accepts a final machine-readable coverage proposal
   without leaving that line in the markdown body.
-- [ ] Valid proposed entries are union-merged into `covers:` with existing
+- [x] Valid proposed entries are union-merged into `covers:` with existing
   entries preserved in order and duplicates suppressed after normalization.
-- [ ] Absolute paths, parent traversal, empty entries, control characters,
+- [x] Absolute paths, parent traversal, empty entries, control characters,
   and malformed proposals are rejected with a warning while valid body
   refinement still succeeds.
-- [ ] A pre-implementation feature with no prior coverage records a
+- [x] A pre-implementation feature with no prior coverage records a
   plausible agent-proposed implementation surface; if the agent omits or
   cannot produce one, refinement warns that the pre-apply gate will still
   block apply.
-- [ ] Refinement of an implemented feature ignores coverage proposals and
+- [x] Refinement of an implemented feature ignores coverage proposals and
   leaves `covers:` unchanged.
-- [ ] Repository context includes a bounded implementation-file inventory
+- [x] Repository context includes a bounded implementation-file inventory
   sufficient for agents to use real path spellings without relying only on
   speculation.
-- [ ] Existing type-suggestion parsing, body rewriting, frontmatter
+- [x] Existing type-suggestion parsing, body rewriting, frontmatter
   preservation, and non-feature refinement behavior remain unchanged.
-- [ ] Tests cover parse success, malformed input, path normalization,
+- [x] Tests cover parse success, malformed input, path normalization,
   union semantics, missing proposals, implemented-feature immutability,
   and full `spec refine` behavior with a fake agent.
-- [ ] Feature creation guidance, user docs/help, FEAT-012, and any
+- [x] Feature creation guidance, user docs/help, FEAT-012, and any
   refinement-related living specs are updated in the same change.
 
 ## Deferred / known edges

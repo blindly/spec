@@ -40,6 +40,11 @@ Addresses: REQ-014
 - Frontmatter `covers: [path, ...]`, relative to the repo root. An entry
   ending in `/` matches a directory; entries with `*`, `?`, or `[` are globs;
   anything else is an exact path.
+- **Estimated by `spec refine` (FEAT-078):** before implementation, a
+  feature's `covers` may start as the expected implementation surface,
+  including direct tests, docs, templates, and planned new files. Refine
+  only appends new paths and never changes coverage on implemented features.
+  Coverage describes scope, not files that drifted or changed recently.
 - **Recorded by `spec apply`:** spec snapshots the working tree (HEAD plus a
   hash of each dirty file) before the agent runs and diffs it afterwards. Code
   files the agent changed are merged into the applied spec's `covers` when

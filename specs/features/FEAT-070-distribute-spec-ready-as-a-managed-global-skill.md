@@ -73,11 +73,12 @@ same way as `spec`.
 The gate itself remains deterministic and read-only. For each apply target it
 requires a live, unarchived spec with no unresolved template placeholder
 lines. Feature targets need checkbox acceptance criteria and a nonempty
-`covers:` declaration; task targets need Spec Impact content. When those
-target checks pass, the hook runs `spec validate`, preferring an executable
-`spec` at the repository root and otherwise using PATH. It creates or modifies
-no files, and its Python hook is installed executable so it can be invoked
-directly as well as through a Python interpreter.
+`covers:` declaration; task targets need Spec Impact content. Authors can
+add expected feature paths by hand or through `spec refine` (FEAT-078).
+When those target checks pass, the hook runs `spec validate`, preferring an
+executable `spec` at the repository root and otherwise using PATH. It creates
+or modifies no files, and its Python hook is installed executable so it can
+be invoked directly as well as through a Python interpreter.
 
 The product source of the hook moves from this repository's
 `.spec/skills/spec-ready/` to `skills/spec-ready/`. This repository removes

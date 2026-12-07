@@ -230,6 +230,9 @@ func cmdNewWithKind(out, errOut io.Writer, specType, title, kind string) error {
 		return err
 	}
 	fmt.Fprintln(out, "Created", s.Path)
+	if specType == "feature" {
+		fmt.Fprintf(out, "Before apply with spec-ready, use spec refine %s or add covers: paths for the expected implementation surface.\n", s.ID())
+	}
 	return nil
 }
 
@@ -398,11 +401,23 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 	if ag == nil {
 		return fmt.Errorf("refine requires an LLM agent (none configured; set agent/agent_cmd in .spec/config.yml)")
 	}
-	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, s.Type(), repoContext(st, 50))
+	withCoverage := refinesCoverage(cfg, *s)
+	repo := repoContext(st, 50)
+	coverageRules := ""
+	if withCoverage {
+		repo += refineFileInventory(st.Root)
+		coverageRules = coverageRefineInstructions
+	}
+	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, s.Type(), coverageRules, repo)
 	fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.name)
 	output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return err
+	}
+	var proposed []string
+	var proposalErr error
+	if s.Type() == "feature" {
+		output, proposed, proposalErr = extractCoverageProposal(output)
 	}
 	output, suggested, reason := extractTypeSuggestion(output, s.Type())
 	body := bodyFromAgentOutput(output)
@@ -410,10 +425,21 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		dumpAgentOutput(errOut, output)
 		return fmt.Errorf("agent returned no markdown body — spec left unchanged")
 	}
+	if withCoverage && len(proposed) > 0 {
+		s.Meta["covers"] = mergeRefineCovers(s.Field("covers"), proposed)
+	}
 	if err := writeFileAtomic(s.Path, []byte(dumpFrontmatter(s.Meta, body)), 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintln(out, "Refined", s.Path, "via", ag.name)
+	if withCoverage {
+		if proposalErr != nil {
+			fmt.Fprintf(errOut, "warning: %s ignored malformed SPEC-COVERS proposal: %v\n", s.ID(), proposalErr)
+		}
+		if len(s.Field("covers")) == 0 {
+			fmt.Fprintf(errOut, "warning: %s still has no coverage; the spec-ready gate, when enabled, will block apply until covers: lists the expected implementation paths\n", s.ID())
+		}
+	}
 	if suggested != "" {
 		fmt.Fprintf(errOut, "warning: %s may be the wrong type (is %s, agent suggests %s)", s.ID(), s.Type(), suggested)
 		if reason != "" {

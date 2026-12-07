@@ -60,6 +60,9 @@ Addresses: REQ-004
   spec-managed objects into a "… and N more objects" line. Public facts appear inline and
   secret fact keys appear with a retrieval hint. The secret fact file
   supplies keys only to prompt context.
+- Eligible feature refinement appends a deterministic, shallow inventory of
+  up to 36 path names (FEAT-078), with separate quotas for source, tests,
+  docs, and skills/templates. It does not read file contents for this list.
 
 Bootstrap analysis uses the design agent configuration (FEAT-068).
 

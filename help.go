@@ -324,6 +324,9 @@ var commandDocs = []commandDoc{
   investigation. Record Spec Impact before working. If a task changes
   behavior, include a project or feature spec update in the same change.
   Feature specs cite project requirement IDs on their Addresses: line.
+  With the spec-ready gate enabled, add covers: with repository-relative
+  paths for the expected implementation surface before apply. Run spec refine
+  <id> to have the design agent propose paths, or add them yourself.
 
   Run the creation command directly. It generates the ID, path, and YAML
   frontmatter and uses the built-in template by default. An existing
@@ -355,7 +358,12 @@ var commandDocs = []commandDoc{
 	{"view", `  spec view [--cmd CMD] <id>...       Print specs (or use an external viewer)`},
 	{"edit", `  spec edit <id>                     Open a spec in your editor`},
 	{"refine", `  spec refine <id> [--force]         LLM agent improves an existing spec; for ideas, also
-                                       suggests a type (--force: discarded ideas)`},
+                                       suggests a type (--force: discarded ideas)
+
+  For a feature before implementation, refine can add the expected
+  implementation paths to covers: without removing existing entries. It warns
+  if coverage is still missing for the spec-ready gate. Refining an
+  implemented feature does not change its coverage.`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
                                        bare 'spec apply' (no ids) run them; refuses specs
                                        with unresolved template placeholders`},

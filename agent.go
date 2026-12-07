@@ -661,13 +661,14 @@ Current body:
 Rules:
 - Improve clarity and completeness; keep every existing "## Section" heading.
 - Do not invent new REQ ids; only reference existing ones.
-- Output ONLY the improved markdown body, no frontmatter.
+- Output the improved markdown body, no frontmatter or commentary; only the
+  machine lines described below may follow the body.
 - For a task, clarify the plan, acceptance criteria, and intended Spec Impact.
 - Keep it a %s object. If the content clearly belongs to a different type
   (project: whole system + REQ ids; feature: behavior to build with checkable
   acceptance criteria; task: executable work with explicit spec impact; adr: a decision with rejected alternatives), add one
-  final line, after the body:
+  line after the body:
   SPEC-TYPE-SUGGESTION: <project|feature|task|adr>: <one-sentence reason>
-  Omit that line when the type fits.
+  Omit that line when the type fits.%s
 
 %s`
