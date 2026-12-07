@@ -451,6 +451,9 @@ var commandDocs = []commandDoc{
 	{"config", `  spec config                        Show effective configuration
   spec config init [global|repo] [--force]   Write config template (--force regenerates)
   spec config edit [global|repo]     Open config file in $EDITOR (or editor: key)
+  spec config set <path> <value> [global|repo]
+                                       Write agents.GROUP.model/effort in the
+                                       structured agents block (repo default)
   spec config keys                   List all supported config keys (scope + description)
   spec config suggest [--apply]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,

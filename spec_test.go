@@ -1107,3 +1107,108 @@ func TestSpecAccept(t *testing.T) {
 		t.Fatalf("already-accepted should be a no-op note: %v\n%s", err, out.String())
 	}
 }
+
+func TestStructuredConfigSetWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yml")
+	if err := setStructuredAgentConfigValue(path, "agents.implementation.model", "gpt-6.2-sol"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	want := "agents:\n  implementation:\n    model: gpt-6.2-sol\n"
+	if string(got) != want {
+		t.Fatalf("new block:\n%s", got)
+	}
+
+	original := `# head
+agents:
+  design:
+    # keep me
+    effort: medium # trailing
+  implementation:
+    timeout: 30
+web_port: 8080
+`
+	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.design.effort", "high"); err != nil {
+		t.Fatal(err)
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.implementation.model", "gpt-6.2-sol"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(path)
+	text := string(got)
+	for _, part := range []string{"# head", "# keep me", "effort: high # trailing", "timeout: 30", "model: gpt-6.2-sol", "web_port: 8080"} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("missing %q:\n%s", part, text)
+		}
+	}
+	if strings.Contains(text, "effort: medium") {
+		t.Fatalf("old value remained:\n%s", text)
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.design.effort", "not valid"); err == nil {
+		t.Fatal("whitespace value accepted")
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.design.cmd", "x"); err == nil {
+		t.Fatal("unsupported field accepted")
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.design.effort", "null"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(path)
+	if !strings.Contains(string(got), "effort: null") {
+		t.Fatalf("null reset not written:\n%s", got)
+	}
+	malformed := "agents:\n  review:\n    model: bad\n"
+	if err := os.WriteFile(path, []byte(malformed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := setStructuredAgentConfigValue(path, "agents.design.model", "gpt"); err == nil {
+		t.Fatal("malformed structured config accepted")
+	}
+	got, _ = os.ReadFile(path)
+	if string(got) != malformed {
+		t.Fatalf("malformed file modified:\n%s", got)
+	}
+}
+
+func TestCmdConfigSetTargets(t *testing.T) {
+	st := setupRepo(t)
+	var out bytes.Buffer
+	if err := cmdConfig(&out, io.Discard, []string{"set", "agents.design.model", "gpt-6.1-terra"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml"))
+	if !strings.Contains(string(data), "model: gpt-6.1-terra") {
+		t.Fatalf("repo target not written:\n%s", data)
+	}
+	if err := cmdConfig(&out, io.Discard, []string{"set", "agents.base.effort", "low", "global"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(globalConfigPath())
+	if !strings.Contains(string(data), "effort: low") {
+		t.Fatalf("global target not written:\n%s", data)
+	}
+}
+
+func TestCheckWarnsForUnknownFreehandModel(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake freehand")
+	}
+	bin := quietPATH(t)
+	writeFakeFreehandModels(t, bin)
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", `agent: freehand
+agents:
+  implementation:
+    model: typo-model
+`)
+	var out bytes.Buffer
+	if err := cmdCheckScoped(&out, io.Discard, checkRepo); err != nil {
+		t.Fatalf("unknown catalog model should warn, not fail: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "agents.implementation.model") || !strings.Contains(out.String(), "typo-model") {
+		t.Fatalf("missing catalog warning:\n%s", out.String())
+	}
+}

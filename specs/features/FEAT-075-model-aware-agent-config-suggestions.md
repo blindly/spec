@@ -195,6 +195,6 @@ safe representation for them.
 - Automatic ranking of models by cost, quality, speed, or provider is out
   of scope; local catalogs may not carry enough trustworthy metadata.
 - Comment-preserving edits to existing structured `agents:` blocks remain
-  deferred.
+  deferred except for FEAT-076's narrow model/effort writer.
 - Interactive selection of model/effort preferences is out of scope for
   this feature.

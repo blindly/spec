@@ -332,6 +332,177 @@ func normalizeStructuredAgentSettings(path string, res *configParseResult) {
 	}
 }
 
+func parseStructuredSetPath(key string) (string, string, error) {
+	parts := strings.Split(key, ".")
+	if len(parts) != 3 || parts[0] != "agents" || !structuredAgentGroups[parts[1]] || (parts[2] != "model" && parts[2] != "effort") {
+		return "", "", fmt.Errorf("unsupported structured config path %q (want agents.<base|design|implementation>.<model|effort>)", key)
+	}
+	return parts[1], parts[2], nil
+}
+
+func validStructuredSetValue(value string) bool {
+	if value == "null" || value == "~" {
+		return true
+	}
+	if value == "" {
+		return false
+	}
+	for _, r := range value {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-/", r) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func leadingWhitespace(line string) string {
+	for i, r := range line {
+		if r != ' ' && r != '\t' {
+			return line[:i]
+		}
+	}
+	return line
+}
+
+func insertConfigLines(lines []string, at int, additions ...string) []string {
+	out := make([]string, 0, len(lines)+len(additions))
+	out = append(out, lines[:at]...)
+	out = append(out, additions...)
+	out = append(out, lines[at:]...)
+	return out
+}
+
+// setStructuredAgentConfigValue performs the narrow FEAT-076 structured
+// scalar write. It edits lines in place rather than round-tripping YAML.
+func setStructuredAgentConfigValue(path, key, value string) error {
+	group, field, err := parseStructuredSetPath(key)
+	if err != nil {
+		return err
+	}
+	if !validStructuredSetValue(value) {
+		return fmt.Errorf("invalid %s value %q: use a token containing only letters, digits, '.', '_', '-', '/', or null", key, value)
+	}
+	parsed := parseConfigDocument(path)
+	if len(parsed.issues) != 0 {
+		return fmt.Errorf("refusing to edit malformed structured config: %w", parsed.issues[0])
+	}
+	data, _ := os.ReadFile(path)
+	text := string(data)
+	lines := []string{}
+	if text != "" {
+		lines = strings.Split(text, "\n")
+	}
+	insertionEnd := len(lines)
+	if insertionEnd > 0 && lines[insertionEnd-1] == "" {
+		insertionEnd--
+	}
+
+	agentsIdx, end := -1, insertionEnd
+	for i := 0; i < insertionEnd; i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indent, _ := configIndent(lines[i])
+		k, _, ok := splitConfigLine(trimmed)
+		if indent == 0 && ok && k == "agents" {
+			agentsIdx = i
+			break
+		}
+	}
+	if agentsIdx == -1 {
+		var additions []string
+		if insertionEnd > 0 {
+			additions = append(additions, "")
+		}
+		additions = append(additions, "agents:", "  "+group+":", "    "+field+": "+value)
+		lines = insertConfigLines(lines, insertionEnd, additions...)
+	} else {
+		for j := agentsIdx + 1; j < insertionEnd; j++ {
+			trimmed := strings.TrimSpace(lines[j])
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			indent, _ := configIndent(lines[j])
+			if indent == 0 {
+				end = j
+				break
+			}
+		}
+		groupIndent, groupIdx := "", -1
+		for i := agentsIdx + 1; i < end; i++ {
+			trimmed := strings.TrimSpace(lines[i])
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			k, v, ok := splitConfigLine(trimmed)
+			if !ok || v != "" || !structuredAgentGroups[k] {
+				continue
+			}
+			if groupIndent == "" {
+				groupIndent = leadingWhitespace(lines[i])
+			}
+			if k == group {
+				groupIdx = i
+				break
+			}
+		}
+		if groupIndent == "" {
+			groupIndent = "  "
+		}
+		defaultLeafIndent := groupIndent + "  "
+		leafIndent := ""
+		if groupIdx == -1 {
+			leafIndent = defaultLeafIndent
+			lines = insertConfigLines(lines, end, groupIndent+group+":", leafIndent+field+": "+value)
+		} else {
+			groupEnd, fieldIdx := end, -1
+			for i := groupIdx + 1; i < end; i++ {
+				trimmed := strings.TrimSpace(lines[i])
+				if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+					continue
+				}
+				indent, _ := configIndent(lines[i])
+				if indent <= len(groupIndent) {
+					groupEnd = i
+					break
+				}
+				if leafIndent == "" {
+					leafIndent = leadingWhitespace(lines[i])
+				}
+				k, _, ok := splitConfigLine(trimmed)
+				if ok && k == field {
+					fieldIdx = i
+					break
+				}
+			}
+			if fieldIdx >= 0 {
+				line := lines[fieldIdx]
+				colon := strings.Index(line, ":")
+				suffix := ""
+				if colon >= 0 {
+					rest := line[colon+1:]
+					if ci := strings.Index(rest, " #"); ci >= 0 {
+						suffix = rest[ci:]
+					}
+				}
+				lines[fieldIdx] = leadingWhitespace(line) + field + ": " + value + suffix
+			} else {
+				if leafIndent == "" {
+					leafIndent = defaultLeafIndent
+				}
+				lines = insertConfigLines(lines, groupEnd, leafIndent+field+": "+value)
+			}
+		}
+	}
+	out := strings.Join(lines, "\n")
+	if text == "" || strings.HasSuffix(text, "\n") {
+		out += "\n"
+	}
+	return os.WriteFile(path, []byte(out), 0o644)
+}
+
 // unquote strips one matching pair of outer quotes, keeping inner quotes
 // (e.g. agent_cmd: "mycli --model 'gpt 5' {prompt}") intact.
 func unquote(v string) string {

@@ -351,6 +351,43 @@ func cmdCheckArgs(out, errOut io.Writer, args []string) error {
 	return cmdCheckScoped(out, errOut, scope)
 }
 
+func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
+	type use struct {
+		key, model string
+		setting    agentSetting
+	}
+	byHarness := map[string][]use{}
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+		settings, err := cfg.agentSettings(class)
+		if err != nil || settings.model == "" || settings.name == "" || settings.name == "none" {
+			continue
+		}
+		if scope == checkGlobal && settings.modelSetting.path != globalConfigPath() {
+			continue
+		}
+		key := "agents." + structuredClassName(class) + ".model"
+		byHarness[settings.name] = append(byHarness[settings.name], use{key, settings.model, settings.modelSetting})
+	}
+	for harness, uses := range byHarness {
+		models, err := discoverAdapterModels(harness)
+		if len(models) == 0 {
+			if err != nil {
+				fmt.Fprintf(out, "WARN  %s model catalog unavailable: %v\n", harness, err)
+			}
+			continue
+		}
+		known := map[string]bool{}
+		for _, model := range models {
+			known[model] = true
+		}
+		for _, use := range uses {
+			if !known[use.model] {
+				fmt.Fprintf(out, "WARN  %s: %q not in local %s model catalog (%s)\n", use.key, use.model, harness, use.setting.source())
+			}
+		}
+	}
+}
+
 func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	st, err := mustStore()
 	if err != nil {
@@ -365,6 +402,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 		fmt.Fprintf(out, "FAIL  %s\n", issue.Error())
 		problems++
 	}
+	checkAgentModelCatalogs(checkCfg, scope, out)
 	if scope != checkGlobal {
 		problems += checkFacts(st, out)
 		// template placeholders (FEAT-064): warn, never fail
