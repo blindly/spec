@@ -357,7 +357,7 @@ func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
 		setting    agentSetting
 	}
 	byHarness := map[string][]use{}
-	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
 		settings, err := cfg.agentSettings(class)
 		if err != nil || settings.model == "" || !adapterModelCatalogs[settings.name].local {
 			continue

@@ -254,6 +254,7 @@ spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
 spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
 spec drift [--review]             # specs whose covered code changed since they were updated
+spec review [--staged|--base <ref>] [id...]   # advisory agent code review grounded in specs + patterns
 spec covers [--infer]             # files each spec covers (infer from git history)
 spec verified <id>                # mark a spec checked and accurate
 spec skill      # enabled skills (source + status + description) then the
@@ -429,6 +430,15 @@ var commandDocs = []commandDoc{
                                        without writing files. It ignores unrelated local skills`},
 	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update`},
+	{"review", `  spec review [--staged|--base <ref>] [id...]   Advisory agent review of working-tree changes,
+                                       grounded in the acceptance criteria of the specs those
+                                       changes implement or affect plus .spec/patterns/ conventions.
+                                       With no id, relevant specs are inferred from covers: overlap
+                                       (a hint, not a promise — uncovered changes are reported).
+                                       --staged reviews the index; --base <ref> reviews <ref>...HEAD.
+                                       Exit codes: 0 clean, 1 findings, 2 operational failure.
+                                       Uses the review agent class (review_agent/review_agent_cmd,
+                                       agents.review.*), falling back to the base agent`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},
 	{"verified", `  spec verified <id>...              Mark specs as checked and accurate (clears drift until code changes)`},
 	{"skill", `  spec skill                           List enabled skills (source + status + description)
@@ -534,7 +544,7 @@ Optional nested agents input (legacy flat keys above remain valid):
     implementation:
       model: gpt-6.2-sol
       effort: high
-Groups: base, design, implementation. Fields: harness, cmd, env, timeout,
+Groups: base, design, implementation, review. Fields: harness, cmd, env, timeout,
 model, effort. Claude and Freehand accept model/effort; Codex and Devin
 accept model only.
 

@@ -12,6 +12,7 @@ const (
 	baseAgent           agentClass = ""
 	designAgent         agentClass = "design"
 	implementationAgent agentClass = "implementation"
+	reviewAgent         agentClass = "review"
 	defaultAgentTimeout            = 3600
 )
 

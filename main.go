@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -65,6 +66,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"accept":    func(a []string, o, e io.Writer) error { return cmdAccept(o, e, a) },
 	"done":      func(a []string, o, e io.Writer) error { return cmdDone(o, e, a) },
 	"drift":     func(a []string, o, e io.Writer) error { return cmdDrift(os.Stdin, o, e, a) },
+	"review":    func(a []string, o, e io.Writer) error { return cmdReview(os.Stdin, o, e, a) },
 	"covers":    func(a []string, o, e io.Writer) error { return cmdCovers(o, a) },
 	"verified":  func(a []string, o, e io.Writer) error { return cmdVerified(o, a) },
 	"skill":     func(a []string, o, e io.Writer) error { return cmdSkill(o, e, a) },
@@ -273,6 +275,13 @@ func run(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	if err := fn(args[1:], out, errOut); err != nil {
+		var ec *exitCodeError
+		if errors.As(err, &ec) {
+			if ec.err != nil {
+				fmt.Fprintln(errOut, "error:", ec.err)
+			}
+			return ec.code
+		}
 		fmt.Fprintln(errOut, "error:", err)
 		return 1
 	}

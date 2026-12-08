@@ -38,6 +38,7 @@ var completionTable = map[string]cmdComp{
 	"apply": {flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
 	"drift":    {flags: []string{"--review", "--yes"}, args: []string{"spec-id"}},
+	"review":   {flags: []string{"--staged", "--base"}, args: []string{"spec-id"}},
 	"covers":   {flags: []string{"--infer"}, args: []string{"spec-id"}},
 	"verified": {args: []string{"spec-id"}},
 	"import":   {args: []string{"file"}},

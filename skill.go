@@ -783,7 +783,10 @@ func joinTarget(root, target, name string) string {
 
 // skillStatusLine describes one resolved skill across the target dirs.
 // scope is "repo" or "global" for skills: entries — which level enabled them.
-func skillStatusLine(st Store, cfg Config, targets []string, name, scope string, width int, globalScope bool) (string, bool) {
+// The boolean results report whether the skill is usable and whether any
+// actionable target state (relink/stale/missing) was shown. Matching copies
+// are valid fallback installs, so they render as current in this summary.
+func skillStatusLine(st Store, cfg Config, targets []string, name, scope string, width int, globalScope bool) (string, bool, bool) {
 	src := resolveSkill(st, cfg, name)
 	if globalScope {
 		src = resolveGlobalSkill(name)
@@ -803,10 +806,11 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 	if src.kind != "" {
 		srcFiles, _ = skillFilesForSource(src)
 	}
-	// One status: "current" when every target matches the source — else only
-	// the non-current targets are named (target:status). Orphans name where
-	// the leftover install still sits.
+	// One status: "current" when every target matches the source, including
+	// exact copy fallbacks — otherwise only actionable targets are named
+	// (target:status). Orphans name where the leftover install still sits.
 	var status string
+	targetProblems := false
 	if src.kind == "" {
 		ok = false
 		var present []string
@@ -823,11 +827,10 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 		var states []string
 		for _, t := range targets {
 			dst := joinTarget(st.Root, t, name)
-			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" {
+			if s := skillInstallStatus(st.Root, dst, src, srcFiles); s != "current" && s != "copied" {
 				states = append(states, t+":"+s)
-				if s != "copied" {
-					ok = false
-				}
+				ok = false
+				targetProblems = true
 			}
 		}
 		status = "current"
@@ -841,7 +844,7 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 			line += "  " + desc
 		}
 	}
-	return line, ok
+	return line, ok, targetProblems
 }
 
 // checkSkillInstalls audits the resolved skill set's installs for
@@ -1171,6 +1174,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		avail := availableSkills(st, cfg)
 		w := colWidth(append(append([]string{}, names...), avail...)...)
 		fmt.Fprintln(out, "enabled")
+		showInstallLegend := false
 		for _, name := range names {
 			scope := ""
 			globalScope := skillUsesGlobalTargets(st, repoSet, globalSet, name)
@@ -1188,10 +1192,13 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 			if globalScope {
 				rowTargets = skillGlobalTargets()
 			}
-			line, ok := skillStatusLine(st, cfg, rowTargets, name, scope, w, globalScope)
+			line, ok, targetProblems := skillStatusLine(st, cfg, rowTargets, name, scope, w, globalScope)
 			fmt.Fprintln(out, "  "+line)
 			if !ok {
 				bad++
+			}
+			if targetProblems {
+				showInstallLegend = true
 			}
 		}
 		for _, n := range unknownSkillAgents(cfg) {
@@ -1211,8 +1218,9 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		if len(avail) > 0 {
 			fmt.Fprintf(out, "\n%d more in the library — 'spec skill library'\n", len(avail))
 		}
-		fmt.Fprintln(out, "\ninstall state vs source — current: matches · copied: matching copy (valid fallback; sync links it when possible) ·")
-		fmt.Fprintln(out, "relink: link to the wrong source · stale: differs · missing: absent — 'spec sync' repairs")
+		if showInstallLegend {
+			fmt.Fprintln(out, "\ninstall state vs source — relink: wrong source · stale: differs · missing: absent — 'spec sync' repairs")
+		}
 		linted := map[string]bool{}
 		for _, name := range names {
 			if src := resolveSkill(st, cfg, name); src.dir != "" && !linted[src.dir] {

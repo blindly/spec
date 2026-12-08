@@ -77,6 +77,7 @@ coverage alone.
 | `spec remind [list\|add <title> --every <period> [--spec <id>]\|done <id>\|remove <id>]` | Track recurring obligations in `.spec/reminders.yml` (`--every`: `7d`, `30d`, … or `weekly`/`monthly`/`quarterly`/`yearly`); `spec status`/`spec check` and agent prompts surface due items |
 | `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks, drift, and unresolved template placeholders in non-draft specs; scope to repository state or user-level skills when needed |
 | `spec drift [--review [--yes]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation. Needs git |
+| `spec review [--staged\|--base <ref>] [id…]` | Advisory agent code review of working-tree changes (`--staged`: the index; `--base <ref>`: `<ref>...HEAD`), grounded in the acceptance criteria of the specs those changes implement or affect plus `.spec/patterns/` conventions. With no ids, relevant specs are inferred from `covers:` overlap — a hint, not a promise; uncovered changes are reported. Findings cite severity, file:line, and the grounded reference. Exit codes: 0 clean, 1 findings, 2 operational failure. Uses the `review` agent class, falling back to the base agent; never runs in commit, push, or verify flows automatically |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec. `spec apply` records covers automatically |
 | `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec`, `spec-ready`, and `patterns` skills), plus `local` dirs spec didn't install |
 | `spec skill library` | The vault — every library entry with its enablement (`enabled (repo|global)` / `not enabled`); nothing there is harness-visible until `use` installs it |
@@ -235,7 +236,7 @@ agents:
     effort: high
 ```
 
-Groups are `base`, `design`, and `implementation`; fields are `harness`,
+Groups are `base`, `design`, `implementation`, and `review`; fields are `harness`,
 `cmd`, `env`, `timeout`, `model`, and `effort`. `harness`, `cmd`, `env`,
 and `timeout` follow the same precedence and null-reset rules as their flat
 equivalents. `model` and `effort` fall back from an operation group to

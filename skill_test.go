@@ -332,9 +332,10 @@ func TestSkillAvailableListed(t *testing.T) {
 	if !strings.Contains(got, "1 more in the library") {
 		t.Fatalf("library hint missing:\n%s", got)
 	}
-	// the listing is self-describing: groups, descriptions, legend
-	if !strings.Contains(got, "enabled\n") || !strings.Contains(got, "install state") || !strings.Contains(got, "Spec-driven") {
-		t.Fatalf("missing sections/description/legend:\n%s", got)
+	// the listing is self-describing without noise in healthy installs:
+	// groups and descriptions, but no install-state legend
+	if !strings.Contains(got, "enabled\n") || strings.Contains(got, "install state") || !strings.Contains(got, "Spec-driven") {
+		t.Fatalf("missing sections/description, or unwanted legend:\n%s", got)
 	}
 	// 'spec skill library' is the vault view: entries with enablement
 	out.Reset()
@@ -772,16 +773,43 @@ func TestSkillSyncUpgradesLegacyCopies(t *testing.T) {
 		t.Fatalf("equal copy was not upgraded to a link: %v", err)
 	}
 
-	// A still-copied install is content-current: check may display the
-	// copy form, but must not reject a supported link-fallback install.
+	// A still-copied install is content-current: check accepts the supported
+	// fallback form, while summary output stays quiet about the copy.
 	materializeInstall(t, dst)
 	out.Reset()
 	err := cmdSkill(&out, io.Discard, []string{"check"})
 	if err != nil {
 		t.Fatalf("check should accept a matching copied install: %v", err)
 	}
+	if strings.Contains(out.String(), ":copied") || strings.Contains(out.String(), "install state") {
+		t.Fatalf("copied fallback should not add summary noise, got:\n%s", out.String())
+	}
+	sharedLine := ""
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "shared ") {
+			sharedLine = line
+		}
+	}
+	if !strings.Contains(sharedLine, " current") {
+		t.Fatalf("copied fallback should render as current, got row %q in:\n%s", sharedLine, out.String())
+	}
+
+	// Detailed inspection retains the copy form, and actionable states still
+	// explain the target-status vocabulary.
+	out.Reset()
+	if err := cmdSkill(&out, io.Discard, []string{"diff", "shared"}); err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(out.String(), "copied") {
-		t.Fatalf("want copied status, got:\n%s", out.String())
+		t.Fatalf("diff should retain copied install detail, got:\n%s", out.String())
+	}
+	os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte("hand edit"), 0o644)
+	out.Reset()
+	if err := cmdSkill(&out, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), ".devin/skills:stale") || !strings.Contains(out.String(), "install state") {
+		t.Fatalf("stale install should show target state and legend, got:\n%s", out.String())
 	}
 }
 
@@ -1682,7 +1710,7 @@ func TestManagedSkillsIgnoreRedundantSkillsEntries(t *testing.T) {
 	if !skillUsesGlobalTargets(st, repoSet, map[string]bool{}, "spec-ready") {
 		t.Fatal("redundant skills: entry changed managed spec-ready scope")
 	}
-	line, _ := skillStatusLine(st, loadConfig(st.Root), skillGlobalTargets(), "spec-ready", "global", 10, true)
+	line, _, _ := skillStatusLine(st, loadConfig(st.Root), skillGlobalTargets(), "spec-ready", "global", 10, true)
 	if !strings.Contains(line, "library(global)") {
 		t.Fatalf("redundant skills: entry changed managed spec-ready listing scope: %q", line)
 	}

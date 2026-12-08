@@ -1170,7 +1170,7 @@ web_port: 8080
 	if !strings.Contains(string(got), "effort: null") {
 		t.Fatalf("null reset not written:\n%s", got)
 	}
-	malformed := "agents:\n  review:\n    model: bad\n"
+	malformed := "agents:\n  audit:\n    model: bad\n"
 	if err := os.WriteFile(path, []byte(malformed), 0o644); err != nil {
 		t.Fatal(err)
 	}

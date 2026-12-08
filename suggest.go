@@ -464,7 +464,7 @@ func suggestAgentHarnesses(cfg Config, sugs []suggestion) []string {
 			names = append(names, name)
 		}
 	}
-	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
 		if s, err := cfg.agentSettings(class); err == nil {
 			add(s.name)
 		}
@@ -519,7 +519,7 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 		return
 	}
 	var implementationHarness string
-	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent} {
+	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
 		settings, err := cfg.agentSettings(class)
 		if err != nil {
 			continue

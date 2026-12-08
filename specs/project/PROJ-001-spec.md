@@ -165,6 +165,11 @@ and implement specs. A local web UI provides browsing and editing.
   `.spec/patterns/` as plain markdown. Agents must be able to discover and
   maintain those patterns through a managed operational skill whose static
   description does not require edits when individual repo patterns are added.
+- REQ-028: Users can request an agent-driven review of working-tree changes
+  grounded in the acceptance criteria and requirements of the specs those
+  changes implement or affect, with project pattern conventions informing
+  the review. Review findings are advisory output and never block commit,
+  push, or verification flows automatically.
 
 ## Architecture
 

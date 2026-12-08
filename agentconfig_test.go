@@ -413,7 +413,7 @@ agents:
 
 func TestStructuredAgentOverlayConfigErrors(t *testing.T) {
 	for _, tc := range []struct{ label, config, want string }{
-		{"unknown group", "agents:\n  review:\n    model: x\n", "unknown agents group"},
+		{"unknown group", "agents:\n  audit:\n    model: x\n", "unknown agents group"},
 		{"unknown field", "agents:\n  design:\n    colour: x\n", "unknown agents.design field"},
 		{"duplicate field", "agents:\n  design:\n    model: x\n    model: y\n", "duplicate agents.design field"},
 		{"flat conflict", "design_agent: codex\nagents:\n  design:\n    harness: freehand\n", "conflicts with flat key"},
@@ -543,7 +543,7 @@ agents:
 func TestCheckReportsStructuredConfigErrors(t *testing.T) {
 	st := setupRepo(t)
 	writeFile(t, st, ".spec/config.yml", `agents:
-  review:
+  audit:
     model: bad
 `)
 	var out bytes.Buffer

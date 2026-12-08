@@ -46,9 +46,12 @@ Addresses: REQ-016, REQ-017
     freshness check still applies to it. This covers only the embedded
     bootstrap fallback before the physical library is seeded — once the
     managed library copy exists, `spec` links like any library skill.
-- `check`/`skillStatusLine` inspect `os.Lstat`: a correct link reports
-  `current`; a missing entry `missing`; a real directory where a link
-  is expected reports `copied`; differing content reports `stale`.
+- Install inspection uses `os.Lstat`: a correct link reports `current`;
+  a missing entry `missing`; a real directory where a link is expected
+  reports `copied`; differing content reports `stale`. The summary
+  listing renders an exact copy fallback as `current` rather than
+  repeating non-actionable `target:copied` annotations, while detailed
+  inspection (`spec skill diff`) retains the distinct `copied` form.
   An exact copy is a supported fallback install, not a warning or
   failure: link creation can legitimately fail (notably Windows
   privileges), and the copy still serves current content. `sync`
@@ -73,7 +76,7 @@ Addresses: REQ-016, REQ-017
 - [x] Library skills install as absolute symlinks to the library, repo and --global alike
 - [x] Managed spec library installs link like other library skills; only the embedded bootstrap fallback copies and keeps content-staleness checks
 - [x] Editing the library source changes what `.claude/skills/` serves without running sync
-- [x] check reports missing/link/copied/stale correctly; exact copies pass as valid fallback installs, repo sync upgrades equal-content copies to links when possible, while global sync keeps verified copies
+- [x] install inspection reports missing/link/copied/stale correctly; exact copies pass as valid fallback installs and render as current in summary output, while detailed diff output retains the copied form; repo sync upgrades equal-content copies to links when possible, while global sync keeps verified copies
 - [x] Link failure falls back to copy, not an error
 - [x] adopt/use/unuse/rm move links correctly; RemoveAll never touches the source dir
 - [x] Tests cover link creation, live-read, legacy-copy upgrade, and clobber protection (FEAT-077 injects a link failure to test the copy fallback)

@@ -152,6 +152,7 @@ var structuredAgentGroups = map[string]bool{
 	"base":           true,
 	"design":         true,
 	"implementation": true,
+	"review":         true,
 }
 
 var structuredAgentFields = map[string]bool{
@@ -248,7 +249,7 @@ func parseConfigDocument(path string) configParseResult {
 				continue
 			}
 			if !structuredAgentGroups[k] {
-				res.issues = append(res.issues, configParseIssue(path, lineNo, "unknown agents group %q (want base, design, or implementation)", k))
+				res.issues = append(res.issues, configParseIssue(path, lineNo, "unknown agents group %q (want base, design, implementation, or review)", k))
 				continue
 			}
 			if first, dup := seenGroups[k]; dup {
@@ -262,7 +263,7 @@ func parseConfigDocument(path string) configParseResult {
 		}
 
 		if group == "" {
-			res.issues = append(res.issues, configParseIssue(path, lineNo, "expected an agents group (base, design, or implementation) before %q", k))
+			res.issues = append(res.issues, configParseIssue(path, lineNo, "expected an agents group (base, design, implementation, or review) before %q", k))
 			continue
 		}
 		if leafIndent == -1 {
@@ -311,6 +312,10 @@ var structuredAgentAliases = []struct{ canonical, legacy string }{
 	{"agents.implementation.cmd", "implementation_agent_cmd"},
 	{"agents.implementation.env", "implementation_agent_env"},
 	{"agents.implementation.timeout", "implementation_agent_timeout"},
+	{"agents.review.harness", "review_agent"},
+	{"agents.review.cmd", "review_agent_cmd"},
+	{"agents.review.env", "review_agent_env"},
+	{"agents.review.timeout", "review_agent_timeout"},
 }
 
 // normalizeStructuredAgentSettings maps structured spellings onto the legacy
@@ -336,7 +341,7 @@ func normalizeStructuredAgentSettings(path string, res *configParseResult) {
 func parseStructuredSetPath(key string) (string, string, error) {
 	parts := strings.Split(key, ".")
 	if len(parts) != 3 || parts[0] != "agents" || !structuredAgentGroups[parts[1]] || (parts[2] != "model" && parts[2] != "effort") {
-		return "", "", fmt.Errorf("unsupported structured config path %q (want agents.<base|design|implementation>.<model|effort>)", key)
+		return "", "", fmt.Errorf("unsupported structured config path %q (want agents.<base|design|implementation|review>.<model|effort>)", key)
 	}
 	return parts[1], parts[2], nil
 }
@@ -660,6 +665,10 @@ var configKeys = []configKey{
 	{"implementation_agent_cmd", "global+repo", false, "implementation custom agent argv; wins over the adapter in the same file", nil},
 	{"implementation_agent_env", "global+repo", false, "implementation environment grants; empty or null grants only essentials", nil},
 	{"implementation_agent_timeout", "global+repo", false, "implementation timeout in seconds; null uses the built-in default", nil},
+	{"review_agent", "global+repo", false, "review agent adapter; null resets class settings", nil},
+	{"review_agent_cmd", "global+repo", false, "review custom agent argv; wins over the adapter in the same file", nil},
+	{"review_agent_env", "global+repo", false, "review environment grants; empty or null grants only essentials", nil},
+	{"review_agent_timeout", "global+repo", false, "review timeout in seconds; null uses the built-in default", nil},
 	{"agents.base.harness", "global+repo", false, "structured base agent harness", nil},
 	{"agents.base.cmd", "global+repo", false, "structured base custom agent argv", nil},
 	{"agents.base.env", "global+repo", false, "structured base environment grants", nil},
@@ -678,6 +687,12 @@ var configKeys = []configKey{
 	{"agents.implementation.timeout", "global+repo", false, "structured implementation timeout in seconds", nil},
 	{"agents.implementation.model", "global+repo", false, "structured implementation model for a named harness", nil},
 	{"agents.implementation.effort", "global+repo", false, "structured implementation effort for a supporting harness", nil},
+	{"agents.review.harness", "global+repo", false, "structured review agent harness", nil},
+	{"agents.review.cmd", "global+repo", false, "structured review custom agent argv", nil},
+	{"agents.review.env", "global+repo", false, "structured review environment grants", nil},
+	{"agents.review.timeout", "global+repo", false, "structured review timeout in seconds", nil},
+	{"agents.review.model", "global+repo", false, "structured review model for a named harness", nil},
+	{"agents.review.effort", "global+repo", false, "structured review effort for a supporting harness", nil},
 	{"statuses", "global+repo", false, "valid spec statuses",
 		listSetter(func(c *Config) *[]string { return &c.Statuses })},
 	{"done_statuses", "global+repo", false, "statuses counting as finished (hidden on the web board)",

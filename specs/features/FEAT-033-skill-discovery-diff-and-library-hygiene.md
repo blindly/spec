@@ -18,10 +18,10 @@ skills are for or how to enable them, "stale" is a binary verdict with
 no way to see the difference, nothing validates library entries
 themselves, `rm --library` silently orphans other repos, and `import`
 only understands local paths. This feature makes the listing
-self-describing (groups, descriptions, a status legend), adds `which`
-and `diff` inspection commands, lints library entries, keeps a registry
-of known spec repos so cross-repo effects can be warned about, and
-extends `import` to repo roots and git URLs.
+self-describing (groups, descriptions, and problem-state guidance),
+adds `which` and `diff` inspection commands, lints library entries,
+keeps a registry of known spec repos so cross-repo effects can be warned
+about, and extends `import` to repo roots and git URLs.
 
 ## Motivation
 
@@ -43,17 +43,18 @@ Addresses: REQ-003, REQ-017
 
 - **List output.** `spec skill` / `spec skill check` group the output
   into an `enabled` section (the resolved set: name, source label, a
-  single status — `current` when every install matches the source, else
-  only the non-current `target:status` pairs are named — plus a
-  trailing description column from each skill's SKILL.md frontmatter)
-  and a
+  single status — `current` when every install matches the source,
+  including an exact copy fallback, else only the actionable
+  `target:status` pairs are named — plus a trailing description column
+  from each skill's SKILL.md frontmatter) and a
   `library (not enabled — 'spec skill use <name>' to enable)` section
   listing each remaining library skill with its description. A compact
-  legend line explains the status vocabulary
-  (`current · copied · relink · stale · missing`). Descriptions come
-  from `description:` frontmatter, truncated to one line; absent ones
-  show nothing (lint covers the gap). The repo-free `spec skill`
-  (library listing) gains the same description column.
+  legend line explains the actionable target-state vocabulary
+  (`relink · stale · missing`) only when one of those states appears;
+  healthy listings omit it. Descriptions come from `description:`
+  frontmatter, truncated to one line; absent ones show nothing (lint
+  covers the gap). The repo-free `spec skill` (library listing) gains
+  the same description column.
 - **`spec skill which <name>`** prints the name's resolution: source
   kind and directory (`(embedded)` for a built-in managed operational
   skill). A name that is in the library but not enabled reports `library (not enabled)`. Unknown
@@ -117,7 +118,8 @@ Addresses: REQ-003, REQ-017
 
 - [x] `spec skill` groups enabled vs available, shows SKILL.md
   descriptions for both, explains the `available` section, and prints
-  a status legend; the repo-free library listing shows descriptions too
+  a target-state legend only when an actionable install state appears;
+  the repo-free library listing shows descriptions too
 - [x] `spec skill which` prints the resolved source (kind + dir),
   distinguishes `library (not enabled)`, and errors on unknown names
 - [x] `spec skill diff` shows a unified diff of installed vs source per
