@@ -740,7 +740,7 @@ var configKeys = []configKey{
 		func(c *Config, v string) { c.PushCommand = unquote(v) }},
 	{"push_on_commit", "repo", true, "spec commit pushes (via spec push) after each commit (repo only)",
 		func(c *Config, v string) { c.PushOnCommit = truthy(v) }},
-	{"skill_global_targets", "global", false, "user-level skill install dirs for --global (default: agent's dir, else both) — parsed in skill.go", nil},
+	{"skill_global_targets", "global", false, "user-level skill install dirs for --global (default: configured agents' platform dirs, else all known) — parsed in skill.go", nil},
 }
 
 // repoConfigPath is the repo's .spec/config.yml.
@@ -857,7 +857,7 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # skills: [token-efficiency]   # see: spec skill
 # skill_agents: [devin]        # extra agents whose skill dirs are targets (agent: always counts)
 # skill_targets: [.other/skills]   # extra install dirs beyond the agents' own
-# skill_global_targets: [~/.claude/skills, ~/.config/devin/skills]   # extra user-level dirs for --global
+# skill_global_targets: [~/.claude/skills]   # extra user-level dirs for --global
 
 # Releases — a VERSION file opts into version stamping: spec commit
 # refreshes it and spec release tags v<stamp>; set false to manage it by hand

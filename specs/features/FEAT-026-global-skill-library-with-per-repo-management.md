@@ -81,8 +81,10 @@ Addresses: REQ-017
   built-in agent→dir table (`claude` → `.claude/skills`, `devin` →
   `.devin/skills`, `codex`/`freehand` → `.agents/skills` at repo scope;
   user-level mappings are separate built-ins, notably `devin` →
-  `~/.config/devin/skills` and `freehand` → `~/.freehand/skills`; agents
-  without a known skill dir contribute none and warn). When all three
+  `$XDG_CONFIG_HOME/devin/skills` (or `~/.config/devin/skills` when XDG is
+  unset) on Linux/macOS and `%APPDATA%\devin\skills` on Windows, and
+  `freehand` → `~/.freehand/skills`; agents without a known skill dir
+  contribute none and warn). When all three
   are empty the defaults apply (`.agents/skills` + `.devin/skills` + `.claude/skills`).
   `skill_agents:` names harnesses so users never write dir paths for
   known agents; repo `skill_agents:` replaces the global list.
@@ -160,7 +162,8 @@ Addresses: REQ-017
     other repos).
   - `import <name|path>` — copy a skill directory into `.spec/skills/`.
     A bare name searches the known skill dirs (`.devin/skills/`,
-    `.claude/skills/`, `~/.claude/skills/`, `~/.config/devin/skills/`);
+    `.claude/skills/`, `~/.claude/skills/`, and Devin's platform-specific
+    user skill dir described above);
     a path is copied verbatim. A source inside the repo is a migration:
     it is removed after copying (`git rm` when tracked, plain `rm`
     otherwise) and sync regenerates the installed copy; `~/` sources
@@ -198,6 +201,9 @@ Addresses: REQ-017
   are additive (FEAT-045): `agent:` dir ∪ `skill_agents:` dirs ∪
   `skill_targets:` dirs, else the defaults — and global-scope skills
   install to the user dirs, not into repo targets
+- [x] Devin's user-level install target follows Devin's config home:
+  `$XDG_CONFIG_HOME/devin/skills` or `~/.config/devin/skills` on
+  Linux/macOS, and `%APPDATA%\devin\skills` on Windows
 - [x] `spec skill` lists every skill with source and status; all states
   (local/managed/stale/shadowed/missing/orphaned/available) are derived
   from path membership and content comparison for listings; user-level

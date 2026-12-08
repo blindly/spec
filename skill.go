@@ -31,12 +31,77 @@ var agentSkillDirs = map[string]string{
 }
 
 // agentGlobalSkillDirs maps agent names to their user-level skill dir
-// relative to the home directory.
+// relative to the home directory. Devin is resolved separately because its
+// config home is platform-specific.
 var agentGlobalSkillDirs = map[string]string{
 	"claude":   ".claude/skills",
-	"devin":    filepath.Join(".config", "devin", "skills"),
 	"codex":    filepath.Join(".agents", "skills"),
 	"freehand": filepath.Join(".freehand", "skills"),
+}
+
+// devinConfigDirFor resolves Devin's user config directory. Devin follows
+// XDG on Linux/macOS and %APPDATA% on Windows.
+func devinConfigDirFor(goos, home string, getenv func(string) string) string {
+	if goos == "windows" {
+		if appdata := getenv("APPDATA"); appdata != "" {
+			return filepath.Join(appdata, "devin")
+		}
+		return filepath.Join(home, "AppData", "Roaming", "devin")
+	}
+	if xdg := getenv("XDG_CONFIG_HOME"); xdg != "" {
+		return filepath.Join(xdg, "devin")
+	}
+	return filepath.Join(home, ".config", "devin")
+}
+
+func devinGlobalSkillDirFor(goos, home string, getenv func(string) string) string {
+	return filepath.Join(devinConfigDirFor(goos, home, getenv), "skills")
+}
+
+func devinGlobalSkillDir(home string) string {
+	return devinGlobalSkillDirFor(runtime.GOOS, home, os.Getenv)
+}
+
+func agentGlobalSkillDir(name, home string) (string, bool) {
+	if name == "devin" {
+		return devinGlobalSkillDir(home), true
+	}
+	if d, ok := agentGlobalSkillDirs[name]; ok {
+		return filepath.Join(home, d), true
+	}
+	return "", false
+}
+
+func knownAgentGlobalSkillDir(name string) bool {
+	if name == "devin" {
+		return true
+	}
+	_, ok := agentGlobalSkillDirs[name]
+	return ok
+}
+
+// agentGlobalSkillDirsFor returns absolute user-level skill dirs for the
+// named agents — deduped, skipping names spec doesn't know.
+func agentGlobalSkillDirsFor(home string, names ...string) []string {
+	var dirs []string
+	for _, n := range names {
+		if d, ok := agentGlobalSkillDir(n, home); ok && !contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// allAgentGlobalSkillDirs returns every known user-level target, including
+// Devin's platform-specific dir, for scanning former targets.
+func allAgentGlobalSkillDirs(home string) []string {
+	var dirs []string
+	for _, d := range mapValues(agentGlobalSkillDirs) {
+		dirs = append(dirs, filepath.Join(home, d))
+	}
+	dirs = append(dirs, devinGlobalSkillDir(home))
+	sort.Strings(dirs)
+	return dirs
 }
 
 var defaultSkillTargets = []string{".agents/skills", ".devin/skills", ".claude/skills"}
@@ -74,8 +139,7 @@ func agentSkillDirsFor(m map[string]string, names ...string) []string {
 	return dirs
 }
 
-// mapValues returns m's values, sorted — every dir a known agent could
-// use, for scanning former targets.
+// mapValues returns m's values, sorted, for deterministic scans.
 func mapValues(m map[string]string) []string {
 	var out []string
 	for _, d := range m {
@@ -104,10 +168,7 @@ func skillGlobalTargets() []string {
 	home, _ := os.UserHomeDir()
 	raw := parseConfigFile(globalConfigPath())
 	names := append([]string{strings.Trim(raw["agent"], `"'`)}, parseList(raw["skill_agents"])...)
-	var targets []string
-	for _, d := range agentSkillDirsFor(agentGlobalSkillDirs, names...) {
-		targets = append(targets, filepath.Join(home, d))
-	}
+	targets := agentGlobalSkillDirsFor(home, names...)
 	for _, d := range parseList(raw["skill_global_targets"]) {
 		if strings.HasPrefix(d, "~/") {
 			d = filepath.Join(home, d[2:])
@@ -117,9 +178,7 @@ func skillGlobalTargets() []string {
 		targets = append(targets, d)
 	}
 	if len(targets) == 0 {
-		for _, d := range mapValues(agentGlobalSkillDirs) {
-			targets = append(targets, filepath.Join(home, d))
-		}
+		targets = allAgentGlobalSkillDirs(home)
 	}
 	return targets
 }
@@ -1399,7 +1458,7 @@ func unknownSkillAgents(cfg Config) []string {
 	var out []string
 	for _, n := range cfg.SkillAgents {
 		if _, ok := agentSkillDirs[n]; !ok {
-			if _, ok := agentGlobalSkillDirs[n]; !ok {
+			if !knownAgentGlobalSkillDir(n) {
 				out = append(out, n)
 			}
 		}
@@ -1852,7 +1911,7 @@ func skillImportSources(st Store, name string) []string {
 		filepath.Join(st.Root, ".devin", "skills", name),
 		filepath.Join(st.Root, ".claude", "skills", name),
 		filepath.Join(home, ".claude", "skills", name),
-		filepath.Join(home, ".config", "devin", "skills", name),
+		filepath.Join(devinGlobalSkillDir(home), name),
 	}
 }
 

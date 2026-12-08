@@ -780,9 +780,7 @@ func newRepoSkillGuard() repoSkillGuard {
 	g := repoSkillGuard{inventory: inv, loadErr: err}
 	targets := skillGlobalTargets()
 	if home, err := os.UserHomeDir(); err == nil {
-		for _, t := range mapValues(agentGlobalSkillDirs) {
-			targets = append(targets, filepath.Join(home, t))
-		}
+		targets = append(targets, allAgentGlobalSkillDirs(home)...)
 	}
 	if config := globalConfigPath(); config != "" {
 		targets = append(targets, filepath.Dir(config))

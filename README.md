@@ -328,6 +328,9 @@ a pattern never edits the managed skill payload.
 
 `spec sync --global` records the sources and user-level installs it manages
 in `~/.config/spec/skill-ownership.json` (or under `$XDG_CONFIG_HOME/spec`).
+Devin's user-level skill target follows Devin's own config home:
+`$XDG_CONFIG_HOME/devin/skills` (or `~/.config/devin/skills` when XDG is
+unset) on Linux/macOS and `%APPDATA%\devin\skills` on Windows.
 Global sync, including after `spec update`, and `spec check --global` inspect
 only desired paths in configured global targets and paths recorded in the
 inventory, including former targets. They leave unrelated harness-local skills

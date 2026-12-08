@@ -619,6 +619,28 @@ func TestSkillImportAllDivergingSkipped(t *testing.T) {
 	}
 }
 
+func TestSkillImportFindsDevinPlatformUserDir(t *testing.T) {
+	st := setupRepo(t)
+	home := t.TempDir()
+	setHome(t, home)
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	appdata := filepath.Join(t.TempDir(), "appdata")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("APPDATA", appdata)
+	devinSkills := filepath.Join(xdg, "devin", "skills")
+	if runtime.GOOS == "windows" {
+		devinSkills = filepath.Join(appdata, "devin", "skills")
+	}
+	writeSkillAt(t, filepath.Join(devinSkills, "loose"), "loose body")
+
+	if err := cmdSkill(io.Discard, io.Discard, []string{"import", "loose"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(repoSkillDir(st.Root, "loose"), "SKILL.md")); string(data) != "loose body" {
+		t.Fatal("import did not use Devin's platform user skill dir")
+	}
+}
+
 func TestSkillImportLibraryOutsideRepo(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
@@ -1418,6 +1440,54 @@ func TestSkillCodexTargets(t *testing.T) {
 	got := skillGlobalTargets()
 	if len(got) != 1 || got[0] != filepath.Join(home, ".agents", "skills") {
 		t.Fatalf("agent: codex → global targets %v", got)
+	}
+}
+
+func TestDevinGlobalSkillDirFor(t *testing.T) {
+	home := filepath.Join(string(filepath.Separator), "home", "wk")
+	xdg := filepath.Join(string(filepath.Separator), "xdg")
+	appdata := filepath.Join(string(filepath.Separator), "appdata")
+	env := func(values map[string]string) func(string) string {
+		return func(key string) string { return values[key] }
+	}
+	tests := []struct {
+		name string
+		goos string
+		env  map[string]string
+		want string
+	}{
+		{"linux default", "linux", nil, filepath.Join(home, ".config", "devin", "skills")},
+		{"linux xdg", "linux", map[string]string{"XDG_CONFIG_HOME": xdg}, filepath.Join(xdg, "devin", "skills")},
+		{"macos xdg", "darwin", map[string]string{"XDG_CONFIG_HOME": xdg}, filepath.Join(xdg, "devin", "skills")},
+		{"windows appdata", "windows", map[string]string{"APPDATA": appdata}, filepath.Join(appdata, "devin", "skills")},
+		{"windows fallback", "windows", nil, filepath.Join(home, "AppData", "Roaming", "devin", "skills")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := devinGlobalSkillDirFor(tt.goos, home, env(tt.env)); got != tt.want {
+				t.Fatalf("devinGlobalSkillDirFor() = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSkillDevinGlobalTargets(t *testing.T) {
+	setupRepo(t)
+	home := t.TempDir()
+	setHome(t, home)
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	appdata := filepath.Join(t.TempDir(), "appdata")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("APPDATA", appdata)
+	writeGlobalConfig(t, "agent: devin\n")
+
+	got := skillGlobalTargets()
+	want := filepath.Join(xdg, "devin", "skills")
+	if runtime.GOOS == "windows" {
+		want = filepath.Join(appdata, "devin", "skills")
+	}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("agent: devin → global targets %v, want [%s]", got, want)
 	}
 }
 
