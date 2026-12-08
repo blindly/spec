@@ -23,7 +23,7 @@ type cmdComp struct {
 // Completion kinds: "" and "file" fall back to the shell's default file
 // completion; the rest map to candidates in completeCandidates.
 var completionTable = map[string]cmdComp{
-	"help":       {args: []string{"command"}},
+	"help":       {args: []string{"command-or-topic"}},
 	"completion": {args: []string{"shell"}, flags: []string{"--install"}},
 	"ls":         {flags: []string{"--all", "-a", "--paths"}},
 	"list":       {flags: []string{"--all", "-a", "--paths"}},
@@ -113,6 +113,8 @@ func completeCandidates(kind string) []string {
 	switch kind {
 	case "command":
 		return completionCommandNames()
+	case "command-or-topic":
+		return append(completionCommandNames(), topicNames()...)
 	case "shell":
 		return []string{"bash", "zsh", "fish"}
 	case "spec-type", "promotable-type":

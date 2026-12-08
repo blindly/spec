@@ -494,7 +494,7 @@ var commandDocs = []commandDoc{
                                        post-update sync reports problems only (--verbose shows
                                        managed installs); unrelated user-local skills are ignored`},
 	{"version", `  spec version                       Print version`},
-	{"help", `  spec help [command]                 Full help, or one command's help block`},
+	{"help", `  spec help [command|topic]           Full help, one command's block, or a topic guide (hooks, skills)`},
 	{"completion", `  spec completion <bash|zsh|fish> [--install]   Print a completion script (or install it to your shell dir)`},
 }
 
@@ -537,6 +537,9 @@ Optional nested agents input (legacy flat keys above remain valid):
 Groups: base, design, implementation. Fields: harness, cmd, env, timeout,
 model, effort. Claude and Freehand accept model/effort; Codex and Devin
 accept model only.
+
+Guides: spec help hooks · spec help skills — subsystem how-tos beyond
+command syntax.
 `)
 	return b.String()
 }()

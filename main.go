@@ -242,14 +242,17 @@ func run(args []string, out, errOut io.Writer) int {
 		return 0
 	case "help", "--help", "-h":
 		if len(args) > 1 {
-			doc, ok := commandDocByName[args[1]]
-			if !ok {
-				fmt.Fprintf(errOut, "spec: unknown command %q\n\n", args[1])
-				fmt.Fprint(errOut, usage)
-				return 1
+			if doc, ok := commandDocByName[args[1]]; ok {
+				fmt.Fprintln(out, doc)
+				return 0
 			}
-			fmt.Fprintln(out, doc)
-			return 0
+			if guide, ok := topicDocByName[args[1]]; ok {
+				fmt.Fprintln(out, guide)
+				return 0
+			}
+			fmt.Fprintf(errOut, "spec: unknown command or topic %q (guides: %s)\n\n", args[1], strings.Join(topicNames(), ", "))
+			fmt.Fprint(errOut, usage)
+			return 1
 		}
 		fmt.Fprint(out, usage)
 		return 0

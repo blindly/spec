@@ -124,6 +124,9 @@ and implement specs. A local web UI provides browsing and editing.
 - REQ-018: Every command explains itself in-band: `spec <command> --help`
   (equivalently `spec help <command>`) prints that command's usage,
   subcommands, flags, and a short description — not a generic error.
+  Topic guides extend this beyond command syntax: `spec help <topic>` prints a
+  how-to guide for configurable subsystems (hooks, skills) whose usage cannot
+  be discovered from command blocks alone.
 - REQ-019: The CLI ships shell completion for bash, zsh, and fish:
   `spec completion <shell>` prints a script completing commands,
   subcommands, flags, and the dynamic arguments a command takes (spec
