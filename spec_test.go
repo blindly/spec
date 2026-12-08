@@ -205,6 +205,13 @@ func TestInitAndNew(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), "spec-ready gate failed") {
 		t.Fatalf("global spec-ready hook not installed: %v", err)
 	}
+	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "patterns")); !os.IsNotExist(err) {
+		t.Fatal("global patterns skill must not install into repo targets")
+	}
+	data, err = os.ReadFile(filepath.Join(home, ".claude", "skills", "patterns", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "name: patterns") {
+		t.Fatalf("global patterns skill not installed: %v", err)
+	}
 	for _, typ := range []string{"project", "feature", "adr"} {
 		if err := cmdNew(io.Discard, io.Discard, typ, "My "+typ); err != nil {
 			t.Fatal(err)

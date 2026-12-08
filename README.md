@@ -41,7 +41,7 @@ coverage alone.
 
 | Command | Description |
 | --- | --- |
-| `spec init` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs repo-scope skills into the repo's agent skill dirs, seeds the managed global `spec` and `spec-ready` skills at user level, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass) |
+| `spec init` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs repo-scope skills into the repo's agent skill dirs, seeds the managed global `spec`, `spec-ready`, and `patterns` skills at user level, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass) |
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived |
 | `spec inbox refine` | Batch-refine raw active inbox ideas serially with the configured design agent; skips already-refined ideas, excludes discarded and archived ideas, continues after individual failures, and exits nonzero if any refinement fails |
@@ -78,7 +78,7 @@ coverage alone.
 | `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks, drift, and unresolved template placeholders in non-draft specs; scope to repository state or user-level skills when needed |
 | `spec drift [--review [--yes]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation. Needs git |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec. `spec apply` records covers automatically |
-| `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec` and `spec-ready` skills), plus `local` dirs spec didn't install |
+| `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec`, `spec-ready`, and `patterns` skills), plus `local` dirs spec didn't install |
 | `spec skill library` | The vault — every library entry with its enablement (`enabled (repo|global)` / `not enabled`); nothing there is harness-visible until `use` installs it |
 | `spec skill which <name>` | Show the resolved source kind and directory (`library (not enabled)` for library entries not in `skills:`), plus `enabled in:` — this repo, `global skills:`, and registered repos enabling it |
 | `spec skill diff <name>` | Unified diff of each installed copy vs its resolved source (`--library`: repo skill vs library entry) |
@@ -86,7 +86,7 @@ coverage alone.
 | `spec skill adopt\|push <name>` | `adopt` forks a managed skill into `.spec/skills/`; `push` publishes a repo skill to the library (`--force` overwrites a differing shared copy) |
 | `spec skill new\|edit\|view\|refine <name>` | Manage skills — `--library` targets the library file, `--local` forks to `.spec/skills/` first (refine is repo-blind for shared skills, repo-aware for repo skills); `new --no-edit` scaffolds without opening `$EDITOR` (also skipped when stdin isn't a terminal) |
 | `spec skill import <name\|path\|url> [name] [--library]` | Copy a skill dir from the usual agent skill dirs, an explicit path, a spec repo root (`.spec/skills/`), or a git URL into `.spec/skills/` (or the library) |
-| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec` and `spec-ready` skills — are NOT also installed into every repo; harnesses merge both scopes) |
+| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec`, `spec-ready`, and `patterns` skills — are NOT also installed into every repo; harnesses merge both scopes) |
 | `SPEC_TRACE=1 spec …` | Print every git command spec runs, with its duration, to stderr — for diagnosing slow drift checks or `/system` loads on a given machine |
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
 | `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
@@ -317,6 +317,12 @@ a repo can opt into its deterministic readiness gate with
 without copying the skill or adding it to `skills:`. The gate rejects missing,
 template-like, or invalid targets before implementation or approval.
 
+spec also ships `patterns` as a managed global skill. It teaches agents to
+consult and maintain reusable implementation patterns under `.spec/patterns/`.
+The skill description is intentionally stable; each repository's
+`.spec/patterns/README.md` is the dynamic index of pattern topics, and adding
+a pattern never edits the managed skill payload.
+
 ## Managed skills and mixed versions
 
 `spec sync --global` records the sources and user-level installs it manages
@@ -337,9 +343,9 @@ install. For a conflict or malformed inventory, inspect and back up the
 named paths before moving anything aside. Do not delete the inventory as
 an automatic repair. Use `.spec/skills/<name>` for repository overrides.
 
-A compatible sync adds `spec-ready` (and future implicit operational skills
-other than the already-known `spec`) to **global** `skills:` once their
-installs are verified. This is a compatibility entry, not repo enablement.
+A compatible sync adds implicit operational skills other than the
+already-known `spec` (currently `spec-ready` and `patterns`) to **global**
+`skills:` once their installs are verified. This is a compatibility entry, not repo enablement.
 The pre-FEAT-070 pruning logic from commit `40a954b` is tested against both a
 link and a fallback copy made by the new binary: it skips enabled names in
 current targets. Without the entry it prunes both. This does **not** constrain

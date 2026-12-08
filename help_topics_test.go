@@ -33,6 +33,9 @@ func TestHelpResolutionOrder(t *testing.T) {
 	if !strings.Contains(out.String(), ".spec/skills/") {
 		t.Error("help skills should explain repo skills")
 	}
+	if !strings.Contains(out.String(), "patterns") {
+		t.Error("help skills should name the managed operational patterns skill")
+	}
 
 	// A command still resolves as its usage block, not a topic.
 	out.Reset()

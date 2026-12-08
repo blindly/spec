@@ -543,6 +543,11 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 			// a library source. Adopt exact matches, not arbitrary old bytes.
 			sourceDigest = embeddedSkillDigest(files)
 		}
+		// Inventory creation is the system-wide migration, but newly reserved
+		// operational names also migrate later: an inventory written before the
+		// name existed cannot contain its source proof. Exact links/copies can
+		// still prove ownership without changing their form.
+		legacyMigration := raw == nil || (managed && !hasSourceProof)
 		good := true
 		for _, dst := range sortedKeys(paths) {
 			desired := paths[dst]
@@ -570,7 +575,7 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 				switch {
 				case recorded && err == nil && actual == proof &&
 					(proof.Form != "link" || skillLinkUsesSource(dst, proof.Identity, source)):
-				case !recorded && err == nil && (desired || onlyRemove != "") && raw == nil &&
+				case !recorded && err == nil && (desired || onlyRemove != "") && legacyMigration &&
 					legacyGlobalInstall(dst, source, sourceDigest, actual):
 					proof = actual // adopt without changing a working install or its form
 				default:

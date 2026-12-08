@@ -1248,7 +1248,7 @@ func TestStatusImplicitGlobalSpecSkill(t *testing.T) {
 	if err := cmdStatus(&out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "Skills: 2 managed, 0 local, 0 available\n") {
+	if !strings.Contains(out.String(), "Skills: 3 managed, 0 local, 0 available\n") {
 		t.Fatalf("expected all skill installs to be current:\n%s", out.String())
 	}
 }
@@ -1764,6 +1764,87 @@ func TestSpecReadyImplicitGlobalEnablement(t *testing.T) {
 	}
 	if err := cmdSkill(io.Discard, io.Discard, []string{"unuse", "spec-ready"}); err == nil {
 		t.Fatal("unuse spec-ready should reject an implicitly enabled managed skill")
+	}
+}
+
+// FEAT-085: patterns is embedded as a stable managed operational workflow
+// skill, installed only at user level unless a repo deliberately forks it.
+func TestPatternsManagedOperationalDistribution(t *testing.T) {
+	st := setupRepo(t)
+	embedded, err := embeddedSkillFiles("patterns")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(embedded["SKILL.md"])
+	if body == "" || !strings.Contains(body, ".spec/patterns/README.md") ||
+		!strings.Contains(body, "must not be edited") {
+		t.Fatalf("embedded patterns payload does not describe the repo-indexed workflow")
+	}
+	if strings.Contains(body, "PWA/web app manifests") {
+		t.Fatal("embedded patterns description still carries repo-specific trigger keywords")
+	}
+
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	libraryData, err := os.ReadFile(filepath.Join(librarySkillDir("patterns"), "SKILL.md"))
+	if err != nil || string(libraryData) != body {
+		t.Fatalf("managed patterns library payload not seeded: %v", err)
+	}
+	installed := false
+	for _, target := range skillGlobalTargets() {
+		if data, err := os.ReadFile(filepath.Join(target, "patterns", "SKILL.md")); err == nil && string(data) == body {
+			installed = true
+		}
+	}
+	if !installed {
+		t.Fatal("managed patterns skill not installed in any user-level target")
+	}
+	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "patterns")); !os.IsNotExist(err) {
+		t.Fatal("managed patterns installed into a repo target without a repo fork")
+	}
+	src := resolveSkill(st, loadConfig(st.Root), "patterns")
+	if src.kind != "library" || src.dir != librarySkillDir("patterns") {
+		t.Fatalf("managed patterns resolution = %#v, want library", src)
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"use", "patterns"}); err == nil {
+		t.Fatal("use patterns should reject an implicitly enabled managed skill")
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"unuse", "patterns"}); err == nil {
+		t.Fatal("unuse patterns should reject an implicitly enabled managed skill")
+	}
+
+	writeRepoSkill(t, st, "patterns", simpleSkill("patterns", "repo patterns override"))
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	src = resolveSkill(st, loadConfig(st.Root), "patterns")
+	if src.kind != "repo" {
+		t.Fatalf("repo patterns fork resolution = %q, want repo", src.kind)
+	}
+	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "patterns", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "repo patterns override") {
+		t.Fatalf("repo patterns fork not installed in repo target: %v", err)
+	}
+}
+
+// FEAT-085: a user-created patterns library predating the managed reservation
+// is ambiguous state. Sync may report it, but must not overwrite it silently.
+func TestPatternsPreexistingDivergentLibrarySourcePreserved(t *testing.T) {
+	globalSkillTestHome(t)
+	writeLibrarySkill(t, "patterns", simpleSkill("patterns", "user-owned patterns skill"))
+	before := string(readSkillTestFile(t, filepath.Join(librarySkillDir("patterns"), "SKILL.md")))
+
+	var out bytes.Buffer
+	err := cmdSkillGlobal(&out, io.Discard, "sync", "", false, true)
+	if err == nil {
+		t.Fatalf("expected ambiguous patterns source to block sync:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), librarySkillDir("patterns")) || !strings.Contains(out.String(), "ambiguous ownership") {
+		t.Fatalf("ambiguous patterns source not reported:\n%s", out.String())
+	}
+	if got := string(readSkillTestFile(t, filepath.Join(librarySkillDir("patterns"), "SKILL.md"))); got != before {
+		t.Fatal("global sync overwrote a divergent pre-existing patterns source")
 	}
 }
 

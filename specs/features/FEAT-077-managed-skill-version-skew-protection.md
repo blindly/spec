@@ -86,7 +86,7 @@ that it succeeded.
 
 Metadata alone cannot stop a released binary that ignores it. Provide and
 document a mitigation compatible with existing older pruning rules for
-`spec-ready` and future implicitly enabled managed skills. Test the mitigation
+implicitly enabled managed skills such as `spec-ready` and `patterns`. Test the mitigation
 against an actual representative pre-FEAT-070 binary or its unchanged pruning
 logic, for both link and copy installs created by the new binary.
 
@@ -96,8 +96,9 @@ limitation and an actionable alternative, such as upgrading every binary used
 for global sync. Do not claim protection merely because a newer binary emits a
 warning.
 
-On first sync after upgrade, adopt pre-metadata installs only when ownership can
-be established without losing user changes. Create supported metadata without
+On first sync after upgrade — or the first sync that introduces a newly
+reserved operational skill name — adopt pre-metadata installs only when
+ownership can be established without losing user changes. Create supported metadata without
 disrupting working links or copies. Leave ambiguous installs at desired paths
 untouched and report their paths for manual inspection. Do not adopt or warn
 about unrelated, unrecorded installs. Repeated sync must remain safe and stable.
@@ -132,8 +133,9 @@ audit. Checks must not create, repair, or rewrite files.
   sources record their payload digest and the verifying binary's version stamp.
   An unreadable inventory blocks all global mutations; in a readable inventory,
   a blocked skill or install does not prevent independently verified work.
-- First sync adopts exact source links or matching payload copies for active
-  installs. It does not claim untracked obsolete paths by name. Only exact
+- First sync, including the per-skill migration for a newly reserved
+  operational name, adopts exact source links or matching payload copies for
+  active installs. It does not claim untracked obsolete paths by name. Only exact
   known payloads can establish ownership of a pre-inventory operational
   source; different unrecognized pre-inventory sources need inspection.
 - Compatible sync writes a global `skills:` entry for verified implicit

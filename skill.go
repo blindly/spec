@@ -128,7 +128,7 @@ func skillGlobalTargets() []string {
 // by the binary. They are implicitly enabled at user scope and are not
 // installed into repo targets unless a repo deliberately forks one under
 // .spec/skills/<name>.
-var managedGlobalSkillNames = []string{"spec", "spec-ready"}
+var managedGlobalSkillNames = []string{"spec", "spec-ready", "patterns"}
 
 func isManagedGlobalSkill(name string) bool {
 	return contains(managedGlobalSkillNames, name)

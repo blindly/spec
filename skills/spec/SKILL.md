@@ -265,12 +265,14 @@ environments.
 - `spec sync` installs skills as symlinks to their source — repo
   skills link to `.spec/skills/`, library skills to
   `~/.config/spec/skills/` — so harnesses always see current content.
-  The managed operational `spec` and `spec-ready` skills have physical
-  sources at `~/.config/spec/skills/<name>` and install only into
+  The managed operational `spec`, `spec-ready`, and `patterns` skills have
+  physical sources at `~/.config/spec/skills/<name>` and install only into
   user-level agent skill dirs, not every repo. A compatible binary refreshes
   verified managed state; use a repo fork instead of editing these copies.
   `spec-ready` supplies an optional readiness gate; enable it per repo with
   `pre_apply_skills: [spec-ready]`, `pre_accept_skills: [spec-ready]`, or both.
+  `patterns` maintains the repo-local `.spec/patterns/` workflow; pattern
+  topics belong in `.spec/patterns/README.md`, not the managed skill payload.
 - Global sync (including after `spec update`) and `spec check --global` audit
   desired skill paths in configured global targets and installs recorded in
   `skill-ownership.json`, even in former targets. They ignore unrelated

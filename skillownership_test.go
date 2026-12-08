@@ -85,50 +85,134 @@ func assertSkillTestAbsent(t *testing.T, path string) {
 }
 
 func TestSkillLegacyPruningProtection(t *testing.T) {
+	for _, name := range []string{"spec-ready", "patterns"} {
+		for _, form := range []string{"link", "copy"} {
+			t.Run(name+"/"+form, func(t *testing.T) {
+				target := globalSkillTestHome(t)
+				dst := filepath.Join(target, name)
+				if form == "link" {
+					probe := filepath.Join(target, "probe")
+					skillTestSymlink(t, "test", probe)
+					if err := os.Remove(probe); err != nil {
+						t.Fatal(err)
+					}
+				}
+				runGlobalSkillTestSync(t, func(path string) bool { return path == dst && form == "copy" })
+				inv, raw := readSkillTestInventory(t)
+				if got := inv.Installs[dst]; got.Form != form || got.Scope != "global" || got.Name != name || got.Identity == "" {
+					t.Fatalf("install record: %+v", got)
+				}
+				original := skillTestLstat(t, dst)
+				metadata := skillTestLstat(t, skillInventoryPath())
+				prune := func(skills []string) {
+					t.Helper()
+					if err := preFEAT070PruneSkillTargets(Store{}, []string{target}, []string{target},
+						stringSet(unionStrings([]string{"spec"}, skills)), true, io.Discard); err != nil {
+						t.Fatal(err)
+					}
+				}
+				// Exercise the resolved-set guard with the config the new sync wrote.
+				prune(configFileSkills(globalConfigPath()))
+				if !os.SameFile(original, skillTestLstat(t, dst)) {
+					t.Fatal("legacy pruning replaced the protected install")
+				}
+				runGlobalSkillTestSync(t, func(string) bool { return false })
+				if !os.SameFile(original, skillTestLstat(t, dst)) || !bytes.Equal(raw, readSkillTestFile(t, skillInventoryPath())) ||
+					!os.SameFile(metadata, skillTestLstat(t, skillInventoryPath())) {
+					t.Fatal("legacy pruning or repeated sync replaced an unchanged install or inventory")
+				}
+				// Negative control: without the compatibility entry the same old
+				// code removes both forms. A compatible sync repairs that damage.
+				writeGlobalConfig(t, "agent: claude\n")
+				prune(configFileSkills(globalConfigPath()))
+				assertSkillTestAbsent(t, dst)
+				runGlobalSkillTestSync(t, func(string) bool { return false })
+				inv, _ = readSkillTestInventory(t)
+				if inv.Installs[dst].Form != form || !contains(configFileSkills(globalConfigPath()), name) {
+					t.Fatal("repair did not restore the recorded form and legacy enablement")
+				}
+			})
+		}
+	}
+}
+
+func TestNewManagedSkillMigrationAfterInventoryAdoptsExactInstall(t *testing.T) {
 	for _, form := range []string{"link", "copy"} {
 		t.Run(form, func(t *testing.T) {
 			target := globalSkillTestHome(t)
-			dst := filepath.Join(target, "spec-ready")
+			empty := skillInventory{Format: skillInventoryFormat, Sources: map[string]managedSkillProof{}, Installs: map[string]skillInstallProof{}}
+			if err := empty.save(nil); err != nil {
+				t.Fatal(err)
+			}
+			files, err := embeddedSkillFiles("patterns")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writeSkillFiles(librarySkillDir("patterns"), files); err != nil {
+				t.Fatal(err)
+			}
+			dst := filepath.Join(target, "patterns")
 			if form == "link" {
-				probe := filepath.Join(target, "probe")
-				skillTestSymlink(t, "test", probe)
-				if err := os.Remove(probe); err != nil {
-					t.Fatal(err)
-				}
+				skillTestSymlink(t, librarySkillDir("patterns"), dst)
+			} else if err := writeSkillFiles(dst, files); err != nil {
+				t.Fatal(err)
 			}
-			runGlobalSkillTestSync(t, func(path string) bool { return path == dst && form == "copy" })
-			inv, raw := readSkillTestInventory(t)
-			if got := inv.Installs[dst]; got.Form != form || got.Scope != "global" || got.Name != "spec-ready" || got.Identity == "" {
-				t.Fatalf("install record: %+v", got)
+			before := skillTestLstat(t, dst)
+
+			var out bytes.Buffer
+			if err := cmdSkillGlobal(&out, io.Discard, "sync", "", false, true); err != nil {
+				t.Fatalf("exact pre-existing patterns install should migrate: %v\n%s", err, &out)
 			}
-			original := skillTestLstat(t, dst)
-			metadata := skillTestLstat(t, skillInventoryPath())
-			prune := func(skills []string) {
-				t.Helper()
-				if err := preFEAT070PruneSkillTargets(Store{}, []string{target}, []string{target},
-					stringSet(unionStrings([]string{"spec"}, skills)), true, io.Discard); err != nil {
-					t.Fatal(err)
-				}
+			inv, _ := readSkillTestInventory(t)
+			if got := inv.Installs[dst]; got.Form != form || got.Name != "patterns" || got.Scope != "global" {
+				t.Fatalf("patterns install was not adopted as %s: %+v", form, got)
 			}
-			// Exercise the resolved-set guard with the config the new sync wrote.
-			prune(configFileSkills(globalConfigPath()))
-			if !os.SameFile(original, skillTestLstat(t, dst)) {
-				t.Fatal("legacy pruning replaced the protected install")
+			if !os.SameFile(before, skillTestLstat(t, dst)) {
+				t.Fatal("migration changed the form of an exact pre-existing install")
 			}
-			runGlobalSkillTestSync(t, func(string) bool { return false })
-			if !os.SameFile(original, skillTestLstat(t, dst)) || !bytes.Equal(raw, readSkillTestFile(t, skillInventoryPath())) ||
-				!os.SameFile(metadata, skillTestLstat(t, skillInventoryPath())) {
-				t.Fatal("legacy pruning or repeated sync replaced an unchanged install or inventory")
+		})
+	}
+}
+
+func TestNewManagedSkillMigrationAfterInventoryRejectsDivergentInstall(t *testing.T) {
+	for _, form := range []string{"link", "copy"} {
+		t.Run(form, func(t *testing.T) {
+			target := globalSkillTestHome(t)
+			empty := skillInventory{Format: skillInventoryFormat, Sources: map[string]managedSkillProof{}, Installs: map[string]skillInstallProof{}}
+			if err := empty.save(nil); err != nil {
+				t.Fatal(err)
 			}
-			// Negative control: without the compatibility entry the same old
-			// code removes both forms. A compatible sync repairs that damage.
-			writeGlobalConfig(t, "agent: claude\n")
-			prune(configFileSkills(globalConfigPath()))
-			assertSkillTestAbsent(t, dst)
-			runGlobalSkillTestSync(t, func(string) bool { return false })
-			inv, _ = readSkillTestInventory(t)
-			if inv.Installs[dst].Form != form || !contains(configFileSkills(globalConfigPath()), "spec-ready") {
-				t.Fatal("repair did not restore the recorded form and legacy enablement")
+			files, err := embeddedSkillFiles("patterns")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writeSkillFiles(librarySkillDir("patterns"), files); err != nil {
+				t.Fatal(err)
+			}
+			dst := filepath.Join(target, "patterns")
+			if form == "link" {
+				userOwned := filepath.Join(t.TempDir(), "user-patterns")
+				writeSkillAt(t, userOwned, "user-owned patterns skill")
+				skillTestSymlink(t, userOwned, dst)
+			} else {
+				writeSkillAt(t, dst, "user-owned patterns skill")
+			}
+			before := skillTestLstat(t, dst)
+
+			var out bytes.Buffer
+			err = cmdSkillGlobal(&out, io.Discard, "sync", "", false, true)
+			if err == nil {
+				t.Fatalf("divergent pre-existing patterns install should block sync:\n%s", &out)
+			}
+			if !strings.Contains(out.String(), dst) || !strings.Contains(out.String(), "ownership cannot be verified") {
+				t.Fatalf("divergent install not reported as unverifiable:\n%s", &out)
+			}
+			inv, _ := readSkillTestInventory(t)
+			if _, recorded := inv.Installs[dst]; recorded {
+				t.Fatal("inventory claimed ownership of a divergent install")
+			}
+			if !os.SameFile(before, skillTestLstat(t, dst)) {
+				t.Fatal("sync replaced or removed a divergent pre-existing install")
 			}
 		})
 	}
@@ -271,7 +355,7 @@ func TestSkillOwnershipPrunesOnlyVerifiedGlobalInstalls(t *testing.T) {
 func TestSkillOwnershipMigration(t *testing.T) {
 	target := globalSkillTestHome(t)
 	writeGlobalConfig(t, "agent: claude\nskills: [extra]\n")
-	for _, name := range []string{"spec", "spec-ready"} {
+	for _, name := range []string{"spec", "spec-ready", "patterns"} {
 		files, err := embeddedSkillFiles(name)
 		if err != nil {
 			t.Fatal(err)

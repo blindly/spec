@@ -212,7 +212,7 @@ const claudeTemplate = `@AGENTS.md
 // including helper files such as pre-apply hooks. These payloads are the
 // bootstrap/update sources for managed global library copies.
 //
-//go:embed skills/spec skills/spec-ready
+//go:embed skills/spec skills/spec-ready skills/patterns
 var embeddedSkillFS embed.FS
 
 func specSkillPayload() string {

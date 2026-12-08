@@ -80,6 +80,11 @@ Lifecycle:
                      self-updates; unrelated user-local skills are
                      ignored
 
+Managed operational skills (spec, spec-ready, and patterns) are
+embedded in the binary, implicitly enabled at user level, and installed only
+into user-level agent skill dirs. Use .spec/skills/<name>/ as an explicit
+repo fork instead of editing their managed copies.
+
 A repo skill is the standard way to give agents project-specific
 conventions: create .spec/skills/<name>/SKILL.md, commit it, and
 spec sync makes it visible to every supported agent working in the

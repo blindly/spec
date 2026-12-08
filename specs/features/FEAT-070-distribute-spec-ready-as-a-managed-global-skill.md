@@ -32,8 +32,8 @@ managed copy.
 
 Addresses: REQ-016, REQ-017
 
-- Treat `spec` and `spec-ready` as managed operational skills with physical
-  source copies in the global skill library and embedded bootstrap/update
+- Treat `spec`, `spec-ready`, and `patterns` as managed operational skills
+  with physical source copies in the global skill library and embedded bootstrap/update
   payloads in the binary.
 - Preserve the existing `spec` skill behavior while generalizing the
   distribution machinery to multiple managed skills and multi-file skill
@@ -50,22 +50,22 @@ Addresses: REQ-016, REQ-017
 
 ## Design
 
-Embed complete skill directory payloads for `spec` and `spec-ready` in the
-binary rather than embedding only `skills/spec/SKILL.md`. Global sync seeds
+Embed complete skill directory payloads for `spec`, `spec-ready`, and
+`patterns` in the binary rather than embedding only `skills/spec/SKILL.md`. Global sync seeds
 missing library sources and updates verified older sources with the complete
 embedded payload, including removing payload files absent upstream. It
 preserves unverified or newer content (FEAT-077).
 Update propagation continues to run global sync through the new binary.
 
 Generalize the managed-global skill rules currently specific to `spec` so
-they apply to both names. At repo scope, resolution is repo fork → physical
+they apply to every managed operational name. At repo scope, resolution is repo fork → physical
 library copy → embedded fallback. Global resolution is physical library copy
 → embedded fallback. Repo sync does not install the default global copies
 into repository agent skill targets and removes obsolete installs only
-when ownership can be established (FEAT-077). Global sync installs both managed skills into
+when ownership can be established (FEAT-077). Global sync installs managed operational skills into
 user-level agent skill targets, normally as symlinks to their library copies.
 
-`spec-ready` cannot be detached through ordinary library enablement commands.
+Managed operational skills cannot be detached through ordinary library enablement commands.
 Compatible global sync records an explicit global `skills:` entry to protect
 active installs from older pruning (FEAT-077). Repo `skills:` entries for
 managed operational skills are inert; they do not alter install scope.
@@ -91,10 +91,11 @@ user to run `spec sync --global`.
 
 ## Acceptance Criteria
 
-- [x] Embedded payloads include every file under `skills/spec/` and
-      `skills/spec-ready/`, including `spec-ready/pre-invoke.py`.
+- [x] Embedded payloads include every file under `skills/spec/`,
+      `skills/spec-ready/`, and `skills/patterns/`, including
+      `spec-ready/pre-invoke.py`.
 - [x] Global sync seeds missing library copies and refreshes verified older managed
-      copies for both `spec` and `spec-ready` without requiring `--force`.
+      copies for managed operational skills without requiring `--force`.
 - [x] `spec-ready` resolves as a library skill once seeded, appears as
       globally enabled, and installs only into user-level agent skill dirs.
 - [x] Repo sync does not install the default global `spec-ready` into repo
@@ -111,4 +112,4 @@ user to run `spec sync --global`.
 - [x] Tests cover multi-file embedding, global seed/update, repo migration,
       repo override, user-level install scoping, and pre-operation resolution.
 - [x] Documentation and the project requirement for managed operational
-      skills describe both `spec` and `spec-ready`.
+      skills describe `spec`, `spec-ready`, and `patterns`.

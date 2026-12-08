@@ -100,7 +100,8 @@ and implement specs. A local web UI provides browsing and editing.
   `.spec/reminders.yml` with a cadence and last-done date. `spec remind`
   manages entries; `spec status` and `spec check` surface due items, and
   agent prompts list them.
-- REQ-016: The agent-facing operational skills `spec` and `spec-ready` have
+- REQ-016: The agent-facing operational skills `spec`, `spec-ready`, and
+  `patterns` have
   physical managed source copies in the global skill library. They are
   implicitly enabled at user level and install only into user-level agent
   skill directories. `spec skill` reports whether those copies and their
@@ -160,6 +161,10 @@ and implement specs. A local web UI provides browsing and editing.
   installs that spec neither desires nor previously recorded must not produce
   repeated warnings merely because they exist in a known agent skill
   directory.
+- REQ-027: Repositories can accumulate reusable implementation patterns in
+  `.spec/patterns/` as plain markdown. Agents must be able to discover and
+  maintain those patterns through a managed operational skill whose static
+  description does not require edits when individual repo patterns are added.
 
 ## Architecture
 
