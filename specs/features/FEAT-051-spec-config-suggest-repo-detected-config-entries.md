@@ -108,7 +108,8 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   `Already configured:` section listing effective values.
 - `--apply` appends a `# suggested by spec config suggest` block
   containing only eligible unset keys — never rewrites existing lines, idempotent
-  on re-run. Each scan is cached at `.spec/suggest.cache` (30-minute
+  on re-run. Per FEAT-092 each appended key carries its evidence as a `#`
+  comment above it (whitespace-collapsed, omitted when empty). Each scan is cached at `.spec/suggest.cache` (30-minute
   TTL): `--apply` reuses the previous scan instead of re-running the
   agent — a scan is expensive and the review-then-apply flow shouldn't
   pay for it twice. A fully consumed apply deletes the cache; partial apply

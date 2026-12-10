@@ -962,6 +962,12 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	}
 	b.WriteString("\n# suggested by spec config suggest\n")
 	for _, s := range eligible {
+		// Persist the evidence as a comment so the config explains why
+		// each command was suggested. Collapse whitespace so a reason
+		// cannot inject config lines or extra comments.
+		if reason := strings.Join(strings.Fields(s.reason), " "); reason != "" {
+			fmt.Fprintf(&b, "# %s\n", reason)
+		}
 		fmt.Fprintf(&b, "%s: %s\n", s.key, s.value)
 	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)

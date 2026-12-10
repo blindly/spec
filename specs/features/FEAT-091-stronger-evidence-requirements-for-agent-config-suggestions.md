@@ -1,12 +1,13 @@
 ---
+covers: [suggest.go, suggest_test.go, devin_models_test.go]
 created: 2026-12-10
+depends_on: FEAT-051
 id: FEAT-091
 promoted_from: IDEA-027
 status: implemented
 title: Stronger evidence requirements for agent config suggestions
 type: feature
-depends_on: [FEAT-051]
-covers: [suggest.go, suggest_test.go, devin_models_test.go]
+verified: a1f3125c412a303c6955366e30b874da584ac7a7
 ---
 
 # Stronger evidence requirements for agent config suggestions

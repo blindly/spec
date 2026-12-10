@@ -458,6 +458,28 @@ func TestSuggestApplyReusesCache(t *testing.T) {
 	}
 }
 
+func TestSuggestApplyPreservesEvidence(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "agent: none\n")
+	writeFile(t, st, "go.mod", "module x\n")
+	writeFile(t, st, "package.json", `{"scripts":{"clean":"rm -rf x"}}`)
+	writeSuggestCache(st.Root, []suggestion{
+		{"build", "[custom build]", "go.mod, package.json: scripts.clean"},
+		{"verify", "[custom verify]", "package.json  scripts"},
+	})
+	var out bytes.Buffer
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readSuggestTestConfig(t, st)
+	want := "# suggested by spec config suggest\n" +
+		"# go.mod, package.json: scripts.clean\nbuild: [custom build]\n" +
+		"# package.json scripts\nverify: [custom verify]\n"
+	if !strings.Contains(cfg, want) {
+		t.Fatalf("apply should write evidence comments above each key:\n%s", cfg)
+	}
+}
+
 func TestSuggestNeedsSpecDir(t *testing.T) {
 	quietPATH(t)
 	dir := t.TempDir()
@@ -589,7 +611,7 @@ printf '%s\n' 'verify: [make test]  # Makefile'
 		t.Fatalf("suggest must run Claude only for repo inspection: calls = %q, err = %v", data, err)
 	}
 	if data, err := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml")); err != nil ||
-		string(data) != config+"\n# suggested by spec config suggest\nverify: [make test]\n" {
+		string(data) != config+"\n# suggested by spec config suggest\n# Makefile\nverify: [make test]\n" {
 		t.Fatalf("suggest --apply should append only the flat suggestion: config = %q, err = %v", data, err)
 	}
 }

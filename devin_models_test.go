@@ -110,7 +110,7 @@ agents:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(data), config+"\n# suggested by spec config suggest\nverify: [make test]\n"; got != want {
+	if got, want := string(data), config+"\n# suggested by spec config suggest\n# Makefile\nverify: [make test]\n"; got != want {
 		t.Fatalf("suggest --apply changed more than the flat suggestion:\n%s", got)
 	}
 }
