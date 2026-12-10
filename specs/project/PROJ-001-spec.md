@@ -170,6 +170,10 @@ and implement specs. A local web UI provides browsing and editing.
   changes implement or affect, with project pattern conventions informing
   the review. Review findings are advisory output and never block commit,
   push, or verification flows automatically.
+- REQ-029: Local cleanup commands are configured by the user or repository
+  (repo wins) and run only through an explicit `spec clean` invocation.
+  The tool does not infer deletion targets or invoke cleanup automatically
+  from verification, commit, build, deployment, hook, or apply flows.
 
 ## Architecture
 

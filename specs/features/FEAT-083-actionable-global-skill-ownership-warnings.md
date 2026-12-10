@@ -5,6 +5,7 @@ id: FEAT-083
 status: implemented
 title: Actionable global skill ownership warnings
 type: feature
+verified: ccd215612b3cb5fe3c0fa2e92e7400d5cc2a393f
 ---
 
 # Actionable global skill ownership warnings
@@ -55,13 +56,14 @@ Addresses: REQ-026
   independent local state. They must be left untouched and must not produce
   repeated sync, update, or check warnings merely for existing.
 - An unrecorded install that collides with a desired managed or enabled
-  skill remains a blocking finding because it prevents safe installation or
-  repair.
+  skill remains a blocking finding when ownership cannot be established
+  through inventory or permitted migration evidence.
 - Recorded installs whose current identity no longer matches the inventory
   remain findings whether their target directory is active or inactive.
-- First-run migration may still adopt exact desired legacy installs when
-  their link or payload identity proves ownership; it must not claim
-  divergent or unrelated user content.
+- Migration may adopt exact desired legacy installs when their link or
+  payload identity proves ownership. This includes first-run migration and
+  newly managed operational skills absent from an existing inventory's
+  source proofs; it must not claim divergent or unrelated user content.
 
 ## Design
 
@@ -110,9 +112,11 @@ disappears once independent local state is not treated as a finding.
 
 ### Migration behavior
 
-First migration from a pre-inventory installation still inspects desired
-paths so exact links or payload copies can be adopted. Divergent copies are
-not adopted. If a divergent copy occupies a desired path, the migration
+Migration inspects desired paths so exact links or payload copies can be
+adopted without changing their form. This applies both to a first migration
+from a pre-inventory installation and to newly managed operational skills
+whose source proof is absent from an existing inventory. Divergent copies
+are not adopted. If a divergent copy occupies a desired path, migration
 reports that concrete conflict. Divergent copies for undesired skills are
 local state and do not warn.
 
@@ -138,8 +142,9 @@ they collide with a desired or recorded managed path.
 - [x] Recorded installs or sources with changed, unexpected, or ambiguous
       identity still produce ownership findings regardless of target
       activity.
-- [x] First migration still adopts exact desired legacy links/copies without
-      changing their form and never adopts divergent user content.
+- [x] Migration adopts exact desired legacy links/copies without changing
+      their form, including newly managed operational skills absent from
+      existing source proofs, and never adopts divergent user content.
 - [x] Repeated `spec update` or `spec sync --global` output is quiet for
       independent local skills while preserving actionable findings.
 - [x] Tests cover active/inactive target separation, undesired local copies,

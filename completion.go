@@ -37,7 +37,7 @@ var completionTable = map[string]cmdComp{
 	"refine":     {flags: []string{"--force"}, args: []string{"spec-id"}},
 	"apply": {flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
-	"drift":    {flags: []string{"--review", "--yes"}, args: []string{"spec-id"}},
+	"drift":    {flags: []string{"--review", "--yes", "--no-auto-apply"}, args: []string{"spec-id"}},
 	"review":   {flags: []string{"--staged", "--base"}, args: []string{"spec-id"}},
 	"covers":   {flags: []string{"--infer"}, args: []string{"spec-id"}},
 	"verified": {args: []string{"spec-id"}},
@@ -82,7 +82,7 @@ var completionTable = map[string]cmdComp{
 	// no completions beyond the command name — listed so the table
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
-	"status": {}, "ps": {}, "advise": {flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {flags: []string{"--repo", "--global"}}, "verify": {}, "precheck": {}, "build": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
+	"status": {}, "ps": {}, "advise": {flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {flags: []string{"--repo", "--global"}}, "verify": {}, "precheck": {}, "build": {}, "clean": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
 	"sync":     {flags: []string{"--global", "--all-repos", "--force", "--quiet"}},
 	"migrate":  {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},

@@ -1194,6 +1194,20 @@ func cmdBuild(out, errOut io.Writer) error {
 	return runChecks(st.Root, cfg, cfg.Build, out, errOut)
 }
 
+// cmdClean runs only the explicitly configured cleanup list.
+func cmdClean(out, errOut io.Writer) error {
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	if len(cfg.Clean) == 0 {
+		fmt.Fprintln(out, "No cleanup commands configured (set `clean: [cmd, ...]` in config).")
+		return nil
+	}
+	return runCommandList(st.Root, cfg, cfg.Clean, "cleanup command", "Cleanup complete.", out, errOut)
+}
+
 // cmdDeploy runs the deploy: pipeline — unlike the check lists, deploy
 // steps are dependent, so it stops on the first failure.
 func cmdDeploy(out, errOut io.Writer) error {
@@ -1241,25 +1255,29 @@ func runPipeline(root string, cfg Config, cmds []string, out, errOut io.Writer) 
 	return nil
 }
 
-// runChecks runs every command in root; all run even if one fails.
+func runChecks(root string, cfg Config, checks []string, out, errOut io.Writer) error {
+	return runCommandList(root, cfg, checks, "check", "All checks passed.", out, errOut)
+}
+
+// runCommandList runs every command in root; all run even if one fails.
 // Commands are split with splitArgs and all are parsed before any runs,
 // so a quoting error runs nothing.
-func runChecks(root string, cfg Config, checks []string, out, errOut io.Writer) error {
-	argvs := make([][]string, len(checks))
-	for i, check := range checks {
-		argv, err := splitArgs(check)
+func runCommandList(root string, cfg Config, cmds []string, label, success string, out, errOut io.Writer) error {
+	argvs := make([][]string, len(cmds))
+	for i, entry := range cmds {
+		argv, err := splitArgs(entry)
 		if err != nil {
-			return fmt.Errorf("check %q: %w", check, err)
+			return fmt.Errorf("%s %q: %w", label, entry, err)
 		}
 		argvs[i] = argv
 	}
 	failed := 0
-	for i, check := range checks {
+	for i, entry := range cmds {
 		argv := argvs[i]
 		if len(argv) == 0 {
 			continue
 		}
-		fmt.Fprintf(out, "── %s\n", check)
+		fmt.Fprintf(out, "── %s\n", entry)
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
@@ -1269,19 +1287,19 @@ func runChecks(root string, cfg Config, checks []string, out, errOut io.Writer) 
 		cancel()
 		switch {
 		case ctx.Err() == context.DeadlineExceeded:
-			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", check, cfg.AgentTimeout)
+			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
 			failed++
 		case runErr != nil:
-			fmt.Fprintf(out, "FAIL  %s (%v)\n", check, runErr)
+			fmt.Fprintf(out, "FAIL  %s (%v)\n", entry, runErr)
 			failed++
 		default:
-			fmt.Fprintf(out, "PASS  %s\n", check)
+			fmt.Fprintf(out, "PASS  %s\n", entry)
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d check(s) failed", failed)
+		return fmt.Errorf("%d %s(s) failed", failed, label)
 	}
-	fmt.Fprintln(out, "All checks passed.")
+	fmt.Fprintln(out, success)
 	return nil
 }
 
@@ -1975,8 +1993,8 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	// The drift check isn't optional: other specs covering files the run
 	// changed get reviewed against the diff. Verified stamping is
 	// automatic; a stale-verdict rewrite still confirms per drift
-	// --review's contract (or applies under --yes).
-	if !opts.NoReview && len(affected) > 0 {
+	// --review's contract (or applies under --yes/configured auto-apply).
+	if !opts.NoReview && cfg.DriftReview != "none" && len(affected) > 0 {
 		if g := loadGit(st.Root); g != nil {
 			stale, _ := g.systemDrift(st, cfg)
 			want := map[string]bool{}
@@ -1991,7 +2009,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 			}
 			if len(toReview) > 0 {
 				fmt.Fprintf(out, "\nReviewing %d spec(s) covering files this run changed…\n", len(toReview))
-				if err := reviewDrift(in, out, errOut, st, cfg, g, toReview, opts.Yes); err != nil {
+				if err := reviewDrift(in, out, errOut, st, cfg, g, toReview, opts.Yes || cfg.DriftReview == "auto"); err != nil {
 					fmt.Fprintf(errOut, "%v\n", err)
 				}
 			}

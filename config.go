@@ -45,6 +45,7 @@ type Config struct {
 	PushCommand     string   // custom push command template ({branch}, {ref} placeholders); empty = git push origin <ref>
 	PushOnCommit    bool     // spec commit pushes after a successful commit (repo-only — push policy is clone state)
 	Build           []string // build commands run by spec build
+	Clean           []string // cleanup commands run only by spec clean
 	Deploy          []string // deploy pipeline run by spec deploy
 	PreCommit       []string // cheap checks run by spec commit / spec precheck
 	PreApplySkills  []string // skills whose pre-invoke.py hooks run before spec apply prompts
@@ -53,6 +54,7 @@ type Config struct {
 	VersionStamp    bool     // spec commit refreshes VERSION (opt-in by the file's presence); spec release stamps + tags
 	Release         bool     // spec release allowed — VERSION opts into stamping, this opts into tagging
 	CommitAgent     bool     // spec commit asks a configured agent for the message by default (--no-agent or commit_agent: false disables)
+	DriftReview     string   // drift review policy: ask, auto, or none
 	Skills          []string // library skills (~/.config/spec/skills/<name>/) enabled for this repo
 	SkillTargets    []string // agent skill dirs installed copies are generated into
 	SkillAgents     []string // additional agents whose skill dirs join the targets
@@ -71,7 +73,7 @@ var (
 
 func defaultConfig() Config {
 	return Config{Agent: "none", AgentTimeout: defaultAgentTimeout, WebPort: 8080, WebHost: "127.0.0.1",
-		VersionStamp: true, CommitAgent: true,
+		VersionStamp: true, CommitAgent: true, DriftReview: "ask",
 		Statuses: defaultStatuses, DoneStatuses: defaultDoneStatuses, IdeaStatuses: defaultIdeaStatuses}
 }
 
@@ -590,6 +592,13 @@ func loadConfig(root string) Config {
 			k.set(&cfg, v)
 		}
 	}
+	if !containsStr([]string{"ask", "auto", "none"}, cfg.DriftReview) {
+		path := globalPath
+		if _, ok := repoRaw["drift_review"]; ok {
+			path = repoConfigPath(root)
+		}
+		cfg.configIssues = append(cfg.configIssues, configIssue{path: path, msg: "invalid drift_review: want ask, auto, or none"})
+	}
 	cfg.Skills = unionStrings(parseList(globalRaw["skills"]), parseList(repoRaw["skills"]))
 	return cfg
 }
@@ -709,6 +718,8 @@ var configKeys = []configKey{
 		listSetter(func(c *Config) *[]string { return &c.PreAcceptSkills })},
 	{"build", "global+repo", false, "build commands run by spec build",
 		listSetter(func(c *Config) *[]string { return &c.Build })},
+	{"clean", "global+repo", false, "cleanup commands run only by explicit spec clean",
+		listSetter(func(c *Config) *[]string { return &c.Clean })},
 	{"deploy", "global+repo", false, "deploy pipeline run by spec deploy — stops on first failure",
 		listSetter(func(c *Config) *[]string { return &c.Deploy })},
 	{"skill_targets", "global+repo", false, "extra repo dirs skills install into — the agent's dir and skill_agents dirs are always targets",
@@ -720,6 +731,8 @@ var configKeys = []configKey{
 		func(c *Config, v string) { c.Persona = strings.Trim(v, `"'`) }},
 	{"commit_agent", "global+repo", false, "agent writes spec commit messages by default",
 		func(c *Config, v string) { c.CommitAgent = notFalsey(v) }},
+	{"drift_review", "global+repo", false, "drift review policy: ask (default), auto, or none (skip post-apply review)",
+		func(c *Config, v string) { c.DriftReview = unquote(v) }},
 	{"version_stamp", "global+repo", false, "spec commit refreshes VERSION when the repo has one",
 		func(c *Config, v string) { c.VersionStamp = notFalsey(v) }},
 	{"web_host", "global+repo", false, "spec web bind address",
@@ -782,11 +795,11 @@ func (c Config) report() (string, error) {
 			agents.WriteString(report)
 		}
 	}
-	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t",
+	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s",
 		c.WebHost, c.WebPort, c.editor(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent), firstErr
+		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview), firstErr
 }
 
 const globalConfigTemplate = `# Global defaults for all spec-managed repositories.
@@ -798,6 +811,7 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds
 # commit_agent: false   # opt out of agent-written commit messages (default: on when an agent is configured)
+# drift_review: ask   # ask | auto (apply rewrites) | none (skip post-apply review)
 
 # Optional class overrides. A class launch or explicit class environment starts
 # with essentials. Set a class launch key to null to reset the entire class.
@@ -832,6 +846,10 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 
 # Verification — run by spec verify and after spec apply (no shell; quotes group args)
 # verify: [go test ./..., spec validate, spec check]
+
+# Cleanup — runs only on explicit spec clean, without prompting or guessing targets.
+# Plain argv (no implicit shell); opt in with sh -c when needed. Repo list replaces global.
+# clean: [make clean]
 
 # Pre-commit — fast checks run by spec commit and the pre-commit hook
 # (keep them cheap; the full suite stays in verify:)
@@ -878,6 +896,7 @@ const repoConfigTemplate = `version: 1
 # agent_env: [LANG, API_TOKEN=deploy_token]  # empty inherits the environment
 # agent_timeout: 3600   # seconds
 # commit_agent: false   # opt out of agent-written commit messages (default: on when an agent is configured)
+# drift_review: ask   # ask | auto (apply rewrites) | none (skip post-apply review)
 
 # Optional class overrides. A class launch or explicit class environment starts
 # with essentials. Set a class launch key to null to reset the entire class.
@@ -912,6 +931,10 @@ const repoConfigTemplate = `version: 1
 
 # Verification — run by spec verify and after spec apply (no shell; quotes group args)
 # verify: [go test ./..., spec validate, spec check]
+
+# Cleanup — runs only on explicit spec clean, without prompting or guessing targets.
+# Plain argv (no implicit shell); opt in with sh -c when needed. Repo list replaces global.
+# clean: [make clean]
 
 # Pre-commit — fast checks run by spec commit and the pre-commit hook
 # (keep them cheap; the full suite stays in verify:)

@@ -455,6 +455,160 @@ func TestDriftReviewStale(t *testing.T) {
 	}
 }
 
+func TestDriftReviewAutoApplyConfig(t *testing.T) {
+	st, s, _ := driftedSpec(t)
+	newBody := "# reviewed\n\n## Summary\n\nnow describes NEW behavior\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [x] x\n"
+	fakeReviewAgent(t, st, "VERDICT: stale\nREASON: behavior changed\n\n"+newBody)
+	configPath := filepath.Join(st.Root, configDir, "config.yml")
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, st, ".spec/config.yml", string(raw)+"drift_review: auto\n")
+	setTerminal(t, false)
+
+	var out bytes.Buffer
+	if err := cmdDrift(strings.NewReader(""), &out, io.Discard, []string{"--review", s.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	got := st.Get(s.ID())
+	if !strings.Contains(got.Body, "now describes NEW behavior") || metaGet(got.Meta, "verified", "") == "" {
+		t.Fatalf("configured auto-apply should update and stamp the spec:\n%s\n%s", out.String(), got.Body)
+	}
+}
+
+func TestDriftReviewNoAutoApplyOverridesConfig(t *testing.T) {
+	st, s, _ := driftedSpec(t)
+	newBody := "# reviewed\n\n## Summary\n\nnow describes NEW behavior\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [x] x\n"
+	fakeReviewAgent(t, st, "VERDICT: stale\nREASON: behavior changed\n\n"+newBody)
+	configPath := filepath.Join(st.Root, configDir, "config.yml")
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, st, ".spec/config.yml", string(raw)+"drift_review: auto\n")
+	setTerminal(t, false)
+
+	var out bytes.Buffer
+	if err := cmdDrift(strings.NewReader(""), &out, io.Discard, []string{"--review", "--no-auto-apply", s.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(st.Get(s.ID()).Body, "now describes NEW behavior") {
+		t.Fatalf("--no-auto-apply should restore confirmation:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "not applied") || strings.Contains(out.String(), "set drift_review") {
+		t.Fatalf("expected the unapplied proposal output without redundant config advice:\n%s", out.String())
+	}
+}
+
+func TestDriftReviewAutoApplyConfigPrecedence(t *testing.T) {
+	for _, global := range []string{"ask", "auto", "none"} {
+		for _, repo := range []string{"", "ask", "auto", "none"} {
+			t.Run(global+"/"+repo, func(t *testing.T) {
+				st := setupRepo(t)
+				if err := os.MkdirAll(filepath.Dir(globalConfigPath()), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(globalConfigPath(), []byte("drift_review: "+global+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				want := global
+				if repo != "" {
+					writeFile(t, st, ".spec/config.yml", "drift_review: "+repo+"\n")
+					want = repo
+				}
+				cfg := loadConfig(st.Root)
+				if cfg.DriftReview != want || cfg.configError() != nil {
+					t.Fatalf("want %s, got %s: %v", want, cfg.DriftReview, cfg.configError())
+				}
+				if !strings.Contains(cfg.String(), "drift_review: "+want) {
+					t.Fatal("effective config missing policy")
+				}
+			})
+		}
+	}
+}
+
+func TestApplyDriftReviewAutoApplyConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	for _, mode := range []string{"ask", "auto", "none"} {
+		for _, opts := range []applyOpts{{}, {Yes: true}, {NoReview: true, Yes: true}} {
+			t.Run(fmt.Sprintf("%s/%+v", mode, opts), func(t *testing.T) {
+				st := setupRepo(t)
+				commit := gitInit(t, st)
+				other := liveFeature(t, st, "other", "shared.go")
+				target := featureWithStatus(t, st, "target", "accepted")
+				writeFile(t, st, "shared.go", "package x\n")
+				newBody := "# other\n\n## Summary\n\nupdated by drift review\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [x] x\n"
+				fake := filepath.Join(st.Root, "fakeagent.sh")
+				script := `#!/bin/sh
+prompt=$(cat)
+if printf '%s\n' "$prompt" | grep -q 'You are checking whether a spec still describes'; then
+printf 'VERDICT: stale\nREASON: behavior changed\n\n'
+cat <<'REVIEWBODY'
+` + newBody + `REVIEWBODY
+exit 0
+fi
+printf '// edited\n' >> shared.go
+for f in specs/*/` + target + `-*.md; do
+  sed 's/^status: .*/status: implemented/' "$f" > "$f.t" && mv "$f.t" "$f"
+done
+echo applied
+`
+				os.WriteFile(fake, []byte(script), 0o755)
+				writeFile(t, st, ".spec/config.yml", "agent_cmd: sh "+fake+"\ndrift_review: "+mode+"\n")
+				commit("init")
+				setTerminal(t, false)
+				if _, err := runApply(nil, applyOpts{}, ""); err == nil || !strings.Contains(err.Error(), "--yes") {
+					t.Fatalf("drift auto-apply must not bypass bare apply confirmation: %v", err)
+				}
+
+				out, err := runApply([]string{target}, opts, "")
+				if err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				got := st.Get(other.ID())
+				wantApply := mode != "none" && !opts.NoReview && (mode == "auto" || opts.Yes)
+				if strings.Contains(got.Body, "updated by drift review") != wantApply || (metaGet(got.Meta, "verified", "") != "") != wantApply {
+					t.Fatalf("post-apply drift review should auto-apply and stamp %s:\n%s\n%s", other.ID(), out, got.Body)
+				}
+				if (mode == "none" || opts.NoReview) && strings.Contains(out, "against") {
+					t.Fatal("disabled review launched agent")
+				}
+			})
+		}
+	}
+}
+
+func TestDriftReviewYesAndNoAutoApplyConflict(t *testing.T) {
+	if err := cmdDrift(strings.NewReader(""), io.Discard, io.Discard, []string{"--review", "--yes", "--no-auto-apply"}); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("expected mutually exclusive flags error, got %v", err)
+	}
+}
+
+func TestDriftReviewAutoApplyDocs(t *testing.T) {
+	for _, want := range []string{"drift_review", "--no-auto-apply"} {
+		if !strings.Contains(commandDocByName["drift"], want) {
+			t.Fatalf("drift help missing %q", want)
+		}
+		if !strings.Contains(globalConfigTemplate, "drift_review") || !strings.Contains(repoConfigTemplate, "drift_review") {
+			t.Fatal("config templates missing drift_review")
+		}
+	}
+	if !containsStr(completionTable["drift"].flags, "--no-auto-apply") {
+		t.Fatal("drift completion missing --no-auto-apply")
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "drift_review") {
+		t.Fatal("README missing drift_review")
+	}
+}
+
 func TestApplyTracksCoverage(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script fake agent")
@@ -575,5 +729,50 @@ func TestWebDriftBadge(t *testing.T) {
 	page := webGet(t, srv+"/spec/"+s.ID())
 	if !strings.Contains(page, "change behavior") || !strings.Contains(page, "spec verified "+s.ID()) {
 		t.Fatalf("spec page drift note missing:\n%s", page)
+	}
+}
+
+func TestDriftReviewPolicyModes(t *testing.T) {
+	for _, mode := range []string{"ask", "auto", "none"} {
+		for _, yes := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/yes=%t", mode, yes), func(t *testing.T) {
+				st, spec, _ := driftedSpec(t)
+				fakeReviewAgent(t, st, "VERDICT: stale\nREASON: changed\n\n# reviewed\n\n## Summary\n\nnew policy body\n")
+				raw, err := os.ReadFile(repoConfigPath(st.Root))
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, st, ".spec/config.yml", string(raw)+"drift_review: "+mode+"\n")
+				setTerminal(t, false)
+				args := []string{"--review"}
+				if yes {
+					args = append(args, "--yes")
+				}
+				var out bytes.Buffer
+				if err := cmdDrift(strings.NewReader(""), &out, io.Discard, args); err != nil {
+					t.Fatal(err)
+				}
+				applied := strings.Contains(st.Get(spec.ID()).Body, "new policy body")
+				if applied != (mode == "auto" || yes) {
+					t.Fatalf("wrong application for %s, yes=%t: %s", mode, yes, out.String())
+				}
+				if !strings.Contains(out.String(), "STALE") {
+					t.Fatal("explicit review must run even under none")
+				}
+			})
+		}
+	}
+}
+
+func TestDriftReviewInvalidPolicy(t *testing.T) {
+	for _, value := range []string{"yes", "true", "bogus", ""} {
+		t.Run(value, func(t *testing.T) {
+			st := setupRepo(t)
+			writeFile(t, st, ".spec/config.yml", "drift_review: "+value+"\nagent_cmd: nonexistent-review-agent\n")
+			err := cmdDrift(strings.NewReader(""), io.Discard, io.Discard, []string{"--review"})
+			if err == nil || !strings.Contains(err.Error(), "want ask, auto, or none") {
+				t.Fatalf("expected policy diagnostic, got %v", err)
+			}
+		})
 	}
 }

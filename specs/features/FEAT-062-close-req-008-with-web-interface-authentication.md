@@ -7,6 +7,7 @@ promoted_from: IDEA-001
 status: implemented
 title: Web interface authentication
 type: feature
+verified: ccd215612b3cb5fe3c0fa2e92e7400d5cc2a393f
 ---
 
 # Web interface authentication

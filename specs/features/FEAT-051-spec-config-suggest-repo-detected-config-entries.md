@@ -13,7 +13,8 @@ type: feature
 
 `spec config suggest [--apply]` proposes `.spec/config.yml` entries
 (`build`, `verify`, `pre_commit`, `deploy`, `agent`, `release`) each with
-its evidence. Agent-first: a configured agent inspects the codebase and
+its evidence. It does not suggest `clean:`; cleanup commands are explicitly
+configured (FEAT-088). A configured agent inspects the codebase and
 emits `key: value  # evidence` lines; without an agent (or on agent
 failure/unparseable output) it falls back to deterministic detection —
 manifests, CI workflows, lockfiles, Makefile targets, agent CLIs on PATH.

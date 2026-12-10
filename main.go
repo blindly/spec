@@ -37,6 +37,12 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"verify":   func(a []string, o, e io.Writer) error { return cmdVerify(o, e) },
 	"precheck": func(a []string, o, e io.Writer) error { return cmdPrecheck(o, e) },
 	"build":    func(a []string, o, e io.Writer) error { return cmdBuild(o, e) },
+	"clean": func(a []string, o, e io.Writer) error {
+		if len(a) != 0 {
+			return fmt.Errorf("usage: spec clean (no arguments)")
+		}
+		return cmdClean(o, e)
+	},
 	"deploy":   func(a []string, o, e io.Writer) error { return cmdDeploy(o, e) },
 	"migrate":  func(a []string, o, e io.Writer) error { return cmdMigrate(o, e, a) },
 	"describe": func(a []string, o, e io.Writer) error { return cmdDescribe(o, e) },

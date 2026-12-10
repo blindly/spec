@@ -46,15 +46,21 @@ func printDrift(out io.Writer, d *driftInfo) {
 }
 
 func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
-	ids, flags, err := splitFlags(args, "--review", "--yes")
+	ids, flags, err := splitFlags(args, "--review", "--yes", "--no-auto-apply")
 	if err != nil {
 		return err
+	}
+	if flags["--yes"] && flags["--no-auto-apply"] {
+		return fmt.Errorf("--yes and --no-auto-apply are mutually exclusive")
 	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
 	cfg := loadConfig(st.Root)
+	if err := cfg.configError(); err != nil {
+		return err
+	}
 	g := loadGit(st.Root)
 	if g == nil {
 		fmt.Fprintln(out, noGitMsg)
@@ -74,7 +80,8 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 		}
 	}
 	if flags["--review"] {
-		return reviewDrift(in, out, errOut, st, cfg, g, stale, flags["--yes"])
+		yes := flags["--yes"] || (cfg.DriftReview == "auto" && !flags["--no-auto-apply"])
+		return reviewDrift(in, out, errOut, st, cfg, g, stale, yes)
 	}
 	for _, d := range stale {
 		printDrift(out, d)
@@ -209,7 +216,11 @@ func reviewDrift(in io.Reader, out, errOut io.Writer, st Store, cfg Config, g *g
 		apply := yes
 		if !yes {
 			if !stdinIsTerminal() {
-				fmt.Fprintf(out, "  not applied (run interactively, or pass --yes)\n")
+				hint := "run interactively, pass --yes, or set drift_review: auto"
+				if cfg.DriftReview == "auto" {
+					hint = "run interactively or pass --yes"
+				}
+				fmt.Fprintf(out, "  not applied (%s)\n", hint)
 				continue
 			}
 			fmt.Fprintf(out, "Apply this update to %s? [y/N] ", s.ID())

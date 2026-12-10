@@ -97,6 +97,7 @@ history for older specs.
 ` + "```" + `
 spec drift                 # list possibly-stale specs, with the commits involved
 spec drift --review        # the agent checks each one: accurate → verified, stale → proposed update
+                           # (y applies; --yes or drift_review: auto applies without asking)
 spec verified FEAT-004     # checked, still accurate — clears the flag until the code changes again
 ` + "```" + `
 
@@ -279,6 +280,7 @@ spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # --no-verify skips verify
 spec verify     # run verify: commands from .spec/config.yml
 spec build      # run build: commands (plain argv, no shell)
+spec clean      # explicitly run configured clean: commands (no prompt)
 spec deploy     # run deploy: pipeline — stops on first failure
 spec migrate [name] [--dry-run] [--no-verify]
                 # named convention migrations (pnpm, yarn-berry);
@@ -428,8 +430,13 @@ var commandDocs = []commandDoc{
                                        --repo limits to repository state; --global audits desired
                                        and recorded user-level skills and ownership metadata
                                        without writing files. It ignores unrelated local skills`},
-	{"drift", `  spec drift [--review [--yes]] [id...]   Specs whose covered code changed since they were last updated;
-                                       --review asks the agent if each is stale and proposes an update`},
+	{"drift", `  spec drift [--review [--yes|--no-auto-apply]] [id...]
+                                       Specs whose covered code changed since they were last updated;
+                                       --review asks the agent if each is stale and proposes an update.
+                                       Stale updates apply on confirmation, with --yes, or when
+                                       drift_review: auto; --no-auto-apply forces confirmation.
+                                       drift_review: ask is the default; none skips only automatic
+                                       post-apply review, not explicit --review or drift detection`},
 	{"review", `  spec review [--staged|--base <ref>] [id...]   Advisory agent review of working-tree changes,
                                        grounded in the acceptance criteria of the specs those
                                        changes implement or affect plus .spec/patterns/ conventions.
@@ -461,6 +468,11 @@ var commandDocs = []commandDoc{
 	{"verify", `  spec verify                        Run configured verification commands`},
 	{"build", `  spec build                         Run configured build: commands (plain argv,
                                        no shell — the canonical "build this repo")`},
+	{"clean", `  spec clean                         Run configured clean: commands from the repo root.
+                                       Runs all commands even after a failure, with agent_timeout
+                                       per command. Exits non-zero on failure; no commands is a no-op.
+                                       Explicit only: no prompt, no inferred deletion targets.
+                                       Plain argv, no implicit shell (use sh -c if needed).`},
 	{"deploy", `  spec deploy                        Run the deploy: pipeline — steps are dependent,
                                        stops on the first failure`},
 	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…,

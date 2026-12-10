@@ -76,7 +76,7 @@ coverage alone.
 | `spec fact [list\|get\|set\|unset\|link\|unlink\|discover [--yes]]` | Manage public and secret project facts (`set --secret <key> <value>`) |
 | `spec remind [list\|add <title> --every <period> [--spec <id>]\|done <id>\|remove <id>]` | Track recurring obligations in `.spec/reminders.yml` (`--every`: `7d`, `30d`, … or `weekly`/`monthly`/`quarterly`/`yearly`); `spec status`/`spec check` and agent prompts surface due items |
 | `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks, drift, and unresolved template placeholders in non-draft specs; scope to repository state or user-level skills when needed |
-| `spec drift [--review [--yes]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation. Needs git |
+| `spec drift [--review [--yes\|--no-auto-apply]] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation, with `--yes`, or when `drift_review: auto` (`--no-auto-apply` forces confirmation). Needs git |
 | `spec review [--staged\|--base <ref>] [id…]` | Advisory agent code review of working-tree changes (`--staged`: the index; `--base <ref>`: `<ref>...HEAD`), grounded in the acceptance criteria of the specs those changes implement or affect plus `.spec/patterns/` conventions. With no ids, relevant specs are inferred from `covers:` overlap — a hint, not a promise; uncovered changes are reported. Findings cite severity, file:line, and the grounded reference. Exit codes: 0 clean, 1 findings, 2 operational failure. Uses the `review` agent class, falling back to the base agent; never runs in commit, push, or verify flows automatically |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec. `spec apply` records covers automatically |
 | `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec`, `spec-ready`, and `patterns` skills), plus `local` dirs spec didn't install |
@@ -93,6 +93,7 @@ coverage alone.
 | `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
 | `spec precheck` | Run configured `pre_commit: [...]` checks standalone — what `spec commit` and the `pre-commit` hook run; keep them cheap (lint, format, typecheck) |
 | `spec build` | Run configured `build: [...]` commands — the canonical "build this repo" entrypoint |
+| `spec clean` | Run configured `clean: [...]` commands to remove generated local state — explicit only, no prompt |
 | `spec deploy` | Run the `deploy: [...]` pipeline — steps are dependent, stops on the first failure |
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
@@ -109,6 +110,25 @@ coverage alone.
 All operations are filesystem-only; no network access is required. LLM
 agent commands only run when an agent is configured; offline commands and
 deterministic fallbacks remain available where documented.
+
+## Local cleanup
+
+Set `clean:` in `.spec/config.yml` or the global spec config, for example:
+
+```yaml
+clean: [make clean, sh -c 'find ./build -name "*.pyc" -delete']
+```
+
+The repo list replaces the global list; use `clean: []` to disable a global
+list for one repo. `spec clean` runs the commands from the repo root in
+order, with `agent_timeout` per command. It reports each failure, continues
+with the remaining commands, and exits non-zero if any failed. An empty or
+missing list is a no-op. Arguments support quoting, but shell features like
+globs and redirects need an explicit shell such as `sh -c`.
+
+Invoking `spec clean` is confirmation: review the configured commands first.
+Spec never guesses what to delete, suggests `clean:` entries, or invokes
+cleanup automatically from other workflows.
 
 ## Advisory orientation
 
@@ -185,6 +205,7 @@ agent_cmd: "mycli --flag {prompt}"   # custom command; {prompt} = prompt arg,
                                      # omitted = prompt on stdin
 agent_env: []          # e.g. [LANG, API_TOKEN=deploy_token]
 agent_timeout: 3600     # seconds
+drift_review: ask    # ask (default) | auto (apply rewrites) | none (skip post-apply review)
 web_host: 127.0.0.1    # bind address for `spec web`; 0.0.0.0 exposes it (--host overrides); all routes use ephemeral Basic Auth
 web_port: 8080         # default port for `spec web` (--port overrides)
 statuses: [draft, proposed, accepted, implemented, deprecated, rejected]
@@ -199,6 +220,22 @@ push_on_commit: true                 # optional — `spec commit` pushes (via `s
 editor: vim            # falls back to $EDITOR, then vi
 viewer: "glow --style dark {file}" # optional; default is built-in plain output
 ```
+
+`drift_review` controls agent review of possibly-stale living specs:
+
+- `ask` (default): review and confirm proposed rewrites.
+- `auto`: review and apply proposed rewrites without prompting.
+- `none`: skip automatic post-apply review. Explicit `spec drift --review`
+  still runs and asks before rewriting; drift detection and warnings stay on.
+
+For a direct review, `--yes` approves rewrites and `--no-auto-apply` restores
+confirmation; those flags are mutually exclusive. `spec apply --no-review`
+always skips post-apply review. `spec apply --yes` approves rewrites only
+when review runs; it does not override `none`. No mode bypasses bare apply's
+separate scope confirmation.
+
+The intermediate `drift_review_auto_apply` boolean is no longer supported:
+replace `true` with `drift_review: auto`, or `false` with `drift_review: ask`.
 
 `spec config init [global|repo]` writes the annotated template listing
 every supported key; add `--force` to regenerate an existing file.

@@ -100,7 +100,11 @@ Addresses: REQ-014
   - **accurate:** stamp `verified:`.
   - **stale:** show the reason and a diff of the proposed body. Apply it on
     `y` (or with `--yes`); otherwise leave the spec unchanged. Applying also
-    stamps `verified:`.
+    stamps `verified:`. Users who trust these rewrites can opt into automatic
+    application with `drift_review: auto` (FEAT-087). `ask` is the default;
+    `none` still permits explicit review, with confirmation. `--yes` approves
+    rewrites and `--no-auto-apply` restores confirmation for one direct run;
+    these flags are mutually exclusive.
 - **`spec verified <id>...`** stamps `verified: <HEAD commit>` (the spec has
   been checked and is accurate).
 - **`spec check`** prints a `WARN` line for each possibly-stale spec.
@@ -111,12 +115,14 @@ Addresses: REQ-014
 - The apply prompt lists specs that already may be stale, with their covered
   files, so the agent can bring them up to date if its work touches them.
 - After the agent runs, spec reviews other system specs that cover files
-  this run changed but weren't updated in it — the check isn't optional:
-  each flagged spec goes through the same base-agent review as `drift
+  this run changed but weren't updated in it. Unless disabled by
+  `drift_review: none` or `--no-review`, each flagged spec goes through
+  the same base-agent review as `drift
   --review`, with `verified` stamps applied automatically. A stale verdict's
-  proposed rewrite still confirms interactively or applies under `--yes`;
-  `--no-review` skips the pass. The suggestion line that used to end the
-  run is gone — the review is the run.
+  proposed rewrite still confirms interactively or applies under `--yes` or
+  `drift_review: auto` (FEAT-087). `--yes` does not override `none`.
+  These settings do not disable detection or bypass bare apply's scope
+  confirmation.
 
 ### Web
 
@@ -134,11 +140,11 @@ Addresses: REQ-014
 - [x] A spec isn't flagged when it was updated in the same or a later commit, or has uncommitted edits
 - [x] `spec verified` clears the flag until covered files change again
 - [x] Only system specs are checked; specs without `covers` are reported as having no coverage
-- [x] `spec drift --review`: an accurate verdict stamps `verified`; a stale verdict shows a diff and applies it with confirmation or `--yes`
+- [x] `spec drift --review`: an accurate verdict stamps `verified`; a stale verdict shows a diff and applies it with confirmation, `--yes`, or configured auto-apply (FEAT-087)
 - [x] `spec drift --review` continues past a spec whose agent call fails and exits non-zero naming the failures
 - [x] A file covered by ≥5 specs never triggers drift and isn't added by `covers --infer` or apply coverage tracking
 - [x] `spec check` warns about possibly-stale specs without failing
-- [x] The apply prompt lists possibly-stale specs, and after applying, spec runs the drift review on other specs covering files the run changed (verified stamps automatic; rewrites confirm or apply under `--yes`; `--no-review` skips)
+- [x] The apply prompt lists possibly-stale specs, and after applying, spec runs the drift review on other specs covering files the run changed (verified stamps automatic; rewrites confirm or apply under `--yes`/configured auto-apply; `--no-review` skips)
 - [x] `/system` shows a "may be stale" badge; the spec page lists changed files and commits
 - [x] Without git, drift reports that it's unavailable and nothing else breaks
 - [x] Tests use real git repos with fixed commit dates, and fake agents for apply and review
