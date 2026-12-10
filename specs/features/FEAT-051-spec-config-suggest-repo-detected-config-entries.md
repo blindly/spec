@@ -12,12 +12,13 @@ type: feature
 ## Summary
 
 `spec config suggest [--apply]` proposes `.spec/config.yml` entries
-(`build`, `verify`, `pre_commit`, `deploy`, `agent`, `release`) each with
-its evidence. It does not suggest `clean:`; cleanup commands are explicitly
-configured (FEAT-088). A configured agent inspects the codebase and
-emits `key: value  # evidence` lines; without an agent (or on agent
-failure/unparseable output) it falls back to deterministic detection —
-manifests, CI workflows, lockfiles, Makefile targets, agent CLIs on PATH.
+(`build`, `verify`, `pre_commit`, `deploy`, `clean`, `agent`, `release`)
+each with its evidence. For keys other than `clean`, a configured agent
+inspects the codebase and emits `key: value  # evidence` lines; without an
+agent (or on agent failure/unparseable output) it falls back to
+deterministic detection — manifests, CI workflows, lockfiles, Makefile
+targets, agent CLIs on PATH. Cleanup suggestions always use deterministic
+root evidence, even when an agent supplied the other keys (FEAT-089).
 Keys already set in the effective config are reported as configured, not
 re-suggested. `--apply` appends only the missing keys to
 `.spec/config.yml`, reusing the cached scan (`.spec/suggest.cache`,
@@ -82,6 +83,12 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
     tag.
   - Spec-managed repos always get `spec validate` and `spec check`
     appended to the `verify:` suggestion.
+- **Cleanup** — root `package.json` string `scripts.clean` and literal root
+  `Makefile` `clean` rules support package-manager `run clean` and `make clean`,
+  respectively. Keep package script first and revalidate cached candidates
+  before showing or applying them. An effective `clean: []` is already
+  configured. Warn that the suggested commands may delete files and need
+  review; applying the config does not invoke `spec clean`.
 - Output lists each suggestion as `key: value   # reason` (e.g.
   `# .github/workflows/ci.yml: go build -o spec .`), then an
   `Already configured:` section listing effective values.
@@ -103,7 +110,8 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
 ## Acceptance Criteria
 
 - [x] configured agent → its `key: value` lines win (scalar values wrap
-      in `[v]`; unknown keys and dupes dropped); detection does not run
+      in `[v]`; unknown keys and dupes dropped); only cleanup detection
+      still runs
 - [x] agent error or unparseable output → stderr warning + detection
       fallback
 - [x] go repo with a ci.yml running `go build -o spec .` / gofmt / vet /

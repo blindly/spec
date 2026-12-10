@@ -283,7 +283,7 @@ func TestSuggestAgentFallsBack(t *testing.T) {
 	quietPATH(t)
 	st := setupRepo(t)
 	fake := filepath.Join(st.Root, "fakeagent.sh")
-	os.WriteFile(fake, []byte("#!/bin/sh\necho 'no config lines here'\n"), 0o755)
+	os.WriteFile(fake, []byte("#!/bin/sh\necho 'no config lines here'\necho 'clean: [invented-cleanup] # unsupported'\n"), 0o755)
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
 	os.WriteFile(filepath.Join(st.Root, "go.mod"), []byte("module x\n"), 0o644)
@@ -297,6 +297,9 @@ func TestSuggestAgentFallsBack(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "go build") {
 		t.Fatalf("detection should supply go defaults:\n%s", out.String())
+	}
+	if shown := out.String() + errs.String(); strings.Contains(shown, "clean:") || strings.Contains(shown, "invented-cleanup") {
+		t.Fatalf("agent proposal without cleanup evidence should be ignored:\n%s", shown)
 	}
 }
 
@@ -469,5 +472,219 @@ printf '%s\n' 'verify: [make test]  # from agent'
 	if data, err := os.ReadFile(filepath.Join(st.Root, configDir, "config.yml")); err != nil ||
 		string(data) != config+"\n# suggested by spec config suggest\nverify: [make test]\n" {
 		t.Fatalf("suggest --apply should append only the flat suggestion: config = %q, err = %v", data, err)
+	}
+}
+
+func TestSuggestCleanEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		value string
+		why   string
+	}{
+		{"npm default", map[string]string{"package.json": `{"scripts":{"clean":"delete generated files"}}`}, "[npm run clean]", "package.json: scripts.clean"},
+		{"pinned manager wins", map[string]string{"package.json": `{"packageManager":"pnpm@9.0.0","scripts":{"clean":"echo cleanup"}}`, "bun.lock": ""}, "[pnpm run clean]", "package.json: scripts.clean"},
+		{"yarn lock", map[string]string{"package.json": `{"scripts":{"clean":""}}`, "yarn.lock": ""}, "[yarn run clean]", "package.json: scripts.clean"},
+		{"both", map[string]string{"package.json": `{"scripts":{"clean":"echo cleanup"}}`, "bun.lockb": "", "Makefile": "clean:; @echo cleanup\n"}, "[bun run clean, make clean]", "package.json: scripts.clean, Makefile: clean target"},
+		{"literal make rule", map[string]string{"Makefile": "  dist \\\n    clean ::prerequisite\n\t@echo cleanup\n"}, "[make clean]", "Makefile: clean target"},
+		{"bad package does not mask make", map[string]string{"package.json": `{"scripts":{"clean":"echo cleanup"}} trailing`, "Makefile": "clean:\n"}, "[make clean]", "Makefile: clean target"},
+		{"no evidence", nil, "", ""},
+		{"stack only", map[string]string{"package.json": `{"scripts":{"build":"echo ok"}}`, "go.mod": "module x", "pyproject.toml": "[tool.ruff]", "node_modules/.keep": "", "__pycache__/.keep": "", ".github/workflows/ci.yml": "- run: make clean"}, "", ""},
+		{"nested only", map[string]string{"app/package.json": `{"scripts":{"clean":"echo ok"}}`, "app/Makefile": "clean:\n", "cleanup.mk": "clean:\n"}, "", ""},
+		{"malformed package", map[string]string{"package.json": `{"scripts":{"clean":"echo ok"}`}, "", ""},
+		{"non-string script", map[string]string{"package.json": `{"scripts":{"clean":null}}`}, "", ""},
+		{"invalid scripts", map[string]string{"package.json": `{"scripts":["clean"]}`}, "", ""},
+		{"unsupported manager", map[string]string{"package.json": `{"packageManager":"custom wrapper@9","scripts":{"clean":"echo ok"}}`}, "", ""},
+		{"not a make rule", map[string]string{"Makefile": "# clean:\n.PHONY: clean\ndist-clean:\n\tclean:\nclean := value\nclean: VAR = value\ndefine text\nclean:\nendef\nVAR = text \\\nclean:\nclean::: broken\nclean: :\n"}, "", ""},
+		{"clean with custom recipe prefix", map[string]string{"Makefile": ".RECIPEPREFIX := >\nclean:\n>@echo cleanup\n"}, "[make clean]", "Makefile: clean target"},
+		{"custom prefix recipe is not a rule", map[string]string{"Makefile": ".RECIPEPREFIX := c\nall:\nclean:\n"}, "", ""},
+		{"evidence paths are directories", map[string]string{"package.json/file": "", "Makefile/file": ""}, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := Store{Root: t.TempDir()}
+			for name, body := range tc.files {
+				writeFile(t, st, name, body)
+			}
+			got := cleanSuggestion(st.Root, nil)
+			if tc.value == "" {
+				if got != nil {
+					t.Fatalf("want no clean suggestion, got %+v", got)
+				}
+			} else if want := (suggestion{"clean", tc.value, tc.why}); got == nil || *got != want {
+				t.Fatalf("want %+v, got %+v", want, got)
+			}
+		})
+	}
+}
+
+func TestSuggestCleanReviewAndApply(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script cleanup probes")
+	}
+	for _, mode := range []string{"offline", "agent", "agent fallback"} {
+		t.Run(mode, func(t *testing.T) {
+			bin := quietPATH(t)
+			st := setupRepo(t)
+			for _, executable := range []string{"npm", "make"} {
+				if err := os.WriteFile(filepath.Join(bin, executable), []byte("#!/bin/sh\n: > cleanup-ran\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original := "version: 1\npersona: custom\n"
+			if mode != "offline" {
+				original += "agent_cmd: sh fake-agent.sh\n"
+				script := "echo 'clean: [invented-cleanup] # package.json: scripts.clean'\n"
+				if mode == "agent" {
+					script += "echo 'build: [custom build] # agent evidence'\n"
+				}
+				writeFile(t, st, "fake-agent.sh", script)
+			}
+			writeFile(t, st, ".spec/config.yml", original)
+			writeFile(t, st, "go.mod", "module x\n")
+			writeFile(t, st, "package.json", `{"scripts":{"clean":"touch cleanup-ran"}}`)
+			writeFile(t, st, "Makefile", "clean:\n\ttouch cleanup-ran\n")
+
+			for _, args := range [][]string{nil, {"--apply"}} {
+				var out, errs bytes.Buffer
+				if err := cmdConfigSuggest(&out, &errs, args); err != nil {
+					t.Fatal(err)
+				}
+				for _, want := range []string{"clean: [npm run clean, make clean]", "package.json: scripts.clean", "Makefile: clean target", "may delete files", "Review what they do", "Applying configuration does not run cleanup", "run spec clean explicitly"} {
+					if !strings.Contains(out.String(), want) {
+						t.Errorf("%v missing %q in output:\n%s", args, want, &out)
+					}
+				}
+				if shown := out.String() + errs.String(); strings.Contains(shown, "invented-cleanup") || strings.Contains(shown, "touch cleanup-ran") {
+					t.Fatalf("%v exposed an agent proposal or cleanup body:\n%s", args, shown)
+				}
+				if mode == "agent" && (!strings.Contains(out.String(), "build: [custom build]") || strings.Contains(out.String(), "go build")) {
+					t.Fatalf("other keys did not preserve agent precedence:\n%s", &out)
+				}
+				if mode != "agent" && !strings.Contains(out.String(), "go build") {
+					t.Fatalf("missing fallback build suggestion:\n%s", &out)
+				}
+				if _, err := os.Stat(filepath.Join(st.Root, "cleanup-ran")); !os.IsNotExist(err) {
+					t.Fatalf("%v ran a cleanup entrypoint or failed to check its marker: %v", args, err)
+				}
+				if len(args) == 0 && readSuggestTestConfig(t, st) != original {
+					t.Fatal("review changed configuration")
+				}
+			}
+			applied := readSuggestTestConfig(t, st)
+			if !strings.HasPrefix(applied, original) || strings.Contains(applied, "invented-cleanup") ||
+				strings.Join(loadConfig(st.Root).Clean, ", ") != "npm run clean, make clean" {
+				t.Fatalf("apply did not preserve config and append a valid clean list:\n%s", applied)
+			}
+			if err := cmdConfigSuggest(io.Discard, io.Discard, []string{"--apply"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := readSuggestTestConfig(t, st); got != applied {
+				t.Fatalf("second apply changed config:\n%s", got)
+			}
+		})
+	}
+}
+
+func readSuggestTestConfig(t *testing.T, st Store) string {
+	t.Helper()
+	data, err := os.ReadFile(repoConfigPath(st.Root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestSuggestCleanRespectsEffectiveConfig(t *testing.T) {
+	for _, tc := range []struct{ name, repo, global, want string }{
+		{"inherited", "", "[make global-clean]", "[make global-clean]"},
+		{"overridden", "[make repo-clean]", "[make global-clean]", "[make repo-clean]"},
+		{"disabled", "[]", "[make global-clean]", "[]"},
+		{"empty global", "", "[]", "[]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			quietPATH(t)
+			st := setupRepo(t)
+			if err := os.MkdirAll(filepath.Dir(globalConfigPath()), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(globalConfigPath(), []byte("clean: "+tc.global+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			original := "version: 1\nverify: [spec validate, spec check]\n"
+			if tc.repo != "" {
+				original += "clean: " + tc.repo + "\n"
+			}
+			writeFile(t, st, ".spec/config.yml", original)
+			if tc.name != "empty global" {
+				writeFile(t, st, "Makefile", "clean:\n")
+			}
+			var out bytes.Buffer
+			if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+				t.Fatal(err)
+			}
+			shown := strings.Join(strings.Fields(out.String()), " ")
+			if !strings.Contains(shown, "Already configured:") || !strings.Contains(shown, "clean: (effective: "+tc.want+")") || strings.Contains(shown, "clean: [make clean]") {
+				t.Fatalf("incorrect effective clean reporting:\n%s", &out)
+			}
+			if got := readSuggestTestConfig(t, st); got != original {
+				t.Fatalf("configured clean should block append:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestSuggestCleanRevalidatesCache(t *testing.T) {
+	for _, tc := range []struct{ name, pkg, makefile, cached, want string }{
+		{"removed target", `{"scripts":{"clean":"echo ok"}}`, "# clean:\n", "[npm run clean, make clean]", "npm run clean"},
+		{"changed script type", `{"scripts":{"clean":false}}`, "clean:\n", "[npm run clean, make clean]", "make clean"},
+		{"changed manager", `{"packageManager":"pnpm@9","scripts":{"clean":"echo ok"}}`, "clean:\n", "[npm run clean]", ""},
+		{"forged cache", "", "clean:\n", "[invented-cleanup, make clean, make clean]", "make clean"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			quietPATH(t)
+			st := setupRepo(t)
+			writeFile(t, st, ".spec/config.yml", "version: 1\n")
+			writeFile(t, st, "package.json", tc.pkg)
+			writeFile(t, st, "Makefile", tc.makefile)
+			writeSuggestCache(st.Root, []suggestion{
+				{"verify", "[custom verify]", "cached verify evidence"},
+				{"clean", tc.cached, "unchecked cleanup citation"},
+			})
+			var out bytes.Buffer
+			if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+				t.Fatal(err)
+			}
+			cfg := loadConfig(st.Root)
+			if got := strings.Join(cfg.Clean, ", "); got != tc.want {
+				t.Fatalf("applied clean = %q, want %q; output:\n%s", got, tc.want, &out)
+			}
+			if got := strings.Join(cfg.Verify, ", "); got != "custom verify" {
+				t.Fatalf("other cached suggestion was not preserved: %q", got)
+			}
+			shown := out.String()
+			if !strings.Contains(shown, "previous scan") || strings.Contains(shown, "unchecked cleanup citation") || strings.Contains(shown, "invented-cleanup") {
+				t.Fatalf("incorrect cached suggestion output:\n%s", shown)
+			}
+			if tc.want == "" {
+				if strings.Contains(shown, "clean:") || strings.Contains(readSuggestTestConfig(t, st), "clean:") {
+					t.Fatalf("stale or unreviewed clean suggestion was shown or written:\n%s", shown)
+				}
+			} else if !strings.Contains(shown, "clean: ["+tc.want+"]") || !strings.Contains(shown, "Applying configuration does not run cleanup") {
+				t.Fatalf("missing revalidated candidate or warning:\n%s", shown)
+			}
+		})
+	}
+}
+
+func TestSuggestCleanHelp(t *testing.T) {
+	var out, errs bytes.Buffer
+	if code := run([]string{"config", "suggest", "--help"}, &out, &errs); code != 0 {
+		t.Fatalf("help exited %d: %s", code, &errs)
+	}
+	shown := strings.Join(strings.Fields(out.String()), " ")
+	for _, want := range []string{"root package.json", "scripts.clean", "Makefile", "may delete files", "Review", "Applying configuration does not run cleanup"} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("help missing %q", want)
+		}
 	}
 }

@@ -98,7 +98,7 @@ coverage alone.
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |
-| `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`agent`/`release` entries with evidence — a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Advisory model guidance uses Freehand’s local catalog, Devin’s account catalog, or a Claude note (no catalog); model/effort choices are never auto-applied. `--apply` appends missing flat keys to `.spec/config.yml` |
+| `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`clean`/`agent`/`release` entries with evidence. Cleanup is always detected without an agent; for other keys a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Advisory model guidance uses Freehand’s local catalog, Devin’s account catalog, or a Claude note (no catalog); model/effort choices are never auto-applied. `--apply` appends missing flat keys to `.spec/config.yml` |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
 | `spec config set <agents.GROUP.model|agents.GROUP.effort> <value> [global\|repo]` | Narrow structured writer for agent model/effort leaves; preserves unrelated lines/comments. `spec check` warns when a configured Freehand model is absent from the local catalog |
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080). Prints ephemeral Basic Auth credentials; all routes require them |
@@ -127,8 +127,18 @@ missing list is a no-op. Arguments support quoting, but shell features like
 globs and redirects need an explicit shell such as `sh -c`.
 
 Invoking `spec clean` is confirmation: review the configured commands first.
-Spec never guesses what to delete, suggests `clean:` entries, or invokes
-cleanup automatically from other workflows.
+Spec never guesses what to delete or invokes cleanup automatically from
+other workflows.
+
+`spec config suggest` can discover an existing cleanup entrypoint in a root
+`package.json` with a string-valued `scripts.clean` (e.g. `npm run clean`) or a
+literal `clean` target in the root `Makefile` (`make clean`). It cites each
+entrypoint and lists the package script first if both exist. It does not use
+agent suggestions for `clean` or infer paths to delete. These entrypoints
+may delete files: review what they do before applying or running them.
+`spec config suggest --apply` only appends an unset `clean` key and
+rechecks any cached cleanup suggestions against current evidence. Applying
+configuration does not run cleanup; invoke `spec clean` separately.
 
 ## Advisory orientation
 

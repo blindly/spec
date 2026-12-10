@@ -76,10 +76,9 @@ return, spec never invokes cleanup automatically,
 never guesses paths such as `node_modules` or `__pycache__`, and does not
 provide a built-in delete-by-glob abstraction in the first version.
 
-`spec config suggest` remains unchanged in this feature. IDEA-017 tracks
-the possible v2 integration and depends on this feature; any future
-suggestions must be evidence-backed, and agents must not be asked to invent
-destructive cleanup commands.
+`spec config suggest` can propose evidence-backed cleanup entrypoints
+(FEAT-089). Neither suggesting nor applying configuration runs cleanup;
+`spec clean` remains the separate, explicit invocation.
 
 ### Surface area
 

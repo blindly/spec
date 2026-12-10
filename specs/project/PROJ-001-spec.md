@@ -134,7 +134,7 @@ and implement specs. A local web UI provides browsing and editing.
   ids, skill and persona names).
 - REQ-020: The tool can inspect a repository — manifests, CI workflows,
   lockfiles, tooling configs — and suggest `.spec/config.yml` entries
-  (build, verify, pre_commit, deploy, agent), so a repo's spec config is
+  (build, verify, pre_commit, deploy, clean, agent), so a repo's spec config is
   bootstrapped from evidence on disk rather than written from memory.
 - REQ-021: Git hooks have repo-owned sources under `.spec/hooks/`. Repo hook
   files can replace spec's built-in managed hooks or add additional git hooks;

@@ -1,7 +1,7 @@
 package main
 
 // spec config suggest — inspect the repo and propose .spec/config.yml
-// entries (build, verify, pre_commit, deploy, agent, release) with the
+// entries (build, verify, pre_commit, deploy, clean, agent, release) with the
 // evidence each came from. Reuses describe.go's detection machinery so
 // the two commands can't disagree about what the stack is.
 
@@ -187,12 +187,7 @@ func manifestSuggest(root string, buckets map[string][]string, add func(bucket, 
 		}
 	}
 	if pkg, err := readPkg(root); err == nil {
-		pm := "npm"
-		if h, err := readPnpmHealth(root); err == nil && h.pm != "" {
-			pm = strings.SplitN(h.pm, "@", 2)[0]
-		} else if inferred := inferPM(root); !strings.HasPrefix(inferred, "unknown") {
-			pm = strings.SplitN(inferred, " ", 2)[0]
-		}
+		pm := suggestPackageManager(root, pkg)
 		run := func(script string) string {
 			if pm == "npm" || pm == "bun" {
 				return pm + " run " + script
@@ -247,6 +242,103 @@ func manifestSuggest(root string, buckets map[string][]string, add func(bucket, 
 	}
 }
 
+// Keep cleanup and other script suggestions on the same package-manager
+// precedence: packageManager, then root lockfiles, then npm.
+func suggestPackageManager(root string, pkg pkgJSON) string {
+	if pm, _ := pkg["packageManager"].(string); pm != "" {
+		name, _, _ := strings.Cut(pm, "@")
+		return name
+	}
+	if inferred := inferPM(root); !strings.HasPrefix(inferred, "unknown") {
+		name, _, _ := strings.Cut(inferred, " ")
+		return name
+	}
+	return "npm"
+}
+
+// cleanSuggestion uses only root evidence, never script bodies or recipes.
+// A cached scan may narrow the set, but never supply commands or citations.
+func cleanSuggestion(root string, cached *suggestion) *suggestion {
+	var reviewed, commands, evidence []string
+	if cached != nil {
+		reviewed = parseList(cached.value)
+	}
+	add := func(cmd, source string) {
+		if cached == nil || containsStr(reviewed, cmd) {
+			commands = append(commands, cmd)
+			evidence = append(evidence, source)
+		}
+	}
+	if rootEvidenceFile(root, "package.json") {
+		if pkg, err := readPkg(root); err == nil {
+			if _, ok := pkg.scripts()["clean"].(string); ok {
+				switch pm := suggestPackageManager(root, pkg); pm {
+				case "npm", "pnpm", "yarn", "bun":
+					add(pm+" run clean", "package.json: scripts.clean")
+				}
+			}
+		}
+	}
+	if rootEvidenceFile(root, "Makefile") {
+		if data, err := os.ReadFile(filepath.Join(root, "Makefile")); err == nil && hasMakeCleanTarget(string(data)) {
+			add("make clean", "Makefile: clean target")
+		}
+	}
+	if len(commands) == 0 {
+		return nil
+	}
+	return &suggestion{"clean", "[" + strings.Join(commands, ", ") + "]", strings.Join(evidence, ", ")}
+}
+
+func rootEvidenceFile(root, name string) bool {
+	info, err := os.Lstat(filepath.Join(root, name))
+	return err == nil && info.Mode().IsRegular()
+}
+
+var makeCleanRuleRe = regexp.MustCompile(`^([\w./%+-]+[ \t]+)*clean([ \t]+[\w./%+-]+)*[ \t]*&?::?([ \t]*[^ \t:].*)?$`)
+var makeDefineRe = regexp.MustCompile(`^((override|export|private|unexport)[ \t]+)*define[ \t]+`)
+var makeRecipePrefixRe = regexp.MustCompile(`^(?:(?:override|export|private|unexport)[ \t]+)*\.RECIPEPREFIX[ \t]*([:+?!]*=)[ \t]*(.*)$`)
+
+// Read ordinary literal rules without evaluating make syntax: even a make
+// dry run can evaluate shell expressions. Ignore recipes and define bodies.
+func hasMakeCleanTarget(data string) bool {
+	data = strings.NewReplacer("\\\r\n", " ", "\\\n", " ").Replace(data)
+	defines, recipePrefix := 0, byte('\t')
+	for _, line := range strings.Split(data, "\n") {
+		if len(line) > 0 && line[0] == recipePrefix {
+			continue
+		}
+		line, _, _ = strings.Cut(line, "#")
+		line = strings.TrimSpace(line)
+		switch {
+		case makeDefineRe.MatchString(line):
+			defines++
+		case line == "endef" && defines > 0:
+			defines--
+		case defines > 0:
+			continue
+		default:
+			if assignment := makeRecipePrefixRe.FindStringSubmatch(line); assignment != nil {
+				// Handle literal replacements; do not guess a computed prefix.
+				if strings.ContainsAny(assignment[1], "+?!") || strings.ContainsAny(assignment[2], `$\`) {
+					return false
+				}
+				recipePrefix = '\t'
+				if assignment[2] != "" {
+					recipePrefix = assignment[2][0]
+				}
+				continue
+			}
+			rule, _, _ := strings.Cut(line, ";")
+			// Variable assignments do not establish a rule for the target.
+			if !strings.Contains(rule, "=") && makeCleanRuleRe.MatchString(rule) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 var makefileTargets = map[string]string{
 	"build": "build", "test": "verify",
 	"lint": "pre_commit", "check": "pre_commit", "fmt": "pre_commit",
@@ -299,6 +391,17 @@ func configuredValue(cfg Config, key string) string {
 		return list(cfg.Verify)
 	case "pre_commit":
 		return list(cfg.PreCommit)
+	case "clean":
+		// An explicit [] is effective configuration, even though it
+		// produces the same empty command slice as an unset key.
+		if v := list(cfg.Clean); v != "" {
+			return v
+		}
+		for _, file := range cfg.agentFiles {
+			if _, ok := file.raw[key]; ok {
+				return "[]"
+			}
+		}
 	case "deploy":
 		return list(cfg.Deploy)
 	case "agent":
@@ -311,9 +414,8 @@ func configuredValue(cfg Config, key string) string {
 	return ""
 }
 
-// suggestKeys are the config keys suggest may emit — list keys get
-// scalar agent values wrapped in [v].
-var suggestKeys = map[string]bool{
+// agentSuggestKeys excludes clean, which requires deterministic evidence.
+var agentSuggestKeys = map[string]bool{
 	"build": true, "verify": true, "pre_commit": true,
 	"deploy": true, "agent": true, "release": true,
 }
@@ -340,6 +442,7 @@ Rules:
 - if the repo is spec-managed (has .spec/), include spec validate and
   spec check in verify
 - omit keys with no evidence
+- do not suggest or run cleanup commands; clean is detected separately
 
 Output ONLY lines in this exact format — no prose, no fences:
 key: value    # evidence
@@ -355,7 +458,7 @@ func suggestionsFromAgent(output, name string) []suggestion {
 	seen := map[string]bool{}
 	for _, line := range strings.Split(output, "\n") {
 		m := sugLineRe.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil || !suggestKeys[m[1]] || seen[m[1]] {
+		if m == nil || !agentSuggestKeys[m[1]] || seen[m[1]] {
 			continue
 		}
 		seen[m[1]] = true
@@ -428,7 +531,8 @@ func writeSuggestCache(root string, sugs []suggestion) {
 }
 
 // readSuggestCache returns the previous scan's suggestions, or nil when
-// the cache is missing or older than suggestCacheTTL.
+// the cache is missing or older than suggestCacheTTL. Cached clean
+// candidates must still match current evidence.
 func readSuggestCache(root string) []suggestion {
 	path := suggestCachePath(root)
 	fi, err := os.Stat(path)
@@ -440,9 +544,10 @@ func readSuggestCache(root string) []suggestion {
 		return nil
 	}
 	var out []suggestion
+	seenClean := false
 	for _, line := range strings.Split(string(data), "\n") {
 		m := sugLineRe.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil || !suggestKeys[m[1]] {
+		if m == nil || (m[1] != "clean" && !agentSuggestKeys[m[1]]) {
 			continue
 		}
 		val, reason := m[2], ""
@@ -450,7 +555,21 @@ func readSuggestCache(root string) []suggestion {
 			reason = strings.TrimSpace(val[i+3:])
 			val = strings.TrimSpace(val[:i])
 		}
-		out = append(out, suggestion{m[1], val, reason})
+		s := suggestion{m[1], val, reason}
+		if s.key != "clean" {
+			out = append(out, s)
+			continue
+		}
+		if seenClean {
+			continue
+		}
+		seenClean = true
+		if out == nil {
+			out = []suggestion{} // a cached scan, even if clean has gone stale
+		}
+		if clean := cleanSuggestion(root, &s); clean != nil {
+			out = append(out, *clean)
+		}
 	}
 	return out
 }
@@ -558,6 +677,19 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 	}
 }
 
+// Keep rejected cleanup proposals out of the fallback diagnostic.
+func dumpSuggestionAgentOutput(w io.Writer, output string) {
+	var lines []string
+	for _, line := range strings.Split(output, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "clean:") {
+			lines = append(lines, line)
+		}
+	}
+	if diagnostic := strings.Join(lines, "\n"); strings.TrimSpace(diagnostic) != "" {
+		dumpAgentOutput(w, diagnostic)
+	}
+}
+
 func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	apply := false
 	for _, a := range args {
@@ -602,21 +734,29 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 			if len(sugs) == 0 {
 				if err == nil {
 					fmt.Fprintln(errOut, "warning: agent returned no usable config lines — falling back to detection")
-					dumpAgentOutput(errOut, output)
+					dumpSuggestionAgentOutput(errOut, output)
 				}
 				sugs = suggestConfig(root)
 			}
 		}
+		if clean := cleanSuggestion(root, nil); clean != nil {
+			sugs = append(sugs, *clean)
+		}
 		writeSuggestCache(root, sugs)
 	}
 
-	var fresh, set []suggestion
+	var fresh []suggestion
+	var set []string
 	for _, s := range sugs {
 		if configuredValue(cfg, s.key) != "" {
-			set = append(set, s)
+			set = append(set, s.key)
 		} else {
 			fresh = append(fresh, s)
 		}
+	}
+
+	if configuredValue(cfg, "clean") != "" && !containsStr(set, "clean") {
+		set = append(set, "clean")
 	}
 
 	printModelGuidance(out, errOut, cfg, sugs)
@@ -630,11 +770,14 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 		for _, s := range fresh {
 			fmt.Fprintf(out, "  %-36s # %s\n", s.key+": "+s.value, s.reason)
 		}
+		if findSuggestion(fresh, "clean") != nil {
+			fmt.Fprintln(out, "Warning: cleanup entrypoints may delete files. Review what they do before applying or running them. Applying configuration does not run cleanup; run spec clean explicitly.")
+		}
 	}
 	if len(set) > 0 {
 		fmt.Fprintln(out, "\nAlready configured:")
-		for _, s := range set {
-			fmt.Fprintf(out, "  %-36s (effective: %s)\n", s.key+":", configuredValue(cfg, s.key))
+		for _, key := range set {
+			fmt.Fprintf(out, "  %-36s (effective: %s)\n", key+":", configuredValue(cfg, key))
 		}
 	}
 	if !apply || len(fresh) == 0 {

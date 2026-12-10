@@ -6,7 +6,7 @@ promoted_from: IDEA-015
 status: implemented
 title: spec review command for agent-driven code review
 type: feature
-verified: ccd215612b3cb5fe3c0fa2e92e7400d5cc2a393f
+verified: c3393c497e2a81f0b6ae9b5579f73c626246c14e
 ---
 
 # spec review command for agent-driven code review

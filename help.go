@@ -500,6 +500,12 @@ var commandDocs = []commandDoc{
                                        Devin account catalog, or a Claude note (no catalog);
                                        model/effort are never auto-applied
 
+  Cleanup suggestions are detected without an agent: a string scripts.clean
+  in root package.json (package-manager run clean), or a literal clean target
+  in the root Makefile (make clean). These entrypoints may delete files.
+  Review them before applying or running them. Applying configuration does
+  not run cleanup; invoke spec clean separately.
+
   Claude and Freehand support structured model and effort. Codex and Devin
   support model only; for Devin select the desired UID (e.g. swe-2-1-high).
 
