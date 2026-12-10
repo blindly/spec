@@ -7,6 +7,7 @@ promoted_from: IDEA-017
 status: implemented
 title: spec config suggest clean integration
 type: feature
+verified: 977b43f9e859b3208adba1815f4b95703a16869a
 ---
 
 # spec config suggest clean integration

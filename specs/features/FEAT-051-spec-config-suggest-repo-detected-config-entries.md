@@ -14,7 +14,8 @@ type: feature
 `spec config suggest [--apply [--include-risky]]` proposes `.spec/config.yml` entries
 (`build`, `verify`, `pre_commit`, `deploy`, `clean`, `agent`, `release`)
 each with its evidence. For keys other than `clean`, a configured agent
-inspects the codebase and emits `key: value  # evidence` lines; without an
+inspects the codebase and emits `key: value  # evidence` lines whose
+evidence must verify against the repo (FEAT-091); without an
 agent (or on agent failure/unparseable output) it falls back to
 deterministic detection — manifests, CI workflows, lockfiles, Makefile
 targets, agent CLIs on PATH. Cleanup suggestions always use deterministic
@@ -46,12 +47,18 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   `suggest.go`.
 - **Agent-first**: `resolveAgent` like draft/refine — a configured agent
   gets `suggestPrompt` (read the repo; emit only `key: value  # evidence`
-  lines) run in the repo root. `suggestionsFromAgent` parses the lines:
+  lines whose evidence cites checkable sources) run in the repo root.
+  `suggestionsFromAgent` parses the lines:
   allowlisted keys only (build/verify/pre_commit/deploy/agent/release),
   first wins on dupes, scalars for list keys wrapped in `[v]`, list
   values normalized through `parseList` (item quotes stripped — agents
   write `["npm run build", …]`), trailing ` # …` becomes the reason.
-  Agent error or zero parsed lines → warn to stderr and fall back,
+  Per FEAT-091, each line's evidence must contain at least one locally
+  verifiable citation (repo-relative file/dir, `package.json: scripts.X`,
+  `Makefile: X`, or `X on PATH`) with no checkable citation failing;
+  weak lines are dropped per line with a stderr warning, and cached
+  suggestions are re-verified on read.
+  Agent error or zero surviving lines → warn to stderr and fall back,
   exactly like draft's heuristic path.
 - **Detection fallback** — `suggestConfig(root string) []suggestion`
   where `suggestion{key, value, reason string}` — pure, testable without

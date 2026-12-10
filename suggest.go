@@ -459,6 +459,12 @@ Rules:
 - if the repo is spec-managed (has .spec/), include spec validate and
   spec check in verify
 - omit keys with no evidence
+- every line's evidence must cite checkable sources, comma-separated:
+  repo-relative paths (go.mod, .github/workflows/ci.yml, .spec/),
+  manifest details (package.json: scripts.build, Makefile: test
+  target), or a binary on PATH (claude on PATH). Lines whose evidence
+  has no verifiable citation are dropped, so never emit a suggestion
+  you cannot ground in a file or binary you actually saw.
 - do not suggest or run cleanup commands; clean is detected separately
 
 Output ONLY lines in this exact format — no prose, no fences:
@@ -467,10 +473,121 @@ key: value    # evidence
 
 var sugLineRe = regexp.MustCompile(`^([a-z_]+):\s*(.+?)\s*$`)
 
+// evidenceSepRe splits a reason into individual citations.
+var evidenceSepRe = regexp.MustCompile(`\s*(?:,|\+)\s*`)
+
+// knownEvidenceNames are extension-less repo files an evidence item may
+// cite by name.
+var knownEvidenceNames = map[string]bool{
+	"Makefile": true, "VERSION": true, "Dockerfile": true,
+	"GNUmakefile": true, "makefile": true,
+}
+
+var evidenceExtRe = regexp.MustCompile(`\.(yml|yaml|toml|json|mod|sum|lock|txt|md|mk)$`)
+
+// isEvidencePath reports whether a token looks like a repo-relative path
+// citation — a slash-separated path, a manifest/config extension, or a
+// known manifest name.
+func isEvidencePath(tok string) bool {
+	tok = strings.Trim(tok, ".,;'\"")
+	if strings.Contains(tok, "/") {
+		return len(strings.Trim(tok, "/")) > 0
+	}
+	return knownEvidenceNames[tok] || evidenceExtRe.MatchString(tok)
+}
+
+// repoPathExists verifies a cited path inside root. Absolute paths and
+// ".." escapes fail; a bare workflow basename also resolves under
+// .github/workflows/.
+func repoPathExists(root, p string) bool {
+	p = strings.TrimSuffix(strings.TrimSpace(p), "/")
+	if p == "" || strings.HasPrefix(p, "/") || p == ".." ||
+		strings.HasPrefix(p, "../") || strings.Contains(p, "/../") {
+		return false
+	}
+	if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(p))); err == nil {
+		return true
+	}
+	if !strings.Contains(p, "/") && (strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml")) {
+		_, err := os.Lstat(filepath.Join(root, ".github", "workflows", p))
+		return err == nil
+	}
+	return false
+}
+
+// makeTargetExists reports whether the root Makefile has a literal rule
+// for name.
+func makeTargetExists(root, name string) bool {
+	data, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		return false
+	}
+	re := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + `\s*:(?:\s|$)`)
+	return re.Match(data)
+}
+
+// checkEvidenceItem verifies one citation. checked reports whether the
+// item made a checkable claim (a path, PATH binary, or manifest detail);
+// ok whether that claim holds. Uncheckable prose is (false, false) — it
+// neither supports nor disqualifies a suggestion.
+func checkEvidenceItem(root, item string) (ok, checked bool) {
+	item = strings.TrimSpace(item)
+	if item == "" {
+		return false, false
+	}
+	if name, found := strings.CutSuffix(item, " on PATH"); found {
+		_, err := exec.LookPath(strings.TrimSpace(name))
+		return err == nil, true
+	}
+	head, detail, _ := strings.Cut(item, ":")
+	if h, _, _ := strings.Cut(head, " "); h != "" {
+		head, detail = h, strings.TrimSpace(strings.TrimPrefix(item[len(h):], ":"))
+	} else {
+		detail = strings.TrimSpace(detail)
+	}
+	ok = true
+	if isEvidencePath(head) {
+		checked = true
+		ok = repoPathExists(root, head)
+	}
+	switch head {
+	case "package.json":
+		if name, found := strings.CutPrefix(detail, "scripts."); found && name != "" {
+			checked = true
+			ok = false
+			if pkg, err := readPkg(root); err == nil {
+				_, ok = pkg.scripts()[strings.Fields(name)[0]].(string)
+			}
+		}
+	case "Makefile":
+		if fields := strings.Fields(detail); len(fields) > 0 && fields[0] != "target" {
+			checked = true
+			ok = ok && makeTargetExists(root, fields[0])
+		}
+	}
+	return ok, checked
+}
+
+// evidenceVerified reports whether a suggestion reason cites at least one
+// citation that verifies against the repo, with no checkable citation
+// failing. Prose without a checkable claim does not count as evidence.
+func evidenceVerified(root, reason string) bool {
+	verified, failed := false, false
+	for _, item := range evidenceSepRe.Split(reason, -1) {
+		ok, checked := checkEvidenceItem(root, item)
+		if checked {
+			verified = verified || ok
+			failed = failed || !ok
+		}
+	}
+	return verified && !failed
+}
+
 // suggestionsFromAgent parses the agent's "key: value  # evidence" lines
 // into suggestions. Unknown keys and duplicates are dropped; scalars for
-// list keys are wrapped in [v].
-func suggestionsFromAgent(output, name string) []suggestion {
+// list keys are wrapped in [v]. Each line needs at least one citation that
+// verifies against root — rejected lines are returned for the warning.
+func suggestionsFromAgent(root, output string) (kept []suggestion, rejected []string) {
 	var out []suggestion
 	seen := map[string]bool{}
 	for _, line := range strings.Split(output, "\n") {
@@ -479,10 +596,14 @@ func suggestionsFromAgent(output, name string) []suggestion {
 			continue
 		}
 		seen[m[1]] = true
-		val, reason := m[2], "agent: "+name
+		val, reason := m[2], ""
 		if i := strings.Index(val, " # "); i >= 0 {
 			reason = strings.TrimSpace(val[i+3:])
 			val = strings.TrimSpace(val[:i])
+		}
+		if !evidenceVerified(root, reason) {
+			rejected = append(rejected, m[1]+" ("+reason+")")
+			continue
 		}
 		switch m[1] {
 		case "build", "verify", "pre_commit", "deploy":
@@ -496,7 +617,7 @@ func suggestionsFromAgent(output, name string) []suggestion {
 		}
 		out = append(out, suggestion{m[1], val, reason})
 	}
-	return out
+	return out, rejected
 }
 
 // suggestCacheTTL is how long an apply may reuse the previous scan —
@@ -574,7 +695,11 @@ func readSuggestCache(root string) []suggestion {
 		}
 		s := suggestion{m[1], val, reason}
 		if s.key != "clean" {
-			out = append(out, s)
+			// Evidence is re-verified against the current repo — a
+			// citation that went stale drops the suggestion.
+			if evidenceVerified(root, reason) {
+				out = append(out, s)
+			}
 			continue
 		}
 		if seenClean {
@@ -752,7 +877,11 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 			case err != nil:
 				fmt.Fprintln(errOut, "warning:", err, "— falling back to detection")
 			default:
-				sugs = suggestionsFromAgent(output, ag.name)
+				var rejected []string
+				sugs, rejected = suggestionsFromAgent(root, output)
+				for _, r := range rejected {
+					fmt.Fprintln(errOut, "warning: dropping suggestion without verifiable evidence:", r)
+				}
 			}
 			if len(sugs) == 0 {
 				if err == nil {

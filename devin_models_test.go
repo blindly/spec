@@ -77,7 +77,7 @@ func TestSuggestDevinModelsAdvisoryOnly(t *testing.T) {
   cat <<'CATALOG'
 `+devinModelCatalogFixture+`CATALOG
 else
-  printf '%s\n' 'verify: [make test]  # from agent'
+  printf '%s\n' 'verify: [make test]  # Makefile'
 fi
 `)
 	const config = `agent: devin
@@ -86,6 +86,7 @@ agents:
     model: swe-2-1-high
 `
 	writeFile(t, st, ".spec/config.yml", config)
+	writeFile(t, st, "Makefile", "test:\n\techo test\n")
 	var out, errs bytes.Buffer
 	for _, args := range [][]string{nil, {"--apply"}} {
 		out.Reset()

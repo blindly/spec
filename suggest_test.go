@@ -218,17 +218,26 @@ func TestSuggestApply(t *testing.T) {
 }
 
 func TestSuggestionsFromAgent(t *testing.T) {
-	out := suggestionsFromAgent(`
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "pyproject.toml"), []byte("[tool.ruff]\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "fly.toml"), []byte("app = \"x\"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.0.0\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, ".spec"), 0o755)
+	writeCI(t, dir, "jobs:\n  t:\n    steps:\n      - run: go test ./...\n")
+
+	out, rejected := suggestionsFromAgent(dir, `
 Here are suggestions:
 build: go build -o x .    # go.mod
 verify: [go test ./..., spec validate]    # ci.yml + .spec/
-pre_commit: [ruff check]
-deploy: [fly deploy]
-release: true
+pre_commit: [ruff check]    # pyproject.toml
+deploy: [fly deploy]    # fly.toml
+release: true    # VERSION + ci.yml
 build: duplicate
 editor: vim
 not a config line
-`, "claude")
+agent: spec-absent-harness-xyz    # spec-absent-harness-xyz on PATH
+`)
 
 	if len(out) != 5 {
 		t.Fatalf("want 5 suggestions (dup + unknown key dropped), got %v", out)
@@ -245,6 +254,48 @@ not a config line
 	if out[4].key != "release" || out[4].value != "true" {
 		t.Fatalf("release: %v", out[4])
 	}
+	if len(rejected) != 1 || !strings.Contains(rejected[0], "agent") {
+		t.Fatalf("agent line without a real PATH binary should be rejected: %v", rejected)
+	}
+}
+
+func TestEvidenceVerified(t *testing.T) {
+	bin := quietPATH(t)
+	os.WriteFile(filepath.Join(bin, "ghostbin"), []byte("#!/bin/sh\n"), 0o755)
+	for _, tc := range []struct {
+		name   string
+		files  map[string]string
+		reason string
+		want   bool
+	}{
+		{"file", map[string]string{"go.mod": "module x"}, "go.mod", true},
+		{"dir", map[string]string{".spec/config.yml": "version: 1"}, ".spec/", true},
+		{"prose only", nil, "standard Go project", false},
+		{"empty", nil, "", false},
+		{"missing file", nil, "ci.yml", false},
+		{"workflow basename", map[string]string{".github/workflows/ci.yml": "x"}, "ci.yml", true},
+		{"absolute path", nil, "/etc/passwd", false},
+		{"parent escape", map[string]string{"go.mod": "x"}, "../go.mod", false},
+		{"one failed citation", map[string]string{"go.mod": "x"}, "go.mod, missing.yml", false},
+		{"prose plus file", map[string]string{"go.mod": "x"}, "go.mod, standard layout", true},
+		{"script exists", map[string]string{"package.json": `{"scripts":{"build":"x"}}`}, "package.json: scripts.build", true},
+		{"script missing", map[string]string{"package.json": `{"scripts":{"test":"x"}}`}, "package.json: scripts.build", false},
+		{"make target", map[string]string{"Makefile": "test:\n\techo ok\n"}, "Makefile: test target", true},
+		{"make target missing", map[string]string{"Makefile": "build:\n"}, "Makefile: test target", false},
+		{"makefile bare", map[string]string{"Makefile": "x"}, "Makefile", true},
+		{"on PATH", nil, "ghostbin on PATH", true},
+		{"not on PATH", nil, "no-such-bin on PATH", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := Store{Root: t.TempDir()}
+			for name, body := range tc.files {
+				writeFile(t, st, name, body)
+			}
+			if got := evidenceVerified(st.Root, tc.reason); got != tc.want {
+				t.Fatalf("evidenceVerified(%q) = %t, want %t", tc.reason, got, tc.want)
+			}
+		})
+	}
 }
 
 func TestSuggestAgentFirst(t *testing.T) {
@@ -255,13 +306,15 @@ func TestSuggestAgentFirst(t *testing.T) {
 	st := setupRepo(t)
 	fake := filepath.Join(st.Root, "fakeagent.sh")
 	os.WriteFile(fake, []byte(`#!/bin/sh
-echo "build: [make build]    # Makefile build target"
-echo "verify: [make test]    # Makefile test target"
+echo "build: [make build]    # Makefile: build target"
+echo "verify: [make test]    # Makefile: test target"
 echo "release: true    # VERSION file"
 `), 0o755)
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
 	os.WriteFile(filepath.Join(st.Root, "go.mod"), []byte("module x\n"), 0o644)
+	os.WriteFile(filepath.Join(st.Root, "Makefile"), []byte("build:\n\necho build\ntest:\n\necho test\n"), 0o644)
+	os.WriteFile(filepath.Join(st.Root, "VERSION"), []byte("1.0.0\n"), 0o644)
 
 	var out, errs bytes.Buffer
 	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
@@ -273,6 +326,70 @@ echo "release: true    # VERSION file"
 	}
 	if strings.Contains(s, "go build") {
 		t.Fatalf("detection should not run when the agent answers:\n%s", s)
+	}
+}
+
+func TestSuggestAgentEvidenceGate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte(`#!/bin/sh
+echo "build: [make build]    # Makefile: build target"
+echo "verify: [invented]     # plausible standard layout"
+`), 0o755)
+	writeFile(t, st, ".spec/config.yml", "agent_cmd: sh "+fake+"\n")
+	writeFile(t, st, "Makefile", "build:\n\techo build\n")
+	writeFile(t, st, "go.mod", "module x\n")
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errs.String(), "dropping suggestion without verifiable evidence: verify") {
+		t.Fatalf("expected drop warning: %s", errs.String())
+	}
+	if !strings.Contains(out.String(), "build: [make build]") || strings.Contains(out.String(), "invented") {
+		t.Fatalf("only the verified line should survive:\n%s", out.String())
+	}
+}
+
+func TestSuggestAgentAllRejectedFallsBack(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\necho 'verify: [invented]    # looks right'\n"), 0o755)
+	writeFile(t, st, ".spec/config.yml", "agent_cmd: sh "+fake+"\n")
+	writeFile(t, st, "go.mod", "module x\n")
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errs.String(), "dropping suggestion without verifiable evidence") ||
+		!strings.Contains(errs.String(), "falling back to detection") {
+		t.Fatalf("expected drop + fallback warnings: %s", errs.String())
+	}
+	if !strings.Contains(out.String(), "go test ./...") {
+		t.Fatalf("detection should supply go defaults:\n%s", out.String())
+	}
+}
+
+func TestSuggestCacheDropsStaleEvidence(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, "go.mod", "module x\n")
+	writeSuggestCache(st.Root, []suggestion{
+		{"verify", "[stale]", "deleted.txt"},
+		{"build", "[kept]", "go.mod"},
+	})
+	got := readSuggestCache(st.Root)
+	if len(got) != 1 || got[0].key != "build" {
+		t.Fatalf("stale citation should drop the cached line: %v", got)
 	}
 }
 
@@ -312,6 +429,7 @@ func TestSuggestApplyReusesCache(t *testing.T) {
 	count := filepath.Join(st.Root, "count")
 	fake := filepath.Join(st.Root, "fakeagent.sh")
 	os.WriteFile(fake, []byte("#!/bin/sh\necho x >> "+count+"\necho 'verify: [make test]    # Makefile'\n"), 0o755)
+	os.WriteFile(filepath.Join(st.Root, "Makefile"), []byte("test:\n\necho test\n"), 0o644)
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
 
@@ -444,13 +562,14 @@ func TestSuggestFreehandModelDiscoveryFailureDegrades(t *testing.T) {
 func TestSuggestClaudeNoCatalogAdvisory(t *testing.T) {
 	writeFakeClaude(t, `printf '%s\n' "$1" >> "$CLAUDE_CALLS"
 [ "$#" -eq 4 ] && [ "$1 $2 $3" = "-p --model opus" ] || exit 2
-printf '%s\n' 'verify: [make test]  # from agent'
+printf '%s\n' 'verify: [make test]  # Makefile'
 `)
 	st := setupRepo(t)
 	calls := filepath.Join(t.TempDir(), "calls")
 	t.Setenv("CLAUDE_CALLS", calls)
 	const config = "agent: claude\nagents:\n  base:\n    model: opus\n"
 	writeFile(t, st, ".spec/config.yml", config)
+	writeFile(t, st, "Makefile", "test:\n\techo test\n")
 	var out, errs bytes.Buffer
 	for _, args := range [][]string{nil, {"--apply"}} {
 		out.Reset()
@@ -535,7 +654,7 @@ func TestSuggestCleanReviewAndApply(t *testing.T) {
 				original += "agent_cmd: sh fake-agent.sh\n"
 				script := "echo 'clean: [invented-cleanup] # package.json: scripts.clean'\n"
 				if mode == "agent" {
-					script += "echo 'build: [custom build] # agent evidence'\n"
+					script += "echo 'build: [custom build] # go.mod'\n"
 				}
 				writeFile(t, st, "fake-agent.sh", script)
 			}
@@ -647,7 +766,7 @@ func TestSuggestCleanRevalidatesCache(t *testing.T) {
 			writeFile(t, st, "package.json", tc.pkg)
 			writeFile(t, st, "Makefile", tc.makefile)
 			writeSuggestCache(st.Root, []suggestion{
-				{"verify", "[custom verify]", "cached verify evidence"},
+				{"verify", "[custom verify]", "package.json"},
 				{"clean", tc.cached, "unchecked cleanup citation"},
 			})
 			var out bytes.Buffer
@@ -693,7 +812,7 @@ func TestSuggestRiskGate(t *testing.T) {
 	st := setupRepo(t)
 	writeFile(t, st, ".spec/config.yml", "agent: none\n")
 	writeFile(t, st, "package.json", `{"scripts":{"clean":"touch must-not-run"}}`)
-	sugs := []suggestion{{"build", "[touch must-not-run]", "build evidence"}, {"deploy", "[touch must-not-run]", "deploy evidence"}, {"release", "true", "release evidence"}, {"agent", "claude", "agent evidence"}, {"clean", "[npm run clean]", "package.json: scripts.clean"}}
+	sugs := []suggestion{{"build", "[touch must-not-run]", "package.json"}, {"deploy", "[touch must-not-run]", "package.json"}, {"release", "true", "package.json"}, {"agent", "claude", "package.json"}, {"clean", "[npm run clean]", "package.json: scripts.clean"}}
 	writeSuggestCache(st.Root, sugs)
 	var out bytes.Buffer
 	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
@@ -758,7 +877,12 @@ func TestSuggestionRiskClasses(t *testing.T) {
 func TestSuggestAllRiskyPreservesCache(t *testing.T) {
 	st := setupRepo(t)
 	writeFile(t, st, ".spec/config.yml", "agent: none\n")
-	writeSuggestCache(st.Root, suggestionsFromAgent("deploy: [touch never-run] # harmless checks", "fake"))
+	writeFile(t, st, "fly.toml", "app = \"x\"\n")
+	kept, rejected := suggestionsFromAgent(st.Root, "deploy: [touch never-run] # fly.toml")
+	if len(rejected) != 0 {
+		t.Fatalf("verifiable citation rejected: %v", rejected)
+	}
+	writeSuggestCache(st.Root, kept)
 	before, err := os.ReadFile(suggestCachePath(st.Root))
 	if err != nil {
 		t.Fatal(err)
@@ -775,7 +899,7 @@ func TestSuggestAllRiskyPreservesCache(t *testing.T) {
 	if !bytes.Equal(before, after) || readSuggestTestConfig(t, st) != original {
 		t.Fatal("all-skipped apply modified cache or config")
 	}
-	for _, text := range []string{"[external]", "harmless checks", "not safety guarantees", "No eligible", "--include-risky"} {
+	for _, text := range []string{"[external]", "fly.toml", "not safety guarantees", "No eligible", "--include-risky"} {
 		if !strings.Contains(out.String(), text) {
 			t.Fatalf("missing %q: %s", text, out.String())
 		}
