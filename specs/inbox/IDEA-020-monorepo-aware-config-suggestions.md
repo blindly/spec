@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-020
-status: new
+status: refined
+suggested_reason: This changes durable, user-visible suggestion behavior with outcomes that can be checked against representative monorepos.
+suggested_type: feature
 title: Monorepo-aware config suggestions
 type: idea
 ---
@@ -10,25 +12,13 @@ type: idea
 
 ## Notes
 
-`spec describe` already detects manifests in subdirectories, but
-`spec config suggest` mostly inspects root-level files. In a monorepo,
-root manifests may be absent or only orchestrate workspace tasks while
-real build/test/lint commands live under `web/`, `api/`, `services/*`, or
-similar directories.
+`spec describe` already detects manifests in subdirectories, but `spec config suggest` mostly looks at the root. In a monorepo, that can miss the commands people actually use in `web/`, `api/`, or `services/*`, or suggest only a root orchestrator that doesn’t cover every component.
 
-Possible shape: reuse the existing subproject detection to suggest
-root-runnable commands for each detected component. Prefer native tool
-flags over shell `cd` where available, such as `pnpm --dir web test`,
-`npm --prefix web test`, `cargo test --manifest-path api/Cargo.toml`, or
-`make -C service test`. Fall back to `sh -c 'cd dir && ...'` only when no
-portable tool flag exists.
+The goal is to reuse subproject evidence to suggest useful build, test, and lint commands that run from the repository root. Prefer native directory flags where available, such as `pnpm --dir web test`, `npm --prefix web test`, `cargo test --manifest-path api/Cargo.toml`, or `make -C service test`. Use a safely quoted `sh -c 'cd dir && …'` fallback only when needed. Suggestions should be based on observed scripts or targets, not assume every component supports every lifecycle command.
 
-Questions to settle:
+Still to settle:
 
-- How deep should subproject scanning go, and which directories stay
-  excluded?
-- When should workspace-level commands win over per-package commands?
-- Should output group commands by subproject evidence or keep one flat
-  lifecycle list?
-- How does suggestion dedupe handle identical commands across many
-  packages?
+- How deep should scanning go, which generated, dependency, or hidden directories stay excluded, and should it match `spec describe` exactly?
+- When does a root workspace command cover the components well enough to win over individual commands? How should partial coverage be shown?
+- Should suggestions stay in one flat lifecycle list or be grouped by component and evidence?
+- How should deduplication distinguish genuinely redundant commands from similar commands for different packages, without producing an overwhelming list?

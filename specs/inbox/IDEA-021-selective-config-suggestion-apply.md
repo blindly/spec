@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-021
-status: new
+status: refined
+suggested_reason: This adds user-visible CLI behavior for choosing which configuration suggestions to apply.
+suggested_type: feature
 title: Selective config suggestion apply
 type: idea
 ---
@@ -10,22 +12,13 @@ type: idea
 
 ## Notes
 
-`spec config suggest --apply` currently appends every fresh suggestion.
-That is convenient when all suggestions are wanted, but it gives users no
-way to accept only `build` while skipping `agent`, `deploy`, or another
-key they disagree with.
+`spec config suggest --apply` appends every fresh suggestion. That is handy when they are all useful, but users cannot accept a suggested `build` command while leaving out an unwanted `agent` or `deploy` suggestion.
 
-Possible shape: add a selective apply interface such as
-`spec config suggest --apply=build,verify`, `--skip deploy`, or an
-interactive picker when stdout is a TTY. A preview mode could show the
-exact config diff before writing. The cached scan can still be reused;
-selection only filters which suggestions are written.
+Let users choose which suggestions to write without editing the config afterward. Selection could filter the existing scan results, including cached results, rather than triggering a new scan. Existing configuration should remain safe from accidental replacement, and users should be able to see what will be written.
 
-Questions to settle:
+Open questions:
 
-- Should selection be flag-based, interactive, or both?
-- What happens when a selected key is already configured?
-- Should `--apply` remain all-keys for compatibility, with a new flag for
-  subsets?
-- Does preview need a real diff renderer, or is printing the lines that
-  would be appended enough?
+- Should selection use flags, an interactive picker on a TTY, or both? Non-interactive use needs a predictable path.
+- Should bare `--apply` keep applying all fresh suggestions for compatibility? How should subsets and exclusions be expressed?
+- What should happen for unknown keys, keys with no suggestion, or keys already configured?
+- Is showing the exact lines to be appended enough for preview, or is a full diff worth the added complexity?

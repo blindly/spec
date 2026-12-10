@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-025
-status: new
+status: refined
+suggested_reason: This changes durable user-facing suggestion and apply behavior with outcomes that can be checked.
+suggested_type: feature
 title: Validate config suggestions cheaply
 type: idea
 ---
@@ -10,23 +12,12 @@ type: idea
 
 ## Notes
 
-`spec config suggest` can emit commands that are plausible from file
-evidence but still fail immediately: a package script may have been
-removed, a Makefile target may not exist, or the tool binary may not be
-on PATH. Executing suggested commands to test them would be slow or
-unsafe, but static validation can catch obvious misses.
+`spec config suggest` can produce commands that look plausible from repository files but fail immediately: a package script may be missing, a Makefile target may not exist, or a binary may not be available. Running suggestions to test them would be slow and potentially unsafe.
 
-Possible shape: perform non-executing validation before printing a
-suggestion. Check referenced scripts and targets against their source
-files, check the first argv word against PATH or known tool-manager
-shims, and validate `sh -c` quoting. Missing evidence could downgrade a
-suggestion to a warning rather than making it applyable.
+Explore cheap, non-executing checks before suggestions are shown or applied. These could compare recognized script and target references with their source files, look for the first executable on PATH or in known project-local or tool-manager shims, and detect malformed `sh -c` quoting. Keep the checks conservative: dynamic commands, generated targets, environment activation, and tools supplied by `mise` or `direnv` can make a valid command look missing. An inconclusive check should not be presented as proof that a command is broken.
 
-Questions to settle:
-
-- Should validation results be hidden, shown as warnings, or encoded in
-  the reason field?
-- How reliable is PATH when tools are provided by `mise`, `direnv`, or
-  project-local shims?
-- Should `spec config suggest --apply` refuse statically invalid entries?
-- How much of this belongs in `spec check` after the config is written?
+Open questions:
+- Should results be hidden, shown as warnings, or included in the reason field? How should definite failures differ from unknowns?
+- When should `--apply` refuse a suggestion, and should users be able to override that refusal?
+- Which checks are reliable across environments, and which should be left out rather than guessing?
+- Should `spec check` reuse any of these checks for already-written config, given that the environment may have changed?

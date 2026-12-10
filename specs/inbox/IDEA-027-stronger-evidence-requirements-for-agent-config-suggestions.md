@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-027
-status: new
+status: refined
+suggested_reason: This changes the durable behavior for validating and presenting agent-generated config suggestions.
+suggested_type: feature
 title: Stronger evidence requirements for agent config suggestions
 type: idea
 ---
@@ -10,23 +12,13 @@ type: idea
 
 ## Notes
 
-Agent suggestions currently only need to fit the `key: value # reason`
-output shape. A vague reason such as “standard Go project” is accepted
-even when it names no concrete evidence. Stronger evidence requirements
-would make agent suggestions more trustworthy and easier to audit.
+Agent-generated config suggestions currently need only match `key: value # reason`. A vague reason like “standard Go project” can pass without identifying anything in the repository that supports the value. That makes suggestions harder to trust and audit, especially when they propose commands the user may later run.
 
-Possible shape: require each agent suggestion to cite a file, manifest
-field, script name, task name, or detected binary that spec can verify.
-The parser could reject missing evidence, validate cited paths, or mark
-weakly evidenced lines as advisory instead of applyable. A structured
-output format may be easier to validate than free-form text.
+The goal is to distinguish suggestions backed by concrete, checkable evidence from plausible guesses. Evidence might cite a repository file, manifest field, script or task name, or detected binary. A citation should support the suggested value, not merely name a path that exists. For commands assembled from several sources, the explanation should make those sources visible.
 
-Questions to settle:
+Open questions:
 
-- Is `key: value # evidence` enough if the evidence must contain a real
-  path or token, or should the agent emit JSON?
-- Which evidence should be machine-verifiable versus merely human-readable?
-- Should weak agent output fall back to deterministic detection as a whole,
-  or only drop the weak lines?
-- How should evidence be shown for commands synthesized from multiple
-  files?
+- Should the agent keep the line format with constrained evidence, or return structured JSON that is easier to validate?
+- Which evidence can spec verify locally, and which claims still need human review? How should missing, stale, or out-of-repository paths be handled?
+- Should weak suggestions be rejected, shown as advisory only, or trigger deterministic fallback? Should that happen per line or for the whole response?
+- How should multiple evidence items be displayed without making suggestions hard to read, and how much support is enough for a synthesized command?

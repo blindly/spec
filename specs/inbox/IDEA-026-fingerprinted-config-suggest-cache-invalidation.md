@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-026
-status: new
+status: refined
+suggested_reason: This changes the user-visible conditions under which cached config suggestions may be reused and applied.
+suggested_type: feature
 title: Fingerprinted config suggest cache invalidation
 type: idea
 ---
@@ -10,22 +12,14 @@ type: idea
 
 ## Notes
 
-`.spec/suggest.cache` currently lets `--apply` reuse a scan for 30
-minutes. That avoids a second expensive agent run, but a repo can change
-within the TTL: package scripts, workflows, Makefiles, lockfiles, or even
-the configured agent can make the cached suggestions stale.
+`.spec/suggest.cache` lets `spec config suggest --apply` reuse a scan for 30 minutes, avoiding a second expensive agent run. But the repository can change during that window: edits to scripts, workflows, Makefiles, lockfiles, or agent configuration can make the suggestions stale.
 
-Possible shape: store a fingerprint of the inputs used to produce the
-scan alongside the cached suggestions. Relevant inputs could include CI
-files, manifests, lockfiles, task files, hosting configs, `.spec/` state,
-and the effective agent configuration. `--apply` recomputes the
-fingerprint and refuses or rescans on mismatch; TTL remains a fallback.
+The goal is to reuse a scan only when it is still fresh *and* its relevant inputs match. Store a fingerprint alongside the suggestions, then recompute it before applying. It should cover additions and deletions as well as edits, without making the check as expensive as another agent scan. The TTL remains an upper limit, not proof that the scan is current.
 
 Questions to settle:
 
-- Should the fingerprint hash file contents, mtimes, or a manifest of
-  relevant paths?
-- How are deleted and newly added evidence files detected cheaply?
-- Can the cache format gain a metadata header without breaking older
-  caches?
-- Should agent/model configuration changes invalidate the scan?
+- Which repository files and `.spec/` state actually inform the scan? Should fingerprints use contents, metadata, or a combination, and how should path discovery detect new and deleted evidence?
+- Should changes to the effective agent command, model, or other configuration invalidate the cache? Avoid storing secrets in cache metadata.
+- On a mismatch, should `--apply` rescan automatically or stop and ask the user to run a new scan?
+- How should old, malformed, or unreadable caches be handled? A versioned format could treat caches without a fingerprint as misses rather than trusting them.
+- How should changes during a scan or between validation and apply be handled?

@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-018
-status: new
+status: refined
+suggested_reason: This changes durable user-facing suggestion behavior with outcomes that can be checked.
+suggested_type: feature
 title: Gap-aware config suggestions
 type: idea
 ---
@@ -10,29 +12,19 @@ type: idea
 
 ## Notes
 
-`spec config suggest` currently treats each key as all-or-nothing: if
-`verify:` has any configured value, every suggestion for `verify` is
-reported as already configured. That hides useful gaps, such as a repo
-verify list that runs tests but omits `spec validate` or `spec check`.
+`spec config suggest` treats a key as all-or-nothing: once `verify` has any configured value, it reports every suggestion for that key as already configured. A repo that runs tests but omits `spec validate` or `spec check` can therefore miss useful guidance.
 
-Possible shape: compare detected command entries against the configured
-list and report missing additions separately:
+The goal is to compare detected commands with the configured list and show only the missing additions, while retaining their evidence. For example:
 
 ```text
 verify: add [spec validate, spec check]    # .spec/
 ```
 
-Applying additions is the hard part. Appending a second `verify:` key may
-not be valid or may shadow the first, so apply probably needs a narrow
-line-aware merge that preserves comments and ordering. A safer first step
-could print suggested additions without `--apply` support.
+A safe first step could make additions advisory only. Applying them needs care: adding a second `verify:` key could be invalid or shadow the first, while editing the existing list should preserve comments and ordering.
 
-Questions to settle:
+Still to settle:
 
-- What counts as the same command — exact string, normalized argv, or
-  semantic equivalence?
-- Should suggestions merge into the existing line, print a replacement,
-  or stay advisory?
-- How should repo config be merged when the effective value came from
-  global config?
-- How are duplicate evidence sources represented?
+- What makes two commands the same: exact strings, normalized arguments, or something more semantic?
+- Should additions remain advisory, be shown as a replacement, or be merged by `--apply`? How should unsupported config layouts be handled?
+- If the effective list comes from global config, should a repo-local suggestion extend it or replace it?
+- How should multiple evidence sources for the same command be displayed?

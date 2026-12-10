@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-019
-status: new
+status: refined
+suggested_reason: This changes the durable behavior of CI discovery and the lifecycle command suggestions it produces.
+suggested_type: feature
 title: Shell-correct CI command extraction
 type: idea
 ---
@@ -10,27 +12,14 @@ type: idea
 
 ## Notes
 
-CI extraction currently treats a workflow `run:` line as a candidate spec
-command. That can produce invalid suggestions because spec lifecycle
-commands are argv-split rather than shell-parsed. A workflow line such as
-`npm ci && npm test` would carry `&&` as a literal argument, and multiline
-`run: |` blocks are not represented well either.
+CI discovery can suggest workflow `run:` lines as lifecycle commands, but spec executes those commands as argv, not as shell scripts. For example, `npm ci && npm test` would pass `&&` and the remaining words as literal arguments. Multiline blocks, environment assignments, and step or job `working-directory` settings can also change what a command means.
 
-Possible shape: make CI extraction shell-aware. Simple known commands can
-remain plain argv. Compound commands should either be reduced to the
-relevant lifecycle command or wrapped explicitly as `sh -c '...'`. Steps
-that cannot be represented safely should be skipped or emitted with a
-warning rather than applied.
-
-The extractor should also understand workflow details that affect the
-command, especially `working-directory`, environment prefixes, and
-multiline run blocks.
+Make suggestions preserve the relevant workflow behavior when run locally. Plain commands should remain simple argv where possible; compound scripts may need explicit shell wrapping, while steps that cannot be represented safely should be skipped or surfaced with a warning rather than applied. Avoid silently dropping setup commands or suggesting CI-only expressions, secrets, or shell features that cannot work locally.
 
 Questions to settle:
 
-- When is faithful `sh -c` wrapping better than extracting one command?
-- How should `working-directory` be represented: `sh -c 'cd web && ...'`,
-  tool-specific directory flags, or skipped?
-- Which shell syntax should force wrapping versus skipping?
-- Should extraction parse GitHub Actions YAML structurally instead of
-  regex-matching `run:` lines?
+- When is wrapping the whole script preferable to extracting only the relevant lifecycle command, given that setup steps may have side effects?
+- How should working directories and environment settings be represented, including inherited job defaults and step overrides?
+- Which shell syntax, shell choices, GitHub Actions expressions, and multiline constructs can be supported faithfully, and which should trigger a warning or skip?
+- Should workflows be parsed structurally rather than matching `run:` lines, and how does that fit the stdlib-only constraint?
+- How should users see skipped or uncertain suggestions before anything is applied?

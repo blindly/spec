@@ -1,7 +1,9 @@
 ---
 created: 2026-12-07
 id: IDEA-016
-status: new
+status: refined
+suggested_reason: This adds durable, checkable detection and guidance behavior to skill management.
+suggested_type: feature
 title: Detect tracked generated skill installs
 type: idea
 ---
@@ -10,31 +12,16 @@ type: idea
 
 ## Notes
 
-Generated skill targets (`.devin/skills/`, `.claude/skills/`,
-`.agents/skills/`, or configured `skill_targets:`) are install output and
-should stay untracked. Repos initialized before the gitignore migration may
-still have copied installs in git. Because `.gitignore` does not untrack
-existing files, those copies can continue to be committed even after current
-`spec sync` starts using symlinks.
+Generated skill targets such as `.devin/skills/`, `.claude/skills/`, `.agents/skills/`, and configured `skill_targets:` are install output; `.spec/skills/` is repo-owned source and should stay committed. Older repos may still track copied installs because adding a `.gitignore` rule does not remove files from Git’s index. Those copies can keep appearing in commits even though newer installs may use symlinks.
 
-Possible direction:
+Help users find and migrate tracked generated installs without silently changing their staged work:
 
-- `spec check` detects tracked files under resolved generated skill targets
-  and fails or warns with the exact remediation.
-- `spec sync` reports the same condition when encountered, but does not run
-  `git rm --cached` itself because mutating the index during sync could
-  interfere with staged user work.
-- Remediation is manual and explicit: inspect with `spec skill diff <name>`
-  when needed, run `spec sync --force` for generated stale copies, then
-  untrack any remaining generated paths with `git rm -r --cached` and commit
-  the deletions plus `.gitignore` update.
-- Documentation or `spec help skills` should explain that `.spec/skills/` is
-  repo-owned source and must remain committed, unlike generated target dirs.
+- Have `spec check` detect tracked paths under generated targets and give actionable, target-specific guidance. Have `spec sync` report the same condition without changing the Git index.
+- Explain how to inspect local changes with `spec skill diff <name>` where applicable, then use `spec sync --force` for stale generated copies **only after reviewing changes it may overwrite**. Untrack the generated paths explicitly with `git rm -r --cached`, and commit the removals along with any needed `.gitignore` update. Keep `.spec/skills/` tracked.
+- Document the source-versus-install distinction in the skills help or documentation.
 
-Open questions:
+Questions to settle:
 
-- Should tracked generated installs be a hard `spec check` failure or a
-  warning, given that copy fallback installs are valid on some platforms?
-- Should custom `skill_targets:` outside the repo be excluded from git
-  tracking checks?
-- Is a dedicated migration command worthwhile, or is printed guidance enough?
+- Should tracked installs fail `spec check` or only warn? Copy fallback can be a valid installation method, even if the generated copy should remain untracked.
+- How should checks handle custom targets outside the repository, nested repositories, and targets that overlap repo-owned source?
+- Is printed migration guidance enough, or would a dedicated migration command be worthwhile? What should happen when Git is unavailable or the directory is not a Git repository?

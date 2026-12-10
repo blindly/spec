@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 id: IDEA-028
-status: new
+status: refined
+suggested_reason: This changes user-visible suggestion and apply behavior with outcomes that can be checked.
+suggested_type: feature
 title: Risk-classified config suggestions
 type: idea
 ---
@@ -10,22 +12,13 @@ type: idea
 
 ## Notes
 
-Lifecycle commands do not all carry the same risk. `pre_commit` and
-`verify` are normally read-only checks, `build` writes local artifacts,
-`deploy` can affect external systems, and the planned `clean` key can be
-destructive. `spec config suggest` currently presents all keys alike.
+`spec config suggest` presents lifecycle commands alike even though their likely effects differ: `pre_commit` and `verify` are usually checks, `build` typically writes local artifacts, `deploy` may affect external systems, and `clean` may delete files. These are expectations, not guarantees: even a check command can have side effects.
 
-Possible shape: classify suggested keys by risk and reflect that in
-output and apply behavior. Safe checks could apply normally; local
-artifact commands could be marked as writing files; deploy and clean
-suggestions could require explicit selection or additional confirmation.
-IDEA-017 is the first concrete consumer for destructive cleanup
-suggestions.
+Make the likely risk visible when suggestions are shown, and consider stronger opt-in before writing higher-risk suggestions to configuration. Applying a suggestion configures a command; it does not itself make that command safe to run. IDEA-017 is the first concrete consumer for destructive cleanup suggestions.
 
 Questions to settle:
 
-- Are risk classes fixed by key, inferred from command text, or both?
-- Should risky suggestions require `--apply=<key>` rather than a second
-  confirmation prompt?
-- How should output explain why a key is risky without becoming noisy?
-- Does this belong in suggestion metadata, config documentation, or both?
+- Are classes fixed by key, inferred from command text, or a combination? How should unknown or misleading commands be handled without implying a safety guarantee?
+- Should bulk apply exclude risky suggestions unless explicitly selected, such as with `--apply=<key>`, or require confirmation? What happens in non-interactive use?
+- How can output briefly explain the reason for a classification, and where should that explanation live: suggestion metadata, config documentation, or both?
+- How should this interact with existing apply behavior and already-configured commands?

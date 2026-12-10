@@ -1,7 +1,9 @@
 ---
 created: 2026-12-07
 id: IDEA-015
-status: new
+status: refined
+suggested_reason: This changes discoverable user and agent guidance with outcomes that can be checked.
+suggested_type: feature
 title: spec help new should teach spec-writing craft, not just mechanics
 type: idea
 ---
@@ -10,35 +12,17 @@ type: idea
 
 ## Notes
 
-`spec help new` already covers creation mechanics well: type selection with
-examples, template overrides, covers:/spec-ready guidance, validate. What it
-does not teach is the craft of writing a good spec — and craft is what
-downstream features depend on: spec review quality is bounded by acceptance
-criteria quality, the spec-ready gate can only check structure not
-substance, and drift accuracy depends on meaningful covers.
+`spec help new` explains how to create each type, use templates, set `covers:`, and validate. It gives less help with writing a spec that is useful to reviewers and implementers. That matters because spec-ready can check structure but not substance; review quality depends on meaningful acceptance criteria, and drift detection depends on meaningful coverage.
 
-The gap, roughly:
+The goal is practical guidance, with short examples, that helps people and agents:
 
-- What belongs in each section — Summary vs Motivation vs Requirements vs
-  Design vs Acceptance Criteria — and what a good acceptance criterion
-  looks like (checkable, grounded, specific) versus a vague one ("works
-  correctly").
-- Feature granularity: when a change is one feature versus several, when
-  to update a living spec instead of creating a new one, when a task with
-  Spec Impact is the right vehicle instead.
-- The lifecycle end-to-end: draft → refine → read → accept → apply →
-  implemented, and where human judgment belongs (accept is approval, not
-  something the agent does to its own output).
-- How requirements trace: feature Addresses: lines cite project REQ ids,
-  and why that matters.
+- Separate the problem and motivation from requirements, design choices, and acceptance criteria. Show a vague criterion like “works correctly” alongside a specific, observable one.
+- Choose a useful scope: one feature or several, an update to a living spec, or a task with Spec Impact. Explain that behavior-changing tasks also need the relevant living spec updated.
+- Understand the typical path from draft and refinement through reading, human approval with `accept`, application, and implementation. Human judgment belongs throughout; an agent should not approve its own output.
+- Connect feature `Addresses:` lines to project REQ IDs, and explain how that supports requirement coverage and traceability. Distinguish those links from file paths in `covers:`.
 
 Open questions:
 
-- Is this an expansion of the `spec help new` command doc, a new topic
-  guide (`spec help writing` / `spec help specs`), or both with a pointer?
-  Topic guides (FEAT-084) exist for exactly this kind of subsystem
-  concept documentation — but discoverability favors putting it where
-  users look when creating.
-- How much belongs in the CLI versus in the managed `spec` skill that
-  agents consume? Users and agents need overlapping but not identical
-  guidance.
+- Should the craft guidance expand `spec help new`, live in a topic guide such as `spec help writing`, or do both with a short pointer at creation time? FEAT-084’s topic guides offer room for examples, while `help new` is the natural discovery point.
+- What guidance should be shared with the managed `spec` skill, and what should remain user-facing? How can overlapping guidance stay consistent without duplicating a long guide?
+- How much lifecycle detail belongs here without implying every change must follow one rigid sequence?
