@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -92,6 +94,13 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
+	removed, problems := cleanupReviewReports(st.Root)
+	if removed > 0 {
+		fmt.Fprintf(out, "removed %d review report(s) from .spec/tmp\n", removed)
+	}
+	for _, problem := range problems {
+		fmt.Fprintf(errOut, "warning: review report cleanup: %s\n", problem)
+	}
 	// push_on_commit: the repo wants every commit to go out — run the same
 	// gated push `spec push` performs (push_command honored, gate refusal
 	// leaves the commit in place).
@@ -99,6 +108,34 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 		return cmdPush(out, errOut, nil)
 	}
 	return nil
+}
+
+// cleanupReviewReports retires transient spec-review handoff artifacts once
+// a commit exists. It is deliberately narrower than spec clean: only the
+// deterministic top-level REVIEW_*.md files spec itself writes under
+// .spec/tmp are candidates.
+func cleanupReviewReports(root string) (removed int, problems []string) {
+	paths, err := filepath.Glob(filepath.Join(root, configDir, "tmp", "REVIEW_*.md"))
+	if err != nil {
+		return 0, []string{err.Error()}
+	}
+	for _, path := range paths {
+		info, err := os.Lstat(path)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", filepath.Base(path), err))
+			continue
+		}
+		if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
+			problems = append(problems, fmt.Sprintf("%s: not a regular file", filepath.Base(path)))
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", filepath.Base(path), err))
+			continue
+		}
+		removed++
+	}
+	return removed, problems
 }
 
 // commitDiffBound caps the staged diff sent to the agent (FEAT-017).

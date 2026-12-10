@@ -74,6 +74,12 @@ Addresses: REQ-028
   using a deterministic scope-based filename. The report contains the scope
   metadata and reviewer output verbatim, overwrites the prior report for the
   same scope, and is ignored as transient generated state.
+- Agent-facing guidance treats the report as transient handoff state: pass
+  the file to follow-up harnesses and do not delete it before the findings
+  are consumed. A successful `spec commit` is the normal lifecycle boundary
+  and removes pending reports automatically (FEAT-095), so agents should
+  finish the harness handoff before committing. Manual deletion is only the
+  fallback for review work abandoned without a commit.
 - Stdout stays concise: it retains the scope summary, names the report path,
   and prints the parsed verdict rather than echoing the full findings.
 - Exit status follows linter convention: 0 for a completed review with no
@@ -144,6 +150,13 @@ verbatim. Repeating a review for the same spec scope overwrites that
 scope's prior report. The tmp directory carries a self-ignoring `.gitignore`
 so these transient handoff files do not dirty the working tree.
 
+`spec review` itself does not remove the report it just wrote: the artifact
+must remain available for the follow-up harness. The normal cleanup boundary
+is a later successful `spec commit`, which removes pending top-level
+`REVIEW_*.md` reports because it commits the entire reviewed working tree
+(FEAT-095). Agent-facing guidance treats manual deletion only as cleanup for
+review work abandoned without a commit, so stale findings are not reused.
+
 Spec stdout contains the scope summary, report path, and parsed verdict; it
 does not echo the full findings. No machine parsing of findings is required
 for the exit status: the prompt contract requires a verdict line of
@@ -202,5 +215,7 @@ operational failure.
       reporting, agent fallback, verdict parsing, truncation disclosure,
       report persistence/overwrites/git-ignore behavior, concise stdout, and
       exit codes.
-- [x] README, help output, and the spec skill document the command, its
-      inference limits, persisted report behavior, and its advisory nature.
+- [x] README and help output document the command, its inference limits,
+      persisted report behavior, and advisory nature; the spec skill also
+      documents the transient report lifecycle, including automatic cleanup
+      after a successful `spec commit`.

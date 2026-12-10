@@ -29,6 +29,24 @@ func TestEveryDocumentedCommandDispatches(t *testing.T) {
 	}
 }
 
+func TestSpecSkillTeachesCommitAndReviewArtifactWorkflow(t *testing.T) {
+	payload := strings.ToLower(strings.Join(strings.Fields(specSkillPayload()), " "))
+	for _, want := range []string{
+		"never mutate repository state with raw git commands: do not run `git add`, `git commit`, or `git push`",
+		"`spec commit` and `spec push` are the supported mutation interfaces",
+		"read-only inspection such as `git status`,",
+		"`git diff`, and `git log` remains legitimate",
+		"a successful `spec commit`",
+		"automatically removes pending `review_*.md` reports",
+		"finish the harness handoff before committing",
+		"manual removal is only for review work abandoned without a commit",
+	} {
+		if !strings.Contains(payload, want) {
+			t.Errorf("embedded spec skill missing guidance %q", want)
+		}
+	}
+}
+
 func TestConfigKeysListing(t *testing.T) {
 	st := setupRepo(t)
 	var out bytes.Buffer

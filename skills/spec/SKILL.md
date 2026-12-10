@@ -106,17 +106,24 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    Before `spec commit`, check that the diff includes the governing
    `specs/` update alongside the behavior change. Use an exemption or
    spec-neutral subject only when the governing behavior is unchanged.
-   Always commit through `spec commit` in a spec-managed repo. Use conventional-commit subjects (`feat:`, `fix:`,
-   `docs:`, `chore:`, …). The hook accepts a non-`feat:` prefix or a
+   In a spec-managed repo, never mutate repository state with raw git
+   commands: do not run `git add`, `git commit`, or `git push`.
+   `spec commit` and `spec push` are the supported mutation interfaces because
+   they carry the version stamping, checks, coverage attestation, and hook
+   contract with them. Read-only inspection such as `git status`,
+   `git diff`, and `git log` remains legitimate when you need orientation;
+   the prohibition is on mutation. Use conventional-commit subjects
+   (`feat:`, `fix:`, `docs:`, `chore:`, …). The hook accepts a
+   non-`feat:` prefix or a
    `Spec-Exempt: <reason>` trailer as attestation for spec-neutral work
    (`--exempt` adds one). A configured agent writes the message by
    default — `--agent` is the explicit form, `commit_agent: false` or
    `--no-agent` falls back to the offline summary. `feat:` — and
    anything unlabeled — requires a `specs/` change in the same commit
    when it changes files outside `specs/` and `.spec/`, unless exempt.
-   `SPEC_SKIP=1 git push` bypasses the hook, and `spec push --force` is
-   the one-shot `spec push` bypass — neither is a routine alternative to
-   attestation.
+   `SPEC_SKIP=1 git push` is a raw-git escape hatch, and
+   `spec push --force` is the one-shot `spec push` bypass — use neither
+   unless the user explicitly directs a bypass.
 9. **Hooks are generated, repo-overridable integration.** Spec manages
    three built-in git hooks: `pre-commit` runs the repo's cheap
    `pre_commit:` checks through `spec precheck`; `commit-msg` blocks
@@ -200,11 +207,18 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   A completed review writes the full report under `.spec/tmp/` as a
   scope-named `REVIEW_<ids>.md` file; stdout stays concise with the scope,
   report path, and verdict. Pass that report file to a follow-up harness
-  instead of copying the review through the conversation. Exit codes: 0
-  clean, 1 findings, 2 operational failure. It uses the `review` agent class
-  (`review_agent`/`agents.review.*`, base fallback) and never runs
-  automatically in commit, push, or verify flows — invoke it before
-  committing nontrivial work.
+  instead of copying the review through the conversation. The report is
+  transient handoff state: do not delete it before the follow-up harness has
+  consumed it. If applying findings changes code, rerun `spec review` before
+  declaring the review cycle complete. A successful `spec commit`
+  automatically removes pending `REVIEW_*.md` reports because it commits the
+  whole reviewed working tree, so finish the harness handoff before
+  committing. Manual removal is only for review work abandoned without a
+  commit. `.spec/tmp/` is ignored, so reports are never commit content.
+  Exit codes: 0 clean, 1 findings, 2 operational failure. It
+  uses the `review` agent class (`review_agent`/`agents.review.*`, base
+  fallback) and never runs automatically in commit, push, or verify flows —
+  invoke it before committing nontrivial work.
 - `spec accept <id>…` marks specs accepted — the human approval bare
   `spec apply` (no ids) consumes. Refine first, read the result, then
   accept; acceptance isn't something the agent does to its own output.

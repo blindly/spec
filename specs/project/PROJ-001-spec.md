@@ -172,8 +172,12 @@ and implement specs. A local web UI provides browsing and editing.
   push, or verification flows automatically.
 - REQ-029: Local cleanup commands are configured by the user or repository
   (repo wins) and run only through an explicit `spec clean` invocation.
-  The tool does not infer deletion targets or invoke cleanup automatically
-  from verification, commit, build, deployment, hook, or apply flows.
+  The tool does not infer repository cleanup targets or invoke configured
+  cleanup automatically from verification, commit, build, deployment, hook,
+  or apply flows. This boundary governs user/repository cleanup
+  configuration; documented lifecycle retirement of deterministic spec-owned
+  transient files, such as review reports after a successful commit, may
+  occur without `spec clean`.
 
 ## Architecture
 

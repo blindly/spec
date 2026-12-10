@@ -7,7 +7,7 @@ promoted_from: IDEA-017
 status: implemented
 title: spec config suggest clean integration
 type: feature
-verified: 2c95a42a43a135a3b1e0fbb17d09fd8980e44fe3
+verified: 47e7fe57263dab72e3b0429a5cdb344191cbb790
 ---
 
 # spec config suggest clean integration
@@ -39,10 +39,13 @@ REQ-029 (explicitly configured and invoked cleanup).
 - Suggest only supported, explicitly evidenced cleanup entrypoints.
 - Preserve FEAT-088’s configuration precedence and explicit-invocation
   boundary: suggesting or applying configuration never runs cleanup.
+  REQ-029’s boundary concerns configured cleanup; documented lifecycle
+  retirement of deterministic spec-owned transient artifacts is orthogonal
+  and does not affect this feature.
 - Treat evidence as proof that an entrypoint exists, not proof that its
   behavior is safe.
 - Update REQ-020’s examples to name `clean` explicitly; do not change
-  REQ-029’s cleanup safety requirements.
+  REQ-029’s configured-cleanup safety requirements.
 
 ## Design
 

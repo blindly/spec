@@ -72,9 +72,12 @@ message naming the missing config key and exits zero.
 The command is intentionally explicit but not interactive. Running
 `spec clean` is itself the user's confirmation, as with `make clean`; spec
 does not add a prompt and rejects arguments other than help flags. In
-return, spec never invokes cleanup automatically,
-never guesses paths such as `node_modules` or `__pycache__`, and does not
-provide a built-in delete-by-glob abstraction in the first version.
+return, spec never invokes configured cleanup automatically,
+never guesses repository cleanup paths such as `node_modules` or
+`__pycache__`, and does not provide a built-in delete-by-glob abstraction in
+the first version. This boundary does not prohibit documented lifecycle
+retirement of deterministic spec-owned transient files, such as review
+reports after a successful commit (FEAT-095).
 
 `spec config suggest` can propose evidence-backed cleanup entrypoints
 (FEAT-089). Neither suggesting nor applying configuration runs cleanup;

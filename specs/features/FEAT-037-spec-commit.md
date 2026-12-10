@@ -48,9 +48,20 @@ Addresses: REQ-014
     before updating HEAD and leaves the staged changes in place.
     `SPEC_SKIP=1` bypasses this coverage check.
 - Nothing to commit prints `nothing to commit` and exits 0.
+- Once a commit object exists, top-level `.spec/tmp/REVIEW_*.md` review
+  reports are retired as stale transient handoff artifacts (FEAT-095).
+  Cleanup prints a count when reports are removed, warns rather than
+  failing on removal problems, happens before any `push_on_commit` push,
+  and never runs on failure or nothing-to-commit paths.
 - Requires a spec repo (`mustStore`); callers outside spec repos use
   plain `git commit` — matching how tasks.py delegates only in
   spec-managed dirs.
+- The bundled skill separates caller workflow from the command's
+  implementation: agents working in spec-managed repos must not mutate
+  repository state with raw `git add`, `git commit`, or `git push`
+  commands. `spec commit` and `spec push` are the supported mutation
+  interfaces; raw-git escape hatches are user-directed recovery paths, not
+  routine agent workflow.
 
 ## Acceptance Criteria
 
@@ -61,9 +72,13 @@ Addresses: REQ-014
   appends the trailer
 - [x] An uncovered commit whose message attests nothing (bare or
   `feat:`) is rejected before updating HEAD
-- [x] The bundled skill instructs agents to include the governing spec update
-  in each behavior-changing commit
+- [x] The bundled skill instructs agents not to mutate spec-managed repos
+  with raw `git add`/`git commit`/`git push`, to use `spec commit` and
+  `spec push` instead, and to include the governing spec update in each
+  behavior-changing commit
 - [x] Tasks-style callers can delegate wholesale; documented in help,
   completion, README, and the spec skill
+- [x] Successful commits retire `.spec/tmp/REVIEW_*.md` artifacts while
+  failure and nothing-to-commit paths preserve them
 - [x] Tests cover the trailer, prefix, refusal, and nothing-to-commit
   paths against a real git repo

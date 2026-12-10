@@ -409,8 +409,10 @@ var commandDocs = []commandDoc{
                                        Runs pre_commit: checks first (--no-check skips;
                                        --verify also runs the verify: list). Refreshes
                                        VERSION when the repo has one
-                                       (version_stamp: false opts out); push_on_commit:
-                                       true pushes after committing (via spec push)`},
+                                       (version_stamp: false opts out). A successful
+                                       commit removes transient .spec/tmp/REVIEW_*.md
+                                       reports; push_on_commit: true pushes after
+                                       committing (via spec push)`},
 	{"push", `  spec push [--force]                Push the current branch to origin — runs the
                                        spec-coverage gate in-process first (same rule
                                        as the pre-push hook; the managed hook duplicate
@@ -445,6 +447,8 @@ var commandDocs = []commandDoc{
                                        --staged reviews the index; --base <ref> reviews <ref>...HEAD.
                                        Writes the full report as .spec/tmp/REVIEW_<scope>.md;
                                        stdout is the scope, report path, and verdict.
+                                       Reports are transient handoff artifacts; a successful
+                                       spec commit removes pending REVIEW_*.md files.
                                        Exit codes: 0 clean, 1 findings, 2 operational failure.
                                        Uses the review agent class (review_agent/review_agent_cmd,
                                        agents.review.*), falling back to the base agent`},
