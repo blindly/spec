@@ -1303,6 +1303,69 @@ func TestStatusImplicitGlobalSpecSkill(t *testing.T) {
 	}
 }
 
+func setupOverlappingRepoGlobalSkill(t *testing.T) (Store, string) {
+	t.Helper()
+	st := setupRepo(t)
+	writeRepoSkill(t, st, "orbitskill", simpleSkill("orbitskill", "repo version"))
+	writeLibrarySkill(t, "orbitskill", simpleSkill("orbitskill", "library version"))
+	writeGlobalConfig(t, "agent: claude\nskills: [orbitskill]\n")
+	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdSkill(io.Discard, io.Discard, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	home, _ := os.UserHomeDir()
+	return st, home
+}
+
+func statusOutput(t *testing.T) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := cmdStatus(&out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+func TestStatusOverlappingRepoGlobalSkillCurrent(t *testing.T) {
+	setupOverlappingRepoGlobalSkill(t)
+	out := statusOutput(t)
+	if !strings.Contains(out, "Skills: 3 managed, 1 local, 0 available\n") {
+		t.Fatalf("expected overlapping repo/global installs to be current:\n%s", out)
+	}
+}
+
+func TestStatusOverlappingRepoGlobalSkillRepoScopeMissing(t *testing.T) {
+	st, _ := setupOverlappingRepoGlobalSkill(t)
+	if out := statusOutput(t); strings.Contains(out, "stale/missing") {
+		t.Fatalf("setup should start current:\n%s", out)
+	}
+	if err := os.RemoveAll(filepath.Join(st.Root, ".claude", "skills", "orbitskill")); err != nil {
+		t.Fatal(err)
+	}
+	out := statusOutput(t)
+	if !strings.Contains(out, ", 1 stale/missing") {
+		t.Fatalf("missing repo-scope install should count once:\n%s", out)
+	}
+}
+
+func TestStatusOverlappingRepoGlobalSkillGlobalScopeStale(t *testing.T) {
+	_, home := setupOverlappingRepoGlobalSkill(t)
+	if out := statusOutput(t); strings.Contains(out, "stale/missing") {
+		t.Fatalf("setup should start current:\n%s", out)
+	}
+	dst := filepath.Join(home, ".claude", "skills", "orbitskill")
+	materializeInstall(t, dst)
+	if err := os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte("local global edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := statusOutput(t)
+	if !strings.Contains(out, ", 1 stale/missing") {
+		t.Fatalf("stale global-scope install should count once:\n%s", out)
+	}
+}
+
 func writeSkillAt(t *testing.T, dir, body string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -771,6 +771,29 @@ var reqPattern = regexp.MustCompile(`REQ-\d+`)
 
 func cmdStatus(out, errOut io.Writer) error { return statusReport(out, errOut) }
 
+func statusSkillTargetProblems(root string, targets []string, name string, src skillSource) int {
+	problems := 0
+	var srcFiles map[string][]byte
+	if src.kind != "" {
+		srcFiles, _ = skillFilesForSource(src)
+	}
+	for _, t := range targets {
+		dst := joinTarget(root, t, name)
+		if src.kind == "" {
+			if _, err := os.Lstat(dst); err != nil {
+				problems++
+			}
+			continue
+		}
+		switch skillInstallStatus(root, dst, src, srcFiles) {
+		case "current", "copied":
+		default:
+			problems++
+		}
+	}
+	return problems
+}
+
 // gitStatusLines builds the Git block for spec status: a headline
 // (branch · remote URL), a state line (clean · up to date with
 // origin/master), then — when dirty — the changed file list and, when
@@ -1004,25 +1027,14 @@ func statusReport(out, errOut io.Writer) error {
 			case "library", "built-in":
 				managed++
 			}
-			rowTargets := targets
+			if isDir(repoSkillDir(st.Root, name)) || repoSet[name] {
+				stale += statusSkillTargetProblems(st.Root, targets, name, src)
+			}
 			if skillUsesGlobalTargets(st, repoSet, globalSet, name) {
 				if globalTargets == nil {
 					globalTargets = skillGlobalTargets()
 				}
-				rowTargets = globalTargets
-			}
-			for _, t := range rowTargets {
-				dst := joinTarget(st.Root, t, name)
-				if src.kind == "" {
-					if _, err := os.Lstat(dst); err != nil {
-						stale++
-					}
-					continue
-				}
-				srcFiles, _ := skillFilesForSource(src)
-				if skillInstallStatus(st.Root, dst, src, srcFiles) != "current" {
-					stale++
-				}
+				stale += statusSkillTargetProblems(st.Root, globalTargets, name, resolveGlobalSkill(name))
 			}
 		}
 		fmt.Fprintf(out, "Skills: %d managed, %d local, %d available", managed, local, len(availableSkills(st, cfg)))

@@ -188,7 +188,10 @@ Addresses: REQ-017
 - `spec status` reports a one-line skills summary (local/managed/stale
   counts). It checks user-level install targets for global-scope skills,
   including the implicit managed `spec` skill, and repository install
-  targets for repo-scope skills.
+  targets for repo-scope skills. A name present in both scopes — for
+  example a repo-owned fork of a globally enabled library skill — is
+  audited in both scopes, with repo targets compared against the
+  repo-scope source and user-level targets against the global source.
 
 ## Acceptance Criteria
 
