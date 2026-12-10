@@ -1511,6 +1511,26 @@ func TestSkillFreehandTargets(t *testing.T) {
 	}
 }
 
+// FEAT-094: cline uses the universal agents/skills dirs at both scopes.
+func TestSkillClineTargets(t *testing.T) {
+	setupRepo(t)
+	home := t.TempDir()
+	setHome(t, home)
+	writeGlobalConfig(t, "agent: cline\nskill_agents: [cline]\n")
+	cfg := loadConfig(".")
+	if got := skillTargets(cfg); len(got) != 1 || got[0] != ".agents/skills" {
+		t.Fatalf("agent: cline → repo targets %v", got)
+	}
+	if u := unknownSkillAgents(cfg); len(u) != 0 {
+		t.Fatalf("cline should be a known skill agent: %v", u)
+	}
+	got := skillGlobalTargets()
+	want := filepath.Join(home, ".agents", "skills")
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("agent: cline → global targets %v, want [%s]", got, want)
+	}
+}
+
 // FEAT-045: a skill_agents entry with no known dir warns, doesn't fail.
 func TestSkillAgentsUnknownWarns(t *testing.T) {
 	st := setupRepo(t)

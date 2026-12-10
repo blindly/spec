@@ -28,6 +28,7 @@ var agentSkillDirs = map[string]string{
 	"devin":    ".devin/skills",
 	"codex":    ".agents/skills",
 	"freehand": ".agents/skills",
+	"cline":    ".agents/skills",
 }
 
 // agentGlobalSkillDirs maps agent names to their user-level skill dir
@@ -37,6 +38,7 @@ var agentGlobalSkillDirs = map[string]string{
 	"claude":   ".claude/skills",
 	"codex":    filepath.Join(".agents", "skills"),
 	"freehand": filepath.Join(".freehand", "skills"),
+	"cline":    filepath.Join(".agents", "skills"),
 }
 
 // devinConfigDirFor resolves Devin's user config directory. Devin follows
