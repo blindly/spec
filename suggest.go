@@ -273,6 +273,112 @@ func suggestPackageManager(root string, pkg pkgJSON) string {
 	return "npm"
 }
 
+// repoPMPinned reports the repo's pinned node package manager, or "" when
+// nothing indicates one (plain npm default needs no normalization).
+func repoPMPinned(root string) string {
+	if pkg, err := readPkg(root); err == nil {
+		if pm, _ := pkg["packageManager"].(string); pm != "" {
+			name, _, _ := strings.Cut(pm, "@")
+			return name
+		}
+	}
+	if inferred := inferPM(root); !strings.HasPrefix(inferred, "unknown") {
+		name, _, _ := strings.Cut(inferred, " ")
+		return name
+	}
+	return ""
+}
+
+// npmBuiltins are npm subcommands that must never be mistaken for package
+// scripts. Script shortcuts (test/start/stop/restart) are absent — they
+// rewrite as scripts when package.json declares them.
+var npmBuiltins = map[string]bool{
+	"install": true, "i": true, "ci": true, "publish": true, "unpublish": true,
+	"pack": true, "version": true, "exec": true, "init": true, "config": true,
+	"cache": true, "audit": true, "fund": true, "update": true, "up": true,
+	"uninstall": true, "remove": true, "rm": true, "link": true, "ln": true,
+	"prune": true, "dedupe": true, "rebuild": true, "login": true, "logout": true,
+	"whoami": true, "doctor": true, "search": true, "view": true, "info": true,
+	"ls": true, "list": true, "outdated": true, "owner": true, "access": true,
+	"deprecate": true, "dist-tag": true, "hook": true, "org": true, "team": true,
+	"token": true, "profile": true, "star": true, "stars": true, "bin": true,
+	"prefix": true, "root": true, "edit": true, "explore": true, "docs": true,
+	"repo": true, "bugs": true, "help": true, "run": true, "run-script": true,
+}
+
+// rewritePMCommand rewrites leading npm-family shapes to the repo's pinned
+// package manager. Only unambiguous forms are touched: npm run <script>,
+// npm <script> for declared scripts, and a direct npx <tool> invocation.
+func rewritePMCommand(cmd, pm string, scripts map[string]bool) (string, bool) {
+	fields := strings.Fields(cmd)
+	if len(fields) < 2 {
+		return cmd, false
+	}
+	tail := func(from int) string {
+		if len(fields) > from {
+			return " " + strings.Join(fields[from:], " ")
+		}
+		return ""
+	}
+	switch fields[0] {
+	case "npm":
+		switch {
+		case fields[1] == "run" && len(fields) >= 3:
+			return pm + " run " + strings.Join(fields[2:], " "), true
+		case scripts[fields[1]] && !npmBuiltins[fields[1]]:
+			return pm + " " + fields[1] + tail(2), true
+		}
+	case "npx":
+		// Direct tool invocation only — npx flags (-p, -c, …) have no
+		// uniform equivalent. yarn classic has no dlx at all.
+		if !strings.HasPrefix(fields[1], "-") {
+			switch pm {
+			case "pnpm":
+				return "pnpm dlx " + strings.Join(fields[1:], " "), true
+			case "bun":
+				return "bunx " + strings.Join(fields[1:], " "), true
+			}
+		}
+	}
+	return cmd, false
+}
+
+// normalizePMCommands rewrites npm-family commands in suggestions when the
+// repo is pinned to pnpm, yarn, or bun, and returns one audit note per
+// rewrite. Conservative: install/ci invocations, mid-command occurrences,
+// and sh -c payloads pass through unchanged.
+func normalizePMCommands(root string, sugs []suggestion) []string {
+	pm := repoPMPinned(root)
+	if pm != "pnpm" && pm != "yarn" && pm != "bun" {
+		return nil
+	}
+	scripts := map[string]bool{}
+	if pkg, err := readPkg(root); err == nil {
+		for name := range pkg.scripts() {
+			scripts[name] = true
+		}
+	}
+	var notes []string
+	for i := range sugs {
+		items := parseList(sugs[i].value)
+		if items == nil {
+			continue
+		}
+		changed := false
+		for j, cmd := range items {
+			if rw, ok := rewritePMCommand(cmd, pm, scripts); ok {
+				notes = append(notes, fmt.Sprintf("rewrote npm→%s in %s: %s → %s", pm, sugs[i].key, cmd, rw))
+				items[j] = rw
+				changed = true
+			}
+		}
+		if changed {
+			sugs[i].value = "[" + strings.Join(items, ", ") + "]"
+		}
+	}
+	return notes
+}
+
 // cleanSuggestion uses only root evidence, never script bodies or recipes.
 // A cached scan may narrow the set, but never supply commands or citations.
 func cleanSuggestion(root string, cached *suggestion) *suggestion {
@@ -456,6 +562,10 @@ Rules:
   layout — do not guess
 - pre_commit stays cheap (lint/format/static); the full test suite goes
   in verify
+- use the repo's node package manager for every node command — check the
+  packageManager field and lockfiles: pnpm repos get pnpm run / pnpm dlx,
+  yarn repos yarn, bun repos bun run / bunx; never emit npm or npx when
+  the repo is pinned to another manager
 - if the repo is spec-managed (has .spec/), include spec validate and
   spec check in verify
 - omit keys with no evidence
@@ -855,6 +965,7 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	cfg := loadConfig(root)
 
 	var sugs []suggestion
+	scanned := false
 	if apply {
 		if cached := readSuggestCache(root); cached != nil {
 			sugs = cached
@@ -862,6 +973,7 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 		}
 	}
 	if sugs == nil {
+		scanned = true
 		// Agent-first: a configured agent reads the codebase — what
 		// regexes can't see (layout, codegen steps, tool config files).
 		// Detection is the offline fallback, like draft's heuristic path.
@@ -894,6 +1006,15 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 		if clean := cleanSuggestion(root, nil); clean != nil {
 			sugs = append(sugs, *clean)
 		}
+	}
+
+	// npm-family commands don't belong in a repo pinned to another package
+	// manager — rewrite the simple shapes uniformly (scan and cache) before
+	// showing or applying. The cache stores the normalized form.
+	for _, note := range normalizePMCommands(root, sugs) {
+		fmt.Fprintln(errOut, "note:", note)
+	}
+	if scanned {
 		writeSuggestCache(root, sugs)
 	}
 

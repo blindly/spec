@@ -57,7 +57,11 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   verifiable citation (repo-relative file/dir, `package.json: scripts.X`,
   `Makefile: X`, or `X on PATH`) with no checkable citation failing;
   weak lines are dropped per line with a stderr warning, and cached
-  suggestions are re-verified on read.
+  suggestions are re-verified on read. Per FEAT-093, suggestions are then
+  normalized for package-manager consistency: in a repo pinned to pnpm,
+  yarn, or bun, leading `npm run <script>`/`npm <script>`/`npx <tool>`
+  shapes are rewritten to the pinned manager's equivalent with an audit
+  note, and the cache stores the normalized form.
   Agent error or zero surviving lines → warn to stderr and fall back,
   exactly like draft's heuristic path.
 - **Detection fallback** — `suggestConfig(root string) []suggestion`

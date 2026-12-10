@@ -480,6 +480,52 @@ func TestSuggestApplyPreservesEvidence(t *testing.T) {
 	}
 }
 
+func TestNormalizePMCommands(t *testing.T) {
+	pkgWithScripts := `{"scripts":{"build":"vite build","test":"vitest"}}`
+	for _, tc := range []struct {
+		name    string
+		files   map[string]string
+		in      string
+		want    string
+		rewrite bool
+	}{
+		{"pnpm npx", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npx netlify-cli deploy --prod --dir=./dist]", "[pnpm dlx netlify-cli deploy --prod --dir=./dist]", true},
+		{"pnpm npm run", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npm run build]", "[pnpm run build]", true},
+		{"pnpm npm script", map[string]string{"packageManager": "", "package.json": `{"packageManager":"pnpm@10.1.0","scripts":{"test":"vitest"}}`}, "[npm test]", "[pnpm test]", true},
+		{"pnpm npm non-script", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npm lint]", "[npm lint]", false},
+		{"pnpm npm ci untouched", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npm ci]", "[npm ci]", false},
+		{"pnpm npm install untouched", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npm install]", "[npm install]", false},
+		{"bun npx", map[string]string{"bun.lock": "", "package.json": pkgWithScripts}, "[npx serve .]", "[bunx serve .]", true},
+		{"yarn npx untouched", map[string]string{"yarn.lock": "", "package.json": pkgWithScripts}, "[npx serve .]", "[npx serve .]", false},
+		{"yarn npm run", map[string]string{"yarn.lock": "", "package.json": pkgWithScripts}, "[npm run build]", "[yarn run build]", true},
+		{"npm repo untouched", map[string]string{"package-lock.json": "", "package.json": pkgWithScripts}, "[npm run build]", "[npm run build]", false},
+		{"lockfile-less untouched", map[string]string{"package.json": pkgWithScripts}, "[npx serve .]", "[npx serve .]", false},
+		{"npx flags untouched", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[npx -p netlify-cli netlify deploy]", "[npx -p netlify-cli netlify deploy]", false},
+		{"mid-command untouched", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[sh -c 'npm test && echo ok']", "[sh -c 'npm test && echo ok']", false},
+		{"non-npm untouched", map[string]string{"pnpm-lock.yaml": "", "package.json": pkgWithScripts}, "[pnpm run build]", "[pnpm run build]", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := Store{Root: t.TempDir()}
+			for name, body := range tc.files {
+				if name != "packageManager" {
+					writeFile(t, st, name, body)
+				}
+			}
+			sugs := []suggestion{{"verify", tc.in, "package.json"}}
+			notes := normalizePMCommands(st.Root, sugs)
+			if sugs[0].value != tc.want {
+				t.Fatalf("value = %q, want %q", sugs[0].value, tc.want)
+			}
+			if (len(notes) > 0) != tc.rewrite {
+				t.Fatalf("notes = %v, rewrite expected %t", notes, tc.rewrite)
+			}
+			if tc.rewrite && !strings.Contains(notes[0], "rewrote npm→") {
+				t.Fatalf("note should describe the rewrite: %q", notes[0])
+			}
+		})
+	}
+}
+
 func TestSuggestNeedsSpecDir(t *testing.T) {
 	quietPATH(t)
 	dir := t.TempDir()
