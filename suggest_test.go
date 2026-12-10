@@ -544,7 +544,7 @@ func TestSuggestCleanReviewAndApply(t *testing.T) {
 			writeFile(t, st, "package.json", `{"scripts":{"clean":"touch cleanup-ran"}}`)
 			writeFile(t, st, "Makefile", "clean:\n\ttouch cleanup-ran\n")
 
-			for _, args := range [][]string{nil, {"--apply"}} {
+			for _, args := range [][]string{nil, {"--apply", "--include-risky"}} {
 				var out, errs bytes.Buffer
 				if err := cmdConfigSuggest(&out, &errs, args); err != nil {
 					t.Fatal(err)
@@ -575,7 +575,7 @@ func TestSuggestCleanReviewAndApply(t *testing.T) {
 				strings.Join(loadConfig(st.Root).Clean, ", ") != "npm run clean, make clean" {
 				t.Fatalf("apply did not preserve config and append a valid clean list:\n%s", applied)
 			}
-			if err := cmdConfigSuggest(io.Discard, io.Discard, []string{"--apply"}); err != nil {
+			if err := cmdConfigSuggest(io.Discard, io.Discard, []string{"--apply", "--include-risky"}); err != nil {
 				t.Fatal(err)
 			}
 			if got := readSuggestTestConfig(t, st); got != applied {
@@ -651,7 +651,7 @@ func TestSuggestCleanRevalidatesCache(t *testing.T) {
 				{"clean", tc.cached, "unchecked cleanup citation"},
 			})
 			var out bytes.Buffer
-			if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+			if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply", "--include-risky"}); err != nil {
 				t.Fatal(err)
 			}
 			cfg := loadConfig(st.Root)
@@ -686,5 +686,101 @@ func TestSuggestCleanHelp(t *testing.T) {
 		if !strings.Contains(shown, want) {
 			t.Errorf("help missing %q", want)
 		}
+	}
+}
+
+func TestSuggestRiskGate(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "agent: none\n")
+	writeFile(t, st, "package.json", `{"scripts":{"clean":"touch must-not-run"}}`)
+	sugs := []suggestion{{"build", "[touch must-not-run]", "build evidence"}, {"deploy", "[touch must-not-run]", "deploy evidence"}, {"release", "true", "release evidence"}, {"agent", "claude", "agent evidence"}, {"clean", "[npm run clean]", "package.json: scripts.clean"}}
+	writeSuggestCache(st.Root, sugs)
+	var out bytes.Buffer
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readSuggestTestConfig(t, st)
+	if !strings.Contains(cfg, "build:") || strings.Contains(cfg, "deploy:") || strings.Contains(cfg, "release:") || strings.Contains(cfg, "clean:") {
+		t.Fatalf("incorrect default gate: %s", cfg)
+	}
+	if !strings.Contains(out.String(), "Skipped higher-risk") || !strings.Contains(out.String(), "--include-risky") {
+		t.Fatal(out.String())
+	}
+	if _, err := os.Stat(suggestCachePath(st.Root)); err != nil {
+		t.Fatal("partial apply lost cache", err)
+	}
+	before := cfg
+	out.Reset()
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	if readSuggestTestConfig(t, st) != before {
+		t.Fatal("all-skipped apply changed config")
+	}
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply", "--include-risky"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg = readSuggestTestConfig(t, st)
+	if !strings.Contains(cfg, "deploy:") || !strings.Contains(cfg, "release:") || !strings.Contains(cfg, "clean:") || strings.Count(cfg, "build:") != 1 {
+		t.Fatal(cfg)
+	}
+	if _, err := os.Stat(suggestCachePath(st.Root)); !os.IsNotExist(err) {
+		t.Fatal("fully consumed cache remains")
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "must-not-run")); !os.IsNotExist(err) {
+		t.Fatal("suggestions executed")
+	}
+}
+
+func TestSuggestIncludeRiskyRequiresApply(t *testing.T) {
+	err := cmdConfigSuggest(io.Discard, io.Discard, []string{"--include-risky"})
+	if err == nil || !strings.Contains(err.Error(), "--apply") {
+		t.Fatalf("expected usage: %v", err)
+	}
+}
+
+func TestSuggestionRiskClasses(t *testing.T) {
+	for _, tc := range []struct {
+		key, class string
+		optIn      bool
+	}{
+		{"verify", "checks", false}, {"pre_commit", "checks", false}, {"build", "local-write", false},
+		{"clean", "destructive", true}, {"deploy", "external", true}, {"release", "external", true},
+		{"agent", "automation", true}, {"unexpected", "unknown", true},
+	} {
+		class, reason, optIn := suggestionRisk(tc.key)
+		if class != tc.class || optIn != tc.optIn || reason == "" {
+			t.Fatalf("%s: %s / %s / %t", tc.key, class, reason, optIn)
+		}
+	}
+}
+
+func TestSuggestAllRiskyPreservesCache(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "agent: none\n")
+	writeSuggestCache(st.Root, suggestionsFromAgent("deploy: [touch never-run] # harmless checks", "fake"))
+	before, err := os.ReadFile(suggestCachePath(st.Root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := readSuggestTestConfig(t, st)
+	var out bytes.Buffer
+	if err := cmdConfigSuggest(&out, io.Discard, []string{"--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(suggestCachePath(st.Root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) || readSuggestTestConfig(t, st) != original {
+		t.Fatal("all-skipped apply modified cache or config")
+	}
+	for _, text := range []string{"[external]", "harmless checks", "not safety guarantees", "No eligible", "--include-risky"} {
+		if !strings.Contains(out.String(), text) {
+			t.Fatalf("missing %q: %s", text, out.String())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "never-run")); !os.IsNotExist(err) {
+		t.Fatal("command ran")
 	}
 }

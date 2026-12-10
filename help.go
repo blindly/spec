@@ -492,10 +492,12 @@ var commandDocs = []commandDoc{
                                        Write agents.GROUP.model/effort in the
                                        structured agents block (repo default)
   spec config keys                   List all supported config keys (scope + description)
-  spec config suggest [--apply]      Propose config entries — a configured agent
+  spec config suggest [--apply [--include-risky]]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends
-                                       missing flat keys to .spec/config.yml;
+                                       missing checks/local-write keys to .spec/config.yml;
+                                       --include-risky also allows clean/deploy/release/agent;
+                                       risk labels are advisory, not safety guarantees;
                                        model guidance is advisory: local Freehand catalog,
                                        Devin account catalog, or a Claude note (no catalog);
                                        model/effort are never auto-applied

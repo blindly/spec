@@ -74,10 +74,11 @@ Show `clean` in the existing suggestion and already-configured output. Respect
 effective configuration, including a repo-level `clean: []` that disables
 inherited cleanup: do not suggest over or overwrite a configured key. Apply
 only an unset key using the existing append-only, idempotent flow and FEAT-088’s
-list format.
+list format, with explicit `--apply --include-risky` approval (FEAT-090).
 
-The existing review-before-apply flow is sufficient; do not add a confirmation
-prompt. Whenever a `clean` suggestion is shown or applied, warn that the
+FEAT-090 classifies cleanup as destructive and requires `--include-risky`
+alongside `--apply`; default bulk apply skips it and preserves the candidate
+for later opt-in. Do not add an interactive confirmation prompt. Whenever a `clean` suggestion is shown or applied, warn that the
 entrypoint may delete files, that its behavior must be reviewed, and that
 applying config does not run it. Running `spec clean` remains the separate,
 explicit invocation.
@@ -107,7 +108,7 @@ running cleanup. Keep FEAT-088’s `spec clean` execution semantics unchanged.
   displayed as `clean` suggestions nor applied. Other suggestion behavior is
   unchanged.
 - [x] Existing effective `clean` configuration, including a repo `clean: []`,
-  is not overwritten. Applying an unset suggestion writes a valid list,
+  is not overwritten. Explicitly opting in to an unset suggestion writes a valid list,
   preserves other configuration, and is idempotent.
 - [x] Cached candidates are revalidated before display or apply; removing or
   changing their supporting evidence prevents stale candidates from being

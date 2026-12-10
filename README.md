@@ -98,7 +98,7 @@ coverage alone.
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |
-| `spec config suggest [--apply]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`clean`/`agent`/`release` entries with evidence. Cleanup is always detected without an agent; for other keys a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Advisory model guidance uses Freehand’s local catalog, Devin’s account catalog, or a Claude note (no catalog); model/effort choices are never auto-applied. `--apply` appends missing flat keys to `.spec/config.yml` |
+| `spec config suggest [--apply [--include-risky]]` | Propose `build`/`verify`/`pre_commit`/`deploy`/`clean`/`agent`/`release` entries with evidence. Cleanup is always detected without an agent; for other keys a configured agent inspects the codebase first; without one, deterministic detection (CI workflows, manifests, Makefile, hosting configs, agent CLIs). Advisory model guidance uses Freehand’s local catalog, Devin’s account catalog, or a Claude note (no catalog); model/effort choices are never auto-applied. `--apply` appends missing checks/local-write keys to `.spec/config.yml`; higher-risk keys require `--include-risky` |
 | `spec config init [global\|repo] [--force]` | Write config template with all options; `--force` regenerates |
 | `spec config set <agents.GROUP.model|agents.GROUP.effort> <value> [global\|repo]` | Narrow structured writer for agent model/effort leaves; preserves unrelated lines/comments. `spec check` warns when a configured Freehand model is absent from the local catalog |
 | `spec web [--port N]` | Local web UI with three views: **inbox** (front page) to capture/promote/discard ideas, **board** of refined ideas ("ready") and work in progress by status, and **system** — implemented specs and accepted ADRs, the living documentation. Plus an archive list, create, edit body/status, README/agent docs (default :8080). Prints ephemeral Basic Auth credentials; all routes require them |
@@ -110,6 +110,22 @@ coverage alone.
 All operations are filesystem-only; no network access is required. LLM
 agent commands only run when an agent is configured; offline commands and
 deterministic fallbacks remain available where documented.
+
+## Suggestion risk classes
+
+`spec config suggest` labels expected effects by key, alongside source evidence:
+`checks` (`verify`, `pre_commit`), `local-write` (`build`), `destructive`
+(`clean`), `external` (`deploy`, `release`), and `automation` (`agent`). Unknown
+keys are treated conservatively. These are not safety guarantees: wrappers
+and misleading commands can have effects beyond their class. Review every
+command; applying config does not execute suggested commands.
+
+Bare `--apply` skips higher-risk entries and names them. To explicitly include
+those entries, use `spec config suggest --apply --include-risky`. The flag
+requires `--apply`; it does not run commands or overwrite configured keys.
+There are no interactive prompts, so the same gate applies in scripts.
+Skipped candidates remain cached for a subsequent opted-in apply; cleanup
+candidates are still revalidated against current evidence.
 
 ## Local cleanup
 
@@ -136,7 +152,7 @@ literal `clean` target in the root `Makefile` (`make clean`). It cites each
 entrypoint and lists the package script first if both exist. It does not use
 agent suggestions for `clean` or infer paths to delete. These entrypoints
 may delete files: review what they do before applying or running them.
-`spec config suggest --apply` only appends an unset `clean` key and
+`spec config suggest --apply --include-risky` only appends an unset `clean` key and
 rechecks any cached cleanup suggestions against current evidence. Applying
 configuration does not run cleanup; invoke `spec clean` separately.
 

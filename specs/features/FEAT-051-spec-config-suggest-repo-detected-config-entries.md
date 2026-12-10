@@ -11,7 +11,7 @@ type: feature
 
 ## Summary
 
-`spec config suggest [--apply]` proposes `.spec/config.yml` entries
+`spec config suggest [--apply [--include-risky]]` proposes `.spec/config.yml` entries
 (`build`, `verify`, `pre_commit`, `deploy`, `clean`, `agent`, `release`)
 each with its evidence. For keys other than `clean`, a configured agent
 inspects the codebase and emits `key: value  # evidence` lines; without an
@@ -20,9 +20,9 @@ deterministic detection — manifests, CI workflows, lockfiles, Makefile
 targets, agent CLIs on PATH. Cleanup suggestions always use deterministic
 root evidence, even when an agent supplied the other keys (FEAT-089).
 Keys already set in the effective config are reported as configured, not
-re-suggested. `--apply` appends only the missing keys to
+re-suggested. `--apply` appends only missing checks/local-write keys to
 `.spec/config.yml`, reusing the cached scan (`.spec/suggest.cache`,
-deleted on apply) rather than re-running the agent. Advisory model guidance
+deleted when fully consumed) rather than re-running the agent. Advisory model guidance
 uses Freehand’s local catalog (FEAT-075), Devin’s account catalog
 (FEAT-079), or a note that Claude resolves configured models at launch
 without a local catalog (FEAT-080). The guidance is separate from the
@@ -89,15 +89,24 @@ Addresses: REQ-020 (repo inspection → suggested config entries).
   before showing or applying them. An effective `clean: []` is already
   configured. Warn that the suggested commands may delete files and need
   review; applying the config does not invoke `spec clean`.
+- FEAT-090 adds derived expected-effect classes and short explanations to
+  fresh suggestions. Classifications are by key, not safety guarantees;
+  wrappers and misleading commands can have effects beyond the class.
+  Default apply allows checks (`verify`/`pre_commit`) and local writes
+  (`build`); `clean`, `deploy`, `release`, `agent`, and unknown keys need
+  explicit `--apply --include-risky`. No prompts or command execution are
+  introduced. Classifications are recomputed for agent and cached candidates.
 - Output lists each suggestion as `key: value   # reason` (e.g.
   `# .github/workflows/ci.yml: go build -o spec .`), then an
   `Already configured:` section listing effective values.
 - `--apply` appends a `# suggested by spec config suggest` block
-  containing only unset keys — never rewrites existing lines, idempotent
+  containing only eligible unset keys — never rewrites existing lines, idempotent
   on re-run. Each scan is cached at `.spec/suggest.cache` (30-minute
   TTL): `--apply` reuses the previous scan instead of re-running the
   agent — a scan is expensive and the review-then-apply flow shouldn't
-  pay for it twice. A successful apply deletes the cache; while it
+  pay for it twice. A fully consumed apply deletes the cache; partial apply
+  retains skipped candidates for later opt-in. All-skipped apply changes
+  neither config nor cache. While it
   exists it's gitignored via an anchored `/.spec/suggest.cache` entry
   (same treatment as secrets.yml).
 - Requires a spec-managed repo (`mustStore`) — suggest configures

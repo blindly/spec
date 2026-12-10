@@ -24,6 +24,23 @@ type suggestion struct {
 	reason string
 }
 
+func suggestionRisk(key string) (class, explanation string, optIn bool) {
+	switch key {
+	case "verify", "pre_commit":
+		return "checks", "expected checks; commands may still have side effects", false
+	case "build":
+		return "local-write", "produces local artifacts", false
+	case "clean":
+		return "destructive", "may delete files", true
+	case "deploy", "release":
+		return "external", "may publish or affect external systems", true
+	case "agent":
+		return "automation", "enables later agent execution", true
+	default:
+		return "unknown", "effects not classified", true
+	}
+}
+
 // ciCommandShapes maps a workflow run: line to a config bucket. The whole
 // run line becomes the suggested command — CI already expresses the repo's
 // real build/test/lint invocations better than defaults can.
@@ -691,13 +708,19 @@ func dumpSuggestionAgentOutput(w io.Writer, output string) {
 }
 
 func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
-	apply := false
+	apply, includeRisky := false, false
 	for _, a := range args {
-		if a == "--apply" {
+		switch a {
+		case "--apply":
 			apply = true
-		} else {
-			return fmt.Errorf("usage: spec config suggest [--apply]")
+		case "--include-risky":
+			includeRisky = true
+		default:
+			return fmt.Errorf("usage: spec config suggest [--apply [--include-risky]]")
 		}
+	}
+	if includeRisky && !apply {
+		return fmt.Errorf("--include-risky requires --apply: spec config suggest --apply --include-risky")
 	}
 	st, err := mustStore()
 	if err != nil {
@@ -768,8 +791,10 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	if len(fresh) > 0 {
 		fmt.Fprintln(out, "Suggested:")
 		for _, s := range fresh {
-			fmt.Fprintf(out, "  %-36s # %s\n", s.key+": "+s.value, s.reason)
+			class, explanation, _ := suggestionRisk(s.key)
+			fmt.Fprintf(out, "  %-36s # %s\n    [%s] %s\n", s.key+": "+s.value, s.reason, class, explanation)
 		}
+		fmt.Fprintln(out, "Risk classes describe expected effects by key, not safety guarantees. Wrappers or misleading commands may do more; review every command. Applying configuration does not execute suggested commands.")
 		if findSuggestion(fresh, "clean") != nil {
 			fmt.Fprintln(out, "Warning: cleanup entrypoints may delete files. Review what they do before applying or running them. Applying configuration does not run cleanup; run spec clean explicitly.")
 		}
@@ -787,13 +812,27 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 		return nil
 	}
 
+	var eligible, skipped []suggestion
+	for _, s := range fresh {
+		_, _, optIn := suggestionRisk(s.key)
+		if optIn && !includeRisky {
+			skipped = append(skipped, s)
+			fmt.Fprintf(out, "Skipped higher-risk key %s; include with spec config suggest --apply --include-risky\n", s.key)
+		} else {
+			eligible = append(eligible, s)
+		}
+	}
+	if len(eligible) == 0 {
+		fmt.Fprintln(out, "No eligible suggestions to apply.")
+		return nil
+	}
 	path := filepath.Join(root, configDir, "config.yml")
 	var b strings.Builder
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		b.WriteString("version: 1\n")
 	}
 	b.WriteString("\n# suggested by spec config suggest\n")
-	for _, s := range fresh {
+	for _, s := range eligible {
 		fmt.Fprintf(&b, "%s: %s\n", s.key, s.value)
 	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -807,7 +846,11 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	os.Remove(suggestCachePath(root)) // consumed — next apply rescans
-	fmt.Fprintf(out, "\nAppended %d key(s) to %s\n", len(fresh), path)
+	if len(skipped) > 0 {
+		writeSuggestCache(root, skipped)
+	} else {
+		os.Remove(suggestCachePath(root)) // consumed — next apply rescans
+	}
+	fmt.Fprintf(out, "\nAppended %d key(s) to %s\n", len(eligible), path)
 	return nil
 }
