@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"os"
@@ -113,9 +114,18 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return reviewOpFailure("review agent failed: %v", err)
 	}
-	fmt.Fprintln(out, strings.TrimRight(output, "\n"))
+	reportPath, err := writeReviewReport(st.Root, rd, scope, ag, output)
+	if err != nil {
+		return reviewOpFailure("could not write review report: %v", err)
+	}
+	fmt.Fprintf(out, "Review report: %s\n", reportPath)
 
 	clean, ok := parseReviewVerdict(output)
+	verdict := "findings"
+	if clean {
+		verdict = "clean"
+	}
+	fmt.Fprintf(out, "verdict: %s\n", verdict)
 	switch {
 	case !ok:
 		fmt.Fprintln(errOut, "warning: reviewer gave no verdict line — treating as findings")
@@ -348,6 +358,100 @@ func printReviewScope(out io.Writer, rd reviewDiff, scope reviewScope, ag *agent
 		fmt.Fprintf(out, "Truncated: %s — diff sections exceeded the per-file budget\n", strings.Join(rd.truncated, ", "))
 	}
 	fmt.Fprintln(out)
+}
+
+// writeReviewReport persists the completed review as the handoff artifact
+// consumed by follow-up harnesses. It returns the repo-relative report path.
+func writeReviewReport(root string, rd reviewDiff, scope reviewScope, ag *agent, output string) (string, error) {
+	dir := filepath.Join(root, configDir, "tmp")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	ignore := filepath.Join(dir, ".gitignore")
+	if _, err := os.Stat(ignore); err != nil {
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		// A self-ignoring tmp dir keeps generated reports out of git status
+		// without editing the repository's tracked .gitignore.
+		if err := writeFileAtomic(ignore, []byte("*\n"), 0o644); err != nil {
+			return "", err
+		}
+	}
+	rel := reviewReportRelPath(scope)
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	if err := writeFileAtomic(path, []byte(reviewReport(rd, scope, ag, output)), 0o600); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
+// reviewReportNameBudget keeps one path component comfortably below common
+// filesystem filename limits; broad inference can select dozens of specs.
+const reviewReportNameBudget = 180
+
+func reviewReportRelPath(scope reviewScope) string {
+	ids := make([]string, 0, len(scope.specs))
+	for _, s := range scope.specs {
+		ids = append(ids, safeReviewFilenamePart(s.ID()))
+	}
+	sort.Strings(ids)
+	if len(ids) == 0 {
+		return configDir + "/tmp/REVIEW_UNSCOPED.md"
+	}
+	joined := strings.Join(ids, "_")
+	name := "REVIEW_" + joined + ".md"
+	if len(name) <= reviewReportNameBudget {
+		return configDir + "/tmp/" + name
+	}
+	first := ids[0]
+	if len(first) > 32 {
+		first = first[:32]
+	}
+	digest := sha256.Sum256([]byte(joined))
+	name = fmt.Sprintf("REVIEW_%s_%d-specs-%x.md", first, len(ids), digest[:8])
+	return configDir + "/tmp/" + name
+}
+
+func safeReviewFilenamePart(id string) string {
+	var b strings.Builder
+	for _, r := range id {
+		if r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "SPEC"
+	}
+	return b.String()
+}
+
+func reviewReport(rd reviewDiff, scope reviewScope, ag *agent, output string) string {
+	var ids []string
+	for _, s := range scope.specs {
+		ids = append(ids, s.ID())
+	}
+	specs := strings.Join(ids, ", ")
+	if scope.inferred {
+		specs += " (inferred from covers:)"
+	}
+	var b strings.Builder
+	b.WriteString("# spec review report\n\n")
+	fmt.Fprintf(&b, "- Source: %s\n", rd.source)
+	fmt.Fprintf(&b, "- Agent: %s\n", ag.name)
+	fmt.Fprintf(&b, "- Specs: %s\n", specs)
+	fmt.Fprintf(&b, "- Files: %s\n", strings.Join(rd.files, ", "))
+	if len(scope.uncovered) > 0 {
+		fmt.Fprintf(&b, "- Uncovered changes: %s\n", strings.Join(scope.uncovered, ", "))
+	}
+	if len(rd.truncated) > 0 {
+		fmt.Fprintf(&b, "- Truncated diffs: %s\n", strings.Join(rd.truncated, ", "))
+	}
+	b.WriteString("\n## Reviewer output\n\n")
+	b.WriteString(output)
+	return b.String()
 }
 
 func reviewPrompt(st Store, cfg Config, rd reviewDiff, scope reviewScope) string {

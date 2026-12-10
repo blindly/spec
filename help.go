@@ -255,7 +255,7 @@ spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
 spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
 spec drift [--review]             # specs whose covered code changed since they were updated
-spec review [--staged|--base <ref>] [id...]   # advisory agent code review grounded in specs + patterns
+spec review [--staged|--base <ref>] [id...]   # advisory review grounded in specs + patterns; report → .spec/tmp/
 spec covers [--infer]             # files each spec covers (infer from git history)
 spec verified <id>                # mark a spec checked and accurate
 spec skill      # enabled skills (source + status + description) then the
@@ -443,6 +443,8 @@ var commandDocs = []commandDoc{
                                        With no id, relevant specs are inferred from covers: overlap
                                        (a hint, not a promise — uncovered changes are reported).
                                        --staged reviews the index; --base <ref> reviews <ref>...HEAD.
+                                       Writes the full report as .spec/tmp/REVIEW_<scope>.md;
+                                       stdout is the scope, report path, and verdict.
                                        Exit codes: 0 clean, 1 findings, 2 operational failure.
                                        Uses the review agent class (review_agent/review_agent_cmd,
                                        agents.review.*), falling back to the base agent`},

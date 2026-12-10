@@ -19,7 +19,9 @@ acceptance criteria and requirements of the specs those changes implement or
 affect, plus the project's `.spec/patterns/` conventions. With no arguments,
 changed files are matched against spec `covers:` declarations to infer which
 specs are in play. With explicit IDs, the user chooses the review context.
-Findings are advisory output, not a gate.
+Findings are advisory output, not a gate. Completed reviews are persisted
+as transient markdown reports under `.spec/tmp/` so harnesses can hand the
+findings to follow-up automation without capturing a large stdout stream.
 
 ## Motivation
 
@@ -68,10 +70,17 @@ Addresses: REQ-028
   requirement, pattern, or convention each finding refers to. A review that
   cannot ground a finding in the spec or the diff should say so rather than
   invent confidence.
+- A completed review writes its full report atomically beneath `.spec/tmp/`
+  using a deterministic scope-based filename. The report contains the scope
+  metadata and reviewer output verbatim, overwrites the prior report for the
+  same scope, and is ignored as transient generated state.
+- Stdout stays concise: it retains the scope summary, names the report path,
+  and prints the parsed verdict rather than echoing the full findings.
 - Exit status follows linter convention: 0 for a completed review with no
   findings, 1 for a completed review with findings, 2 for operational
   failure (no agent configured, agent error, not a git repository, empty
-  diff). Scripts and future hooks can distinguish findings from failure.
+  diff, or report persistence failure). Scripts and future hooks can
+  distinguish findings from failure.
 - Context is bounded: binary files are noted by name without content,
   oversized diffs are truncated per-file with a visible notice rather than
   silently dropped, and the reviewer is told when truncation occurred.
@@ -124,13 +133,25 @@ existing large-prompt stdin fallback when needed.
 
 The reviewer is asked for findings in a simple markdown structure: severity
 (high/medium/low), file:line, the grounded reference (criterion, REQ,
-pattern), and a short explanation, followed by a one-line verdict. Spec
-prints the findings verbatim after the scope summary. No machine parsing of
-findings is required for the exit status: the prompt contract requires a
-verdict line of `verdict: clean` or `verdict: findings`, and only that line
-is parsed. An unparseable or missing verdict is treated as findings-present
-with a warning, since a reviewer that cannot follow the output contract is
-not evidence of clean code.
+pattern), and a short explanation, followed by a one-line verdict. A
+completed review is written atomically under `.spec/tmp/` as
+`REVIEW_<sorted spec ids>.md` (filename components are sanitized and joined
+with underscores). Broad scopes too long for common filename limits use a
+bounded deterministic digest name derived from the same sorted ID list. The
+report contains the review source, agent, selected specs, changed-file
+scope, uncovered/truncated disclosures, and then the reviewer output
+verbatim. Repeating a review for the same spec scope overwrites that
+scope's prior report. The tmp directory carries a self-ignoring `.gitignore`
+so these transient handoff files do not dirty the working tree.
+
+Spec stdout contains the scope summary, report path, and parsed verdict; it
+does not echo the full findings. No machine parsing of findings is required
+for the exit status: the prompt contract requires a verdict line of
+`verdict: clean` or `verdict: findings`, and only that line is parsed. An
+unparseable or missing verdict is treated as findings-present with a
+warning, since a reviewer that cannot follow the output contract is not
+evidence of clean code. Failure to create or write the report is an
+operational failure.
 
 ### Non-goals for this iteration
 
@@ -163,13 +184,23 @@ not evidence of clean code.
       to consult relevant pattern files.
 - [x] Binary files are named without content; oversized per-file diffs are
       truncated with visible markers disclosed to the reviewer.
+- [x] A completed review atomically writes `.spec/tmp/REVIEW_<sorted spec
+      ids>.md` (or the bounded digest form for a broad scope) with scope
+      metadata and the reviewer output verbatim; repeated reviews of the same
+      scope overwrite the same report.
+- [x] `.spec/tmp/` is self-ignoring, so generated review reports do not
+      appear as untracked working-tree changes.
+- [x] Stdout names the report path and parsed verdict without echoing the
+      full reviewer findings.
+- [x] Report persistence failure is exit 2.
 - [x] Exit status is 0 for clean, 1 for findings, 2 for operational
       failure, driven solely by the parsed verdict line; a missing or
       malformed verdict is treated as findings with a warning.
 - [x] Findings are advisory: nothing in commit, push, or verify flows
       invokes review automatically.
 - [x] Tests cover diff-source selection, spec inference, uncovered-file
-      reporting, agent fallback, verdict parsing, truncation disclosure, and
+      reporting, agent fallback, verdict parsing, truncation disclosure,
+      report persistence/overwrites/git-ignore behavior, concise stdout, and
       exit codes.
 - [x] README, help output, and the spec skill document the command, its
-      inference limits, and its advisory nature.
+      inference limits, persisted report behavior, and its advisory nature.

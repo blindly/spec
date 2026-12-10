@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -317,6 +318,134 @@ func TestReviewTruncationDisclosed(t *testing.T) {
 	}
 	if strings.Contains(prompt, "TAIL-MARKER") {
 		t.Fatalf("diff not actually truncated — file tail present in prompt")
+	}
+}
+
+func TestReviewWritesReportAndKeepsStdoutConcise(t *testing.T) {
+	output := "### high — app.go:1 — broken behavior\nreference: AC-1\nit is wrong\n\nverdict: findings\n"
+	st, s, _, _ := reviewRepo(t, output, "agent_cmd")
+	writeFile(t, st, "app.go", "package app // v2\n")
+
+	var out bytes.Buffer
+	err := cmdReview(strings.NewReader(""), &out, io.Discard, nil)
+	if code := reviewExitCode(t, err); code != 1 {
+		t.Fatalf("findings exit = %d, want 1", code)
+	}
+	rel := ".spec/tmp/REVIEW_" + s.ID() + ".md"
+	if !strings.Contains(out.String(), "Review report: "+rel) {
+		t.Fatalf("stdout missing report path %q:\n%s", rel, out.String())
+	}
+	if !strings.Contains(out.String(), "verdict: findings") {
+		t.Fatalf("stdout missing concise verdict:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "broken behavior") {
+		t.Fatalf("stdout echoed reviewer findings:\n%s", out.String())
+	}
+
+	data, err := os.ReadFile(filepath.Join(st.Root, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatalf("report not written: %v", err)
+	}
+	report := string(data)
+	for _, want := range []string{"# spec review report", "Source: working tree", "Specs: " + s.ID(), "Files: app.go"} {
+		if !strings.Contains(report, want) {
+			t.Fatalf("report missing %q:\n%s", want, report)
+		}
+	}
+	parts := strings.SplitN(report, "\n## Reviewer output\n\n", 2)
+	if len(parts) != 2 || parts[1] != output {
+		t.Fatalf("reviewer output not verbatim after marker:\n%s", report)
+	}
+}
+
+func TestReviewReportIsGitIgnored(t *testing.T) {
+	st, s, _, _ := reviewRepo(t, "verdict: clean\n", "agent_cmd")
+	writeFile(t, st, "app.go", "package app // v2\n")
+	if err := cmdReview(strings.NewReader(""), io.Discard, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	rel := ".spec/tmp/REVIEW_" + s.ID() + ".md"
+	cmd := exec.Command("git", "-C", st.Root, "status", "--porcelain", "--untracked-files=all")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git status: %v\n%s", err, out)
+	}
+	if strings.Contains(string(out), ".spec/tmp") {
+		t.Fatalf("review tmp files dirty the worktree:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, ".spec", "tmp", ".gitignore")); err != nil {
+		t.Fatalf("self-ignore bookkeeping missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, filepath.FromSlash(rel))); err != nil {
+		t.Fatalf("report missing: %v", err)
+	}
+}
+
+func TestReviewReportOverwritesSameScope(t *testing.T) {
+	st, s, _, _ := reviewRepo(t, "verdict: clean\n", "agent_cmd")
+	writeFile(t, st, "app.go", "package app // v2\n")
+	if err := cmdReview(strings.NewReader(""), io.Discard, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(st.Root, ".spec", "tmp", "REVIEW_"+s.ID()+".md")
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("STALE-SENTINEL\n")
+	f.Close()
+	if err := cmdReview(strings.NewReader(""), io.Discard, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "STALE-SENTINEL") {
+		t.Fatalf("same-scope report was not overwritten:\n%s", data)
+	}
+}
+
+func TestReviewReportFilenameSortsExplicitIDs(t *testing.T) {
+	st, first, _, _ := reviewRepo(t, "verdict: clean\n", "agent_cmd")
+	second := liveFeature(t, st, "second", "other.go")
+	writeFile(t, st, "app.go", "package app // v2\n")
+	var out bytes.Buffer
+	if err := cmdReview(strings.NewReader(""), &out, io.Discard, []string{second.ID(), first.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	want := ".spec/tmp/REVIEW_" + first.ID() + "_" + second.ID() + ".md"
+	if !strings.Contains(out.String(), "Review report: "+want) {
+		t.Fatalf("explicit scope filename is not sorted as %q:\n%s", want, out.String())
+	}
+}
+
+func TestReviewReportFilenameCapsLongScopes(t *testing.T) {
+	var specs []Spec
+	for i := 0; i < 42; i++ {
+		id := fmt.Sprintf("FEAT-%03d", i)
+		specs = append(specs, Spec{Meta: map[string][]string{"id": {id}}})
+	}
+	rel := reviewReportRelPath(reviewScope{specs: specs})
+	base := filepath.Base(rel)
+	if len(base) > reviewReportNameBudget {
+		t.Fatalf("long-scope filename length = %d, want <= %d: %s", len(base), reviewReportNameBudget, base)
+	}
+	if !strings.HasPrefix(base, "REVIEW_FEAT-000_42-specs-") || !strings.HasSuffix(base, ".md") {
+		t.Fatalf("long-scope filename is not a bounded digest name: %s", base)
+	}
+	if strings.Contains(base, "FEAT-001") {
+		t.Fatalf("long-scope filename still embeds every id: %s", base)
+	}
+}
+
+func TestReviewReportWriteFailureIsOperational(t *testing.T) {
+	st, _, _, _ := reviewRepo(t, "verdict: clean\n", "agent_cmd")
+	writeFile(t, st, "app.go", "package app // v2\n")
+	writeFile(t, st, ".spec/tmp", "not a directory\n")
+	err := cmdReview(strings.NewReader(""), io.Discard, io.Discard, nil)
+	if code := reviewExitCode(t, err); code != 2 || !strings.Contains(err.Error(), "could not write review report") {
+		t.Fatalf("report write failure: code %d err %v", code, err)
 	}
 }
 

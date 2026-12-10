@@ -197,10 +197,14 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   the specs those changes implement or affect plus `.spec/patterns/`
   conventions. With no ids it infers relevant specs from `covers:` overlap —
   inference is a hint, and uncovered changes are reported as weaker ground.
-  Exit codes: 0 clean, 1 findings, 2 operational failure. It uses the
-  `review` agent class (`review_agent`/`agents.review.*`, base fallback) and
-  never runs automatically in commit, push, or verify flows — invoke it
-  before committing nontrivial work.
+  A completed review writes the full report under `.spec/tmp/` as a
+  scope-named `REVIEW_<ids>.md` file; stdout stays concise with the scope,
+  report path, and verdict. Pass that report file to a follow-up harness
+  instead of copying the review through the conversation. Exit codes: 0
+  clean, 1 findings, 2 operational failure. It uses the `review` agent class
+  (`review_agent`/`agents.review.*`, base fallback) and never runs
+  automatically in commit, push, or verify flows — invoke it before
+  committing nontrivial work.
 - `spec accept <id>…` marks specs accepted — the human approval bare
   `spec apply` (no ids) consumes. Refine first, read the result, then
   accept; acceptance isn't something the agent does to its own output.
