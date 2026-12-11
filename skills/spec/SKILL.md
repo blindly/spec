@@ -177,6 +177,18 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   type-aware: implemented unarchived projects/features, implemented tasks
   (even when archived as execution history), accepted unarchived ADRs, and
   active unarchived imported documents.
+- **Prefer `--json` when you are the consumer.** When the output is for your
+  own reasoning rather than to show the user, pass `--json` to `spec status`,
+  `spec ls`, `spec inbox`, `spec drift`, and `spec roadmap` and parse the
+  object instead of scraping aligned tables; `spec advise --json` and
+  `spec diff --json` already work this way. All follow one contract (ADR-006):
+  one object per success, snake_case keys, deterministic order,
+  repo-relative slash paths, arrays (never `null`) for lists, a self-describing
+  echo of the selection, and diagnostics on stderr with a nonzero exit (no
+  partial success object). `spec graph --format json` is the same shape
+  (`--format`, not `--json`). Prefer the human form only when the user is
+  reading the output directly or it is going into a committed doc; never parse
+  the tables.
 - Never invent definite values (domain, phone, company name) — use
   `{fact:key}`; add missing facts with `spec fact set key value`.
 - `spec trace` shows REQ→feature coverage.

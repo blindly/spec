@@ -46,12 +46,16 @@ func printDrift(out io.Writer, d *driftInfo) {
 }
 
 func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
-	ids, flags, err := splitFlags(args, "--review", "--yes", "--no-auto-apply")
+	ids, flags, err := splitFlags(args, "--review", "--yes", "--no-auto-apply", "--json")
 	if err != nil {
 		return err
 	}
 	if flags["--yes"] && flags["--no-auto-apply"] {
 		return fmt.Errorf("--yes and --no-auto-apply are mutually exclusive")
+	}
+	asJSON := flags["--json"]
+	if asJSON && flags["--review"] {
+		return fmt.Errorf("--json cannot be combined with --review")
 	}
 	st, err := mustStore()
 	if err != nil {
@@ -63,6 +67,9 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 	g := loadGit(st.Root)
 	if g == nil {
+		if asJSON {
+			return writeJSON(out, driftJSON{Git: false, Specs: []jsonDriftSpec{}, Uncovered: []string{}})
+		}
 		fmt.Fprintln(out, noGitMsg)
 		return nil
 	}
@@ -82,6 +89,15 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 	if flags["--review"] {
 		yes := flags["--yes"] || (cfg.DriftReview == "auto" && !flags["--no-auto-apply"])
 		return reviewDrift(in, out, errOut, st, cfg, g, stale, yes)
+	}
+	if asJSON {
+		var unc []string
+		for _, id := range uncovered {
+			if wanted(id) {
+				unc = append(unc, id)
+			}
+		}
+		return writeJSON(out, buildDriftJSON(g, stale, unc))
 	}
 	for _, d := range stale {
 		printDrift(out, d)

@@ -280,7 +280,7 @@ func cmdInbox(out, errOut io.Writer, args []string) error {
 		}
 		return cmdInboxRefine(out, errOut)
 	}
-	var all, paths bool
+	var all, paths, asJSON bool
 	for _, a := range args {
 		switch a {
 		case "cleanup":
@@ -289,6 +289,8 @@ func cmdInbox(out, errOut io.Writer, args []string) error {
 			all = true
 		case "--paths":
 			paths = true
+		case "--json":
+			asJSON = true
 		default:
 			return fmt.Errorf("unknown flag %s", a)
 		}
@@ -298,6 +300,9 @@ func cmdInbox(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
+	if asJSON {
+		return writeJSON(out, buildInboxJSON(st, cfg, all))
+	}
 	valid := stringSet(cfg.IdeaStatuses)
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	shown, debris := 0, 0

@@ -20,7 +20,18 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"config": func(a []string, o, e io.Writer) error {
 		return cmdConfig(o, e, a)
 	},
-	"status":   func(a []string, o, e io.Writer) error { return cmdStatus(o, e) },
+	"status": func(a []string, o, e io.Writer) error {
+		asJSON := false
+		for _, arg := range a {
+			switch arg {
+			case "--json":
+				asJSON = true
+			default:
+				return fmt.Errorf("unknown flag %s", arg)
+			}
+		}
+		return statusReport(o, e, asJSON)
+	},
 	"ps":       func(a []string, o, e io.Writer) error { return cmdPs(o, e) },
 	"advise":   func(a []string, o, e io.Writer) error { return cmdAdvise(o, e, a) },
 	"commit":   func(a []string, o, e io.Writer) error { return cmdCommit(o, e, a) },
@@ -127,19 +138,25 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"roadmap": func(a []string, o, e io.Writer) error {
 		file := ""
 		inventory := false
+		asJSON := false
 		for _, arg := range a {
 			switch arg {
 			case "--inventory":
 				inventory = true
+			case "--json":
+				asJSON = true
 			default:
 				if strings.HasPrefix(arg, "--") {
 					return fmt.Errorf("unknown flag %s", arg)
 				}
 				if file != "" {
-					return fmt.Errorf("usage: spec roadmap [--inventory] [file.md]")
+					return fmt.Errorf("usage: spec roadmap [--inventory] [--json] [file.md]")
 				}
 				file = arg
 			}
+		}
+		if asJSON {
+			return cmdRoadmapJSON(o, file, inventory)
 		}
 		return cmdRoadmapMode(o, e, file, inventory)
 	},

@@ -345,8 +345,8 @@ var commandDocs = []commandDoc{
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
 	{"import", `  spec import <file>                 Import existing documentation`},
 	{"analyze", `  spec analyze                       Analyze repository`},
-	{"ls", `  spec ls [--all] [--paths]          List specs (id, type, status, title, path) — alias: list`},
-	{"inbox", `  spec inbox [--all] [--paths]       List inbox ideas (id, status, suggested type, title, path)
+	{"ls", `  spec ls [--all] [--paths] [--json] List specs (id, type, status, title, path) — alias: list`},
+	{"inbox", `  spec inbox [--all] [--paths] [--json] List inbox ideas (id, status, suggested type, title, path)
   spec inbox cleanup                 Remove promotion debris (hand-set promoted_to:/bad status)
   spec inbox refine                  Refine every raw active inbox idea serially with the configured
                                        design agent; skips already-refined ideas, excludes
@@ -355,7 +355,7 @@ var commandDocs = []commandDoc{
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},
-	{"roadmap", `  spec roadmap [--inventory] [file.md] Show active work as ready or blocked; refined ideas ready to promote`},
+	{"roadmap", `  spec roadmap [--inventory] [--json] [file.md] Show active work as ready or blocked; refined ideas ready to promote`},
 	{"graph", `  spec graph [--format text|mermaid|dot|json] [--edges KIND]... [--impact FILE|ID]
                                      Spec relationship graph: depends_on (default), covers,
                                      requirements, and facts, derived from specs.
@@ -388,7 +388,7 @@ var commandDocs = []commandDoc{
 	{"persona", `  spec persona [new|edit|refine <name>|use <name|none>|view [name]]   Manage the shared
                                        persona library (~/.config/spec/personas/); use selects
                                        one for this repo; view cats one (default: active) to stdout`},
-	{"status", `  spec status                        Summarize repository spec state`},
+	{"status", `  spec status [--json]               Summarize repository spec state`},
 	{"sync", `  spec sync [--global|--all-repos] [--force] [--quiet]   Regenerate spec-managed integration state:
                                        repo skills, generated pointers/ignores, and resolved
                                        git hooks (.spec/hooks additions/overrides plus
@@ -436,13 +436,15 @@ var commandDocs = []commandDoc{
                                        --repo limits to repository state; --global audits desired
                                        and recorded user-level skills and ownership metadata
                                        without writing files. It ignores unrelated local skills`},
-	{"drift", `  spec drift [--review [--yes|--no-auto-apply]] [id...]
+	{"drift", `  spec drift [--review [--yes|--no-auto-apply]] [--json] [id...]
                                        Specs whose covered code changed since they were last updated;
                                        --review asks the agent if each is stale and proposes an update.
                                        Stale updates apply on confirmation, with --yes, or when
                                        drift_review: auto; --no-auto-apply forces confirmation.
                                        drift_review: ask is the default; none skips only automatic
-                                       post-apply review, not explicit --review or drift detection`},
+                                       post-apply review, not explicit --review or drift detection.
+                                       --json emits machine-readable drift (ADR-006); incompatible
+                                       with --review`},
 	{"diff", `  spec diff [--staged|--base <ref>] [--patch] [--json]
                                        Read-only, offline pre-commit orientation. Reports explicit
                                        governing and task coverage, which covering specs changed

@@ -455,13 +455,15 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 // $EDITOR. --paths prints paths only (for xargs/scripts); --all includes
 // archived specs, which default views hide (REQ-011).
 func cmdList(out, errOut io.Writer, args []string) error {
-	var all, paths bool
+	var all, paths, asJSON bool
 	for _, a := range args {
 		switch a {
 		case "--all", "-a":
 			all = true
 		case "--paths":
 			paths = true
+		case "--json":
+			asJSON = true
 		default:
 			return fmt.Errorf("unknown flag %s", a)
 		}
@@ -469,6 +471,9 @@ func cmdList(out, errOut io.Writer, args []string) error {
 	st, err := mustStore()
 	if err != nil {
 		return err
+	}
+	if asJSON {
+		return writeJSON(out, buildLSJSON(st, all, paths))
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, s := range st.Specs() {
@@ -769,7 +774,7 @@ func cmdSearch(out, errOut io.Writer, query string) error {
 
 var reqPattern = regexp.MustCompile(`REQ-\d+`)
 
-func cmdStatus(out, errOut io.Writer) error { return statusReport(out, errOut) }
+func cmdStatus(out, errOut io.Writer) error { return statusReport(out, errOut, false) }
 
 func statusSkillTargetProblems(root string, targets []string, name string, src skillSource) int {
 	problems := 0
@@ -973,12 +978,15 @@ func inFlightSpecs(st Store, cfg Config) []Spec {
 	return flight
 }
 
-func statusReport(out, errOut io.Writer) error {
+func statusReport(out, errOut io.Writer, asJSON bool) error {
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
 	cfg := loadConfig(st.Root)
+	if asJSON {
+		return writeJSON(out, buildStatusJSON(st, cfg))
+	}
 	specs := st.Specs()
 
 	// ideas are counted separately: they have their own statuses
@@ -1671,6 +1679,24 @@ func cmdRoadmapMode(out, errOut io.Writer, file string, inventory bool) error {
 		return writeRoadmapOutput(out, file, writeInventoryRoadmap(st, cfg))
 	}
 	return writeRoadmapOutput(out, file, writeOperationalRoadmap(st, cfg))
+}
+
+// cmdRoadmapJSON emits the roadmap in machine-readable form (ADR-006).
+// A filename argument is not meaningful in JSON mode and is rejected so a
+// caller can't silently drop the file they asked for.
+func cmdRoadmapJSON(out io.Writer, file string, inventory bool) error {
+	if file != "" && file != "-" {
+		return fmt.Errorf("--json writes to stdout; drop the file argument or pipe/redirect instead")
+	}
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	if inventory {
+		return writeJSON(out, buildInventoryRoadmapJSON(st, cfg))
+	}
+	return writeJSON(out, buildOperationalRoadmapJSON(st, cfg))
 }
 
 func cmdRoadmap(out, errOut io.Writer, file string) error {
