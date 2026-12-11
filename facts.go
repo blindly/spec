@@ -418,6 +418,9 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 				fmt.Fprintf(out, "WARN  %s: unresolved template placeholder in %s (line %d): %s\n", s.ID(), f.section, f.line, f.text)
 			}
 		}
+		// semantic lint (FEAT-102): conservative, advisory warnings — never
+		// fail a check; structural enforcement stays in spec validate.
+		reportLint(checkCfg, st.Specs(), out)
 		// reminders (FEAT-023): warn on due entries and misconfig, never fail
 		now := time.Now()
 		for _, r := range loadReminders(st.Root) {
@@ -436,6 +439,9 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	// reads outdated guidance — fail like `spec skill` does
 	problems += checkSkillInstallsScoped(st, out, scope)
 	if scope != checkGlobal {
+		// tracked generated installs (FEAT-101): install output should not be
+		// committed — advisory only, since a copied install is a valid fallback.
+		reportTrackedGeneratedSkills(st.Root, skillTargets(checkCfg), out)
 		// spec hooks (FEAT-036, FEAT-054): disabled, missing, outdated, or
 		// unmanaged hooks all mean the resolved hook set isn't active — warn, never fail
 		activeHooksDir := ""

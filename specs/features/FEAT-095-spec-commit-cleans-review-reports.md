@@ -6,7 +6,7 @@ id: FEAT-095
 status: implemented
 title: spec commit cleans review reports
 type: feature
-verified: 6e34a7d404c4b904656cb34af3504ac78432fe99
+verified: 1a86176b0592f9cc3f248bf6872c3b666ac8f100
 ---
 
 # spec commit cleans review reports

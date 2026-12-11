@@ -431,7 +431,9 @@ var commandDocs = []commandDoc{
 	{"remind", `  spec remind [list|add <title> --every <7d|30d|weekly|monthly|quarterly|yearly> [--spec <id>]|done <id>|remove <id>]
                                        Manage recurring task reminders (.spec/reminders.yml)`},
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
-                                       Model warnings use only the local Freehand catalog;
+                                       Semantic lint flags empty required sections, unchecked criteria on
+                                       implemented specs, and unsatisfied dependencies as warnings (suppress
+                                       with lint_ignore:); Model warnings use only the local Freehand catalog;
                                        no Devin lookup or Claude model validation.
                                        --repo limits to repository state; --global audits desired
                                        and recorded user-level skills and ownership metadata
@@ -490,7 +492,9 @@ var commandDocs = []commandDoc{
                                        --library: into the library; in-repo sources are moved)
   spec skill check|sync [--force]       Verify / regenerate installs — links to the source
                                        --global checks desired and recorded paths, not unrelated
-                                       local skills; --quiet shows problems only`},
+                                       local skills; --quiet shows problems only
+                                       Sources in .spec/skills/ are tracked; generated skill
+                                       targets are install output and should stay untracked`},
 	{"verify", `  spec verify                        Run all configured verify checks, in order.
   spec verify <id>                   Select checks using the named spec's covers: list.
   spec verify --changed              Select using staged, unstaged, and untracked non-ignored

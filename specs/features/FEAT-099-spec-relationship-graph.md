@@ -87,16 +87,16 @@ unchanged. Nodes and edges are sorted by id/kind so output is deterministic.
 
 ## Acceptance Criteria
 
-- [ ] Default `spec graph` output is unchanged (depends_on text lines or the
+- [x] Default `spec graph` output is unchanged (depends_on text lines or the
       existing empty message), and `--mermaid` still emits a valid diagram.
-- [ ] `--format json` emits sorted `nodes` and `edges` with stable
+- [x] `--format json` emits sorted `nodes` and `edges` with stable
       snake_case fields and no new frontmatter keys are required.
-- [ ] `--edges` selects deps, covers, reqs, and facts independently; `--all`
+- [x] `--edges` selects deps, covers, reqs, and facts independently; `--all`
       includes each, and unknown kinds are rejected with actionable errors.
-- [ ] Requirement edges connect referencing features to the project defining
+- [x] Requirement edges connect referencing features to the project defining
       the REQ, and fact edges reflect distinct fact-placeholder references.
-- [ ] `--impact <file>` returns covering specs plus transitive dependents, and
+- [x] `--impact <file>` returns covering specs plus transitive dependents, and
       `--impact <id>` returns that spec plus transitive dependents; JSON and
       text forms agree.
-- [ ] Cycle detection, ordering, and validation behavior are unchanged.
-- [ ] Help, completion, and repository documentation describe the new flags.
+- [x] Cycle detection, ordering, and validation behavior are unchanged.
+- [x] Help, completion, and repository documentation describe the new flags.

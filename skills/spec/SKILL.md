@@ -189,8 +189,20 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   (`--format`, not `--json`). Prefer the human form only when the user is
   reading the output directly or it is going into a committed doc; never parse
   the tables.
+- **Treat `spec check` lint warnings as signals, not failures.** Semantic
+  lint (advisory, never failing) flags empty required sections, unchecked
+  acceptance criteria on `implemented` specs, and `implemented` specs whose
+  `depends_on` is unsatisfied. Fix the underlying spec; if a finding is
+  intentional, suppress that rule with `lint_ignore:` in config or the
+  spec's frontmatter (rule names or `all`) rather than disabling the check.
 - Never invent definite values (domain, phone, company name) — use
   `{fact:key}`; add missing facts with `spec fact set key value`.
+- Repo-owned skill sources live in `.spec/skills/` (tracked). Generated
+  skill targets such as `.agents/skills/`, `.claude/skills/`, and
+  `skill_targets:` are install output and should stay untracked. `spec check`
+  and `spec sync` warn if installs are tracked; fix with
+  `spec skill diff <name>` then `git rm -r --cached <paths>`, keeping
+  `.spec/skills/` tracked. The warning never edits the index.
 - `spec trace` shows REQ→feature coverage.
 - Recurring obligations live in `.spec/reminders.yml` — committed shared
   state, not spec statuses (a recurring task never finishes — it resets).

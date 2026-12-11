@@ -59,6 +59,7 @@ type Config struct {
 	Skills          []string // library skills (~/.config/spec/skills/<name>/) enabled for this repo
 	SkillTargets    []string // agent skill dirs installed copies are generated into
 	SkillAgents     []string // additional agents whose skill dirs join the targets
+	LintIgnore      []string // semantic lint rules suppressed (rule names or "all")
 
 	Verify []verifyCheck // commands and optional path mappings run by spec verify
 
@@ -617,6 +618,7 @@ func loadConfig(root string) Config {
 		cfg.configIssues = append(cfg.configIssues, configIssue{path: path, msg: "invalid drift_review: want ask, auto, or none"})
 	}
 	cfg.Skills = unionStrings(parseList(globalRaw["skills"]), parseList(repoRaw["skills"]))
+	cfg.LintIgnore = unionStrings(parseList(globalRaw["lint_ignore"]), parseList(repoRaw["lint_ignore"]))
 	return cfg
 }
 
@@ -743,6 +745,8 @@ var configKeys = []configKey{
 	{"skill_agents", "global+repo", false, "agents whose skill dirs are install targets (claude, devin, codex, ...) — repo list replaces global",
 		listSetter(func(c *Config) *[]string { return &c.SkillAgents })},
 	{"skills", "union", false, "library skills enabled — global baseline ∪ repo list", nil},
+	{"lint_ignore", "union", false, "semantic lint rules to suppress in spec check ({empty-section|unchecked-criteria|unsatisfied-dependency|all})",
+		nil},
 	{"persona", "global+repo", false, "persona from ~/.config/spec/personas/ used as this repo's role",
 		func(c *Config, v string) { c.Persona = strings.Trim(v, `"'`) }},
 	{"commit_agent", "global+repo", false, "agent writes spec commit messages by default",

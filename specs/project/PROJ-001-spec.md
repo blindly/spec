@@ -178,6 +178,12 @@ and implement specs. A local web UI provides browsing and editing.
   configuration; documented lifecycle retirement of deterministic spec-owned
   transient files, such as review reports after a successful commit, may
   occur without `spec clean`.
+- REQ-030: `spec check` runs conservative semantic lint over live typed
+  specs — flagging empty required sections, unchecked acceptance criteria on
+  implemented specs, and contradictory status/metadata — with actionable,
+  per-spec warnings. Rules are individually suppressible through config so
+  false positives can be managed; lint never fails a check by itself, leaving
+  structural enforcement to `spec validate`.
 
 ## Architecture
 

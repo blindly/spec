@@ -121,7 +121,7 @@ verify:
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |
 | `spec fact [list\|get\|set\|unset\|link\|unlink\|discover [--yes]]` | Manage public and secret project facts (`set --secret <key> <value>`) |
 | `spec remind [list\|add <title> --every <period> [--spec <id>]\|done <id>\|remove <id>]` | Track recurring obligations in `.spec/reminders.yml` (`--every`: `7d`, `30d`, … or `weekly`/`monthly`/`quarterly`/`yearly`); `spec status`/`spec check` and agent prompts surface due items |
-| `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks, drift, and unresolved template placeholders in non-draft specs; scope to repository state or user-level skills when needed |
+| `spec check [--repo\|--global]` | Audit fact and secret references, enforce the secrets file ignore rule, fail on stale/missing skill installs, and warn about possible leaks, drift, unresolved template placeholders, and semantic lint findings (empty required sections, unchecked criteria on implemented specs, unsatisfied dependencies) in non-draft specs; `lint_ignore:` suppresses rules; scope to repository state or user-level skills when needed |
 | `spec drift [--review [--yes\|--no-auto-apply]] [--json] [id…]` | List system specs whose covered code (`covers:` frontmatter) changed since they were last updated or verified. `--review` asks the agent whether each is really stale: accurate → `verified:` stamp, stale → proposed update applied on confirmation, with `--yes`, or when `drift_review: auto` (`--no-auto-apply` forces confirmation). `--json` emits the ADR-006 machine-readable form and can't be combined with `--review`. Needs git |
 | `spec review [--staged\|--base <ref>] [id…]` | Advisory agent code review of working-tree changes (`--staged`: the index; `--base <ref>`: `<ref>...HEAD`), grounded in the acceptance criteria of the specs those changes implement or affect plus `.spec/patterns/` conventions. With no ids, relevant specs are inferred from `covers:` overlap — a hint, not a promise; uncovered changes are reported. Findings cite severity, file:line, and the grounded reference. The full report is written under `.spec/tmp/` as a scope-named `REVIEW_<ids>.md` file; stdout names that file and the verdict rather than echoing the findings. Reports are transient handoff artifacts; a successful `spec commit` removes pending `REVIEW_*.md` files. Exit codes: 0 clean, 1 findings, 2 operational failure. Uses the `review` agent class, falling back to the base agent; never runs in commit, push, or verify flows automatically |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec. `spec apply` records covers automatically |
@@ -283,6 +283,8 @@ web_port: 8080         # default port for `spec web` (--port overrides)
 statuses: [draft, proposed, accepted, implemented, deprecated, rejected]
 done_statuses: [deprecated, rejected]   # no longer valid: hidden on the web board (?all=1 shows them); implemented specs stay visible
 idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas (separate from statuses)
+lint_ignore: []        # semantic lint rules to suppress in `spec check`
+                       # ({empty-section|unchecked-criteria|unsatisfied-dependency|all}); union of global+repo
 verify: [go test ./..., spec validate, spec check]   # run by `spec verify`, after `spec apply`, `spec commit --verify`
 pre_commit: [ruff check, biome check]   # fast checks run by `spec commit` and the pre-commit hook
 pre_apply_skills: [sdd-blueprint-development]   # optional skill hooks run before `spec apply` execution
@@ -434,6 +436,16 @@ The skill description is intentionally stable; each repository's
 a pattern never edits the managed skill payload.
 
 ## Managed skills and mixed versions
+
+`spec sync --global` records the sources and user-level installs it manages
+Repo-owned skill sources live in `.spec/skills/<name>/` (tracked, committed);
+generated skill targets such as `.agents/skills/` are install output and
+should stay untracked. Older repos may still track copied installs because a
+`.gitignore` rule does not remove files from Git's index. `spec check` and
+`spec sync` warn about tracked files under a generated target and print the
+fix (`spec skill diff <name>`, then `git rm -r --cached <paths>`); they never
+edit the index. A tracked copy is a valid fallback, so the condition is a
+warning, not a failure.
 
 `spec sync --global` records the sources and user-level installs it manages
 in `~/.config/spec/skill-ownership.json` (or under `$XDG_CONFIG_HOME/spec`).
