@@ -1,8 +1,11 @@
 ---
+commit: d11a7c4302de904b53bf6a4ff2203914428a68dc
+completed: 2026-12-11
 created: 2026-12-10
 id: TASK-022
 kind: bug
-status: draft
+result: Compacted human spec-diff coverage lists and long updated-covering annotations at the shared-file threshold while preserving complete JSON arrays and correlation visibility.
+status: implemented
 title: compact shared coverage in spec diff
 type: task
 ---
@@ -45,19 +48,20 @@ changing drift behavior.
 
 ## Acceptance Criteria
 
-- [ ] Human output never prints an unbounded governing-spec list for a file
-      covered by at least `sharedFileCoverers` specs.
-- [ ] Collapsed output states the number of governing specs and identifies
+- [x] Human output never prints an unbounded governing-spec list for a file
+      covered by at least `sharedFileCoverers` specs, including the updated
+      covering-spec correlation annotation.
+- [x] Collapsed output states the number of governing specs and identifies
       the list as shared coverage in deterministic wording.
-- [ ] Files below the shared threshold continue to print every covering ID.
-- [ ] JSON output retains complete `covering_specs` and `execution_specs`
+- [x] Files below the shared threshold continue to print every covering ID.
+- [x] JSON output retains complete `covering_specs` and `execution_specs`
       arrays with no truncation or loss.
-- [ ] Coverage classification, uncovered detection, readiness, exit status,
+- [x] Coverage classification, uncovered detection, readiness, exit status,
       and patch output are unchanged.
-- [ ] FEAT-096 documents the presentation rule, and regression tests cover
+- [x] FEAT-096 documents the presentation rule, and regression tests cover
       threshold-boundary behavior, deterministic ordering/wrapping, JSON
       preservation, and execution-coverage compaction where applicable.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Compacted human spec-diff coverage lists and long updated-covering annotations at the shared-file threshold while preserving complete JSON arrays and correlation visibility.

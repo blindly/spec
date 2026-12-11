@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -383,6 +384,88 @@ func TestSpecDiffCorrelatesCoveringSpecUpdates(t *testing.T) {
 	assertDiffText(t, raw, `"updated_covering_specs":[]`, `"governing_spec_updated":false`, `"covered_behavior_files":7`, `"covered_behavior_files_with_updated_covering_spec":3`)
 }
 
+func TestSpecDiffCompactsSharedCoverageInHumanOutput(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	for i := 1; i <= 5; i++ {
+		covers := "shared.go"
+		if i <= 4 {
+			covers += ", narrow.go"
+		}
+		writeFile(t, st, fmt.Sprintf("specs/features/FEAT-2%02d.md", i), diffSpecDoc(fmt.Sprintf("FEAT-2%02d", i), "feature", "implemented", covers))
+	}
+	for i := 1; i <= 5; i++ {
+		covers := "shared.go, taskshared.go"
+		if i <= 4 {
+			covers += ", tasknarrow.go"
+		}
+		writeFile(t, st, fmt.Sprintf("specs/tasks/TASK-2%02d.md", i), diffSpecDoc(fmt.Sprintf("TASK-2%02d", i), "task", "implemented", covers))
+	}
+	commit("shared coverage")
+	for _, path := range []string{"shared.go", "narrow.go", "taskshared.go", "tasknarrow.go"} {
+		writeFile(t, st, path, path+" contents\n")
+	}
+
+	r := readDiffReport(t)
+	shared := diffReportFileAt(t, r, "shared.go")
+	if len(shared.CoveringSpecs) != 5 || len(shared.ExecutionSpecs) != 5 {
+		t.Fatalf("JSON coverage lost shared IDs: %+v", shared)
+	}
+	narrow := diffReportFileAt(t, r, "narrow.go")
+	if len(narrow.CoveringSpecs) != 4 {
+		t.Fatalf("JSON coverage lost narrow IDs: %+v", narrow)
+	}
+	taskShared := diffReportFileAt(t, r, "taskshared.go")
+	if len(taskShared.CoveringSpecs) != 0 || len(taskShared.ExecutionSpecs) != 5 {
+		t.Fatalf("JSON execution coverage lost IDs: %+v", taskShared)
+	}
+	if !r.Readiness.BehaviorChanged || r.Readiness.ProjectOrFeatureSpecUpdated {
+		t.Fatalf("coverage compaction changed readiness: %+v", r.Readiness)
+	}
+	if !reflect.DeepEqual(r.UncoveredBehavior, []string{"tasknarrow.go", "taskshared.go"}) {
+		t.Fatalf("coverage compaction changed uncovered classification: %q", r.UncoveredBehavior)
+	}
+
+	text := runDiff(t)
+	assertDiffText(t, text,
+		"shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (no covering spec update)",
+		"narrow.go — FEAT-201, FEAT-202, FEAT-203, FEAT-204 (no covering spec update)",
+		"taskshared.go — 5 execution specs (shared coverage)",
+		"tasknarrow.go — TASK-201, TASK-202, TASK-203, TASK-204")
+	for _, unwanted := range []string{"shared.go — FEAT-201", "taskshared.go — TASK-201"} {
+		if strings.Contains(text, unwanted) {
+			t.Fatalf("shared coverage was not compacted: %q\n%s", unwanted, text)
+		}
+	}
+	raw := runDiff(t, "--json")
+	assertDiffText(t, raw, `"FEAT-205"`, `"TASK-205"`)
+
+	patched := readDiffReport(t, "--patch")
+	if patched.Patch == nil || !strings.Contains(*patched.Patch, "shared.go contents") {
+		t.Fatalf("coverage compaction changed patch output: %+v", patched.Patch)
+	}
+
+	writeFile(t, st, "specs/features/FEAT-205.md", diffSpecDoc("FEAT-205", "feature", "accepted", "shared.go"))
+	correlated := readDiffReport(t)
+	if f := diffReportFileAt(t, correlated, "shared.go"); !reflect.DeepEqual(f.UpdatedCoveringSpecs, []string{"FEAT-205"}) {
+		t.Fatalf("compacted coverage lost correlation data: %+v", f)
+	}
+	assertDiffText(t, runDiff(t), "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: FEAT-205)")
+
+	for i := 1; i <= 4; i++ {
+		writeFile(t, st, fmt.Sprintf("specs/features/FEAT-2%02d.md", i), diffSpecDoc(fmt.Sprintf("FEAT-2%02d", i), "feature", "accepted", "shared.go, narrow.go"))
+	}
+	manyUpdated := readDiffReport(t)
+	if f := diffReportFileAt(t, manyUpdated, "shared.go"); len(f.UpdatedCoveringSpecs) != 5 {
+		t.Fatalf("JSON lost updated covering IDs: %+v", f)
+	}
+	text = runDiff(t)
+	assertDiffText(t, text, "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: 5 covering specs)")
+	if strings.Contains(text, "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: FEAT-201") {
+		t.Fatalf("updated covering IDs were not compacted:\n%s", text)
+	}
+}
+
 func TestSpecDiffCorrelationAdditionRenameDeletionStagedAndBase(t *testing.T) {
 	st := setupRepo(t)
 	commit := gitInit(t, st)
@@ -693,7 +776,7 @@ func TestSpecDiffHelpAndCompletion(t *testing.T) {
 		if code := run(args, &out, io.Discard); code != 0 {
 			t.Fatalf("%v: failure %d", args, code)
 		}
-		assertDiffText(t, out.String(), "spec diff [--staged|--base <ref>] [--patch] [--json]", "pre-commit orientation", "which covering specs changed", "unrelated spec update", "Read-only git diff")
+		assertDiffText(t, out.String(), "spec diff [--staged|--base <ref>] [--patch] [--json]", "pre-commit orientation", "which covering specs changed", "unrelated spec update", "compacts long shared", "JSON retains complete ID arrays", "Read-only git diff")
 	}
 	assertDiffText(t, bashCompletion(), `diff) f="--staged --base --patch --json"`)
 	assertDiffText(t, zshCompletion(), "diff) compadd -- --staged --base --patch --json")

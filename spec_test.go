@@ -55,6 +55,8 @@ func TestSpecSkillTeachesDiffCorrelation(t *testing.T) {
 		"an unrelated spec update can satisfy the broad presence signal",
 		"without satisfying per-file correlation",
 		"the report is advisory and `spec commit` enforces the workflow",
+		"human output compacts long shared-coverage lists",
+		"use `--json` when automation needs every covering or execution id",
 	} {
 		if !strings.Contains(payload, want) {
 			t.Errorf("embedded spec skill missing diff correlation guidance %q", want)

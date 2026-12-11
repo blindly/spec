@@ -82,9 +82,11 @@ Addresses: REQ-014
   percentage.
 - Human output must visibly distinguish covered behavior files with and
   without an updated covering spec and remain readable when a file has
-  multiple covering specs. The presentation must be able to compose with
-  shared-coverage compaction, while compaction itself remains TASK-022. It
-  must also show the aggregate count or fraction and retain
+  multiple covering specs. The presentation composes with shared-coverage
+  compaction (TASK-022): when a long coverage list collapses, correlation
+  annotations remain visible after the compacted summary; long updated-ID
+  annotations collapse to a count at the same threshold. It must also show
+  the aggregate count or fraction and retain
   the advisory message identifying `spec commit` as the enforcement point.
   The layout may use concise annotations or sections; if absence of an
   annotation conveys the negative case, explain that convention in output.
@@ -140,7 +142,7 @@ Do not infer coverage beyond explicit `covers:` metadata.
 - [x] Uncovered and task-only files retain their existing uncovered status;
       their correlation array is empty and boolean is false.
 - [x] Human output distinguishes both correlation outcomes for covered files,
-      remains readable with multiple covering specs, composes with future
+      remains readable with multiple covering specs, composes with
       shared-coverage compaction, and reports the aggregate with an advisory
       explanation.
 - [x] JSON adds the specified per-file and readiness fields with stable names

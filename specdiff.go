@@ -278,6 +278,26 @@ func resolveDiffSpec(g diffGit, sel diffSelection, p diffPath) (diffSpecUpdateIn
 	return u, nil
 }
 
+// compactDiffSpecIDs keeps human output bounded for shared plumbing while
+// JSON retains the complete deterministic ID arrays. The threshold deliberately
+// matches drift's shared-file cutoff.
+func compactDiffSpecIDs(ids []string, label string) string {
+	if len(ids) >= sharedFileCoverers {
+		return fmt.Sprintf("%d %s (shared coverage)", len(ids), label)
+	}
+	return strings.Join(ids, ", ")
+}
+
+// compactDiffUpdatedSpecIDs bounds correlation annotations without hiding
+// whether a covering spec changed. Updated IDs are high-signal, so small
+// lists remain explicit.
+func compactDiffUpdatedSpecIDs(ids []string) string {
+	if len(ids) >= sharedFileCoverers {
+		return fmt.Sprintf("%d covering specs", len(ids))
+	}
+	return strings.Join(ids, ", ")
+}
+
 func (r diffReport) writeHuman(out io.Writer, sel diffSelection, hasHead bool) error {
 	var b strings.Builder
 	against := "HEAD"
@@ -305,18 +325,18 @@ func (r diffReport) writeHuman(out io.Writer, sel diffSelection, hasHead bool) e
 		switch f.Classification {
 		case diffBehavior:
 			if len(f.CoveringSpecs) > 0 {
-				line := name + " — " + strings.Join(f.CoveringSpecs, ", ")
+				line := name + " — " + compactDiffSpecIDs(f.CoveringSpecs, "governing specs")
 				if len(f.ExecutionSpecs) > 0 {
-					line += " (execution: " + strings.Join(f.ExecutionSpecs, ", ") + ")"
+					line += " (execution: " + compactDiffSpecIDs(f.ExecutionSpecs, "execution specs") + ")"
 				}
 				if len(f.UpdatedCoveringSpecs) > 0 {
-					line += " (updated: " + strings.Join(f.UpdatedCoveringSpecs, ", ") + ")"
+					line += " (updated: " + compactDiffUpdatedSpecIDs(f.UpdatedCoveringSpecs) + ")"
 				} else {
 					line += " (no covering spec update)"
 				}
 				covered = append(covered, line)
 			} else if len(f.ExecutionSpecs) > 0 {
-				taskOnly = append(taskOnly, name+" — "+strings.Join(f.ExecutionSpecs, ", "))
+				taskOnly = append(taskOnly, name+" — "+compactDiffSpecIDs(f.ExecutionSpecs, "execution specs"))
 			}
 		case diffWorkflow:
 			workflow = append(workflow, name)

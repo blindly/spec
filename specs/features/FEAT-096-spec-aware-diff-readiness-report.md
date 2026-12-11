@@ -97,7 +97,10 @@ Addresses: REQ-014
 - Default human output is compact and deterministic: source, file count
   and summary statistics when available, covered behavior and spec IDs,
   execution-only coverage, uncovered behavior, spec updates, workflow
-  files, and readiness. Do not print patch text unless requested.
+  files, and readiness. At or above the `sharedFileCoverers` threshold,
+  replace exhaustive human ID lists with count-oriented shared-coverage
+  summaries; JSON retains the complete arrays. Do not print patch text
+  unless requested.
 - `--patch` adds the complete unified patch for the selected diff. In
   default mode, include untracked text as new-file diffs. Name binary files
   without embedding binary content. Do not apply the agent-review prompt
@@ -164,7 +167,13 @@ update can make it true without satisfying per-file correlation.
 ### Human output
 
 Keep the information order stable; empty sections may be omitted except
-for the source header and readiness line. For example:
+for the source header and readiness line. Human output compacts governing
+or execution coverage lists at or above `sharedFileCoverers` to forms such
+as `5 governing specs (shared coverage)` or `5 execution specs (shared
+coverage)`; below the threshold it prints the complete ID list. Correlation
+annotations still appear after the compacted coverage summary; at the same
+threshold, updated-covering IDs collapse to a count such as `(updated: 5
+covering specs)`. JSON never compacts or truncates the arrays. For example:
 
 ```text
 Diff: working tree vs HEAD — 5 file(s) (+120 -18)
@@ -265,8 +274,12 @@ field names and meanings remain stable.
 - [x] The command performs no mutation, network access, or agent invocation.
 - [x] Help, completion, README, and the bundled spec skill document the
       orientation workflow and continued legitimacy of read-only `git diff`.
+- [x] Human output compacts governing and execution coverage lists at or
+      above `sharedFileCoverers` with deterministic count-oriented shared
+      coverage wording, while smaller lists and JSON output retain every ID.
 - [x] Regression tests cover selection, classification precedence,
-      multiple governing specs, task-only coverage, empty diffs, patch and
-      JSON modes, readiness wording, path edge cases, single-process
-      inventory/patch collection, and operational failures. Shared-helper
-      changes preserve `spec review` behavior.
+      multiple governing specs, task-only coverage, shared-coverage
+      compaction boundaries, empty diffs, patch and JSON modes, readiness
+      wording, path edge cases, single-process inventory/patch collection,
+      and operational failures. Shared-helper changes preserve `spec review`
+      behavior.

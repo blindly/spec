@@ -112,8 +112,9 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    advisory and `spec commit` enforces the workflow. Use `--staged` for the
    index, `--base <ref>` for committed changes in `<ref>...HEAD`, `--json`
    for automation, and `--patch` or read-only `git diff` for detailed
-   inspection. Use an exemption or spec-neutral subject only for
-   spec-neutral work.
+   inspection. Human output compacts long shared-coverage lists; use
+   `--json` when automation needs every covering or execution ID. Use an
+   exemption or spec-neutral subject only for spec-neutral work.
    In a spec-managed repo, never mutate repository state with raw git
    commands: do not run `git add`, `git commit`, or `git push`.
    `spec commit` and `spec push` are the supported mutation interfaces because

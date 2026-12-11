@@ -446,7 +446,8 @@ var commandDocs = []commandDoc{
                                        for each covered file, spec/workflow updates, and advisory
                                        readiness/correlation counts; spec commit enforces the
                                        workflow. An unrelated spec update does not satisfy
-                                       per-file correlation.
+                                       per-file correlation. Human output compacts long shared
+                                       coverage lists; JSON retains complete ID arrays.
                                        Default: net working tree vs HEAD, including untracked files
                                        except ignored paths. --staged: index vs HEAD.
                                        --base <ref>: committed changes in <ref>...HEAD only.
