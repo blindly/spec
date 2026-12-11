@@ -32,10 +32,6 @@ func reviewOpFailure(format string, args ...any) error {
 	return &exitCodeError{code: 2, err: fmt.Errorf(format, args...)}
 }
 
-// emptyTreeHash is git's well-known empty tree, the diff base for
-// repositories with no commits yet.
-const emptyTreeHash = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-
 // reviewFileBudget caps one file's diff section; larger sections are
 // truncated with a visible marker disclosed to the reviewer.
 const reviewFileBudget = 64 * 1024
@@ -84,10 +80,6 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	if out, err := gitOut(st.Root, "rev-parse", "--is-inside-work-tree"); err != nil || strings.TrimSpace(out) != "true" {
-		return reviewOpFailure("spec review requires a git repository")
-	}
-
 	rd, err := collectReviewDiff(st.Root, staged, base)
 	if err != nil {
 		return reviewOpFailure("could not collect the diff: %v", err)
@@ -140,117 +132,22 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 // collectReviewDiff gathers the unified diff for the selected source plus
 // the changed file list, truncating oversized per-file sections.
 func collectReviewDiff(root string, staged bool, base string) (reviewDiff, error) {
-	head, headErr := gitOut(root, "rev-parse", "--verify", "HEAD")
-	hasHead := headErr == nil && strings.TrimSpace(head) != ""
-	rd := reviewDiff{}
-	var diffArgs, nameArgs []string
+	d, err := collectGitDiff(root, diffSelection{staged: staged, base: base}, true)
+	if err != nil {
+		return reviewDiff{}, err
+	}
+	rd := reviewDiff{source: "working tree (staged, unstaged, and untracked changes)"}
 	switch {
 	case base != "":
-		if !hasHead {
-			return rd, fmt.Errorf("--base requires at least one commit")
-		}
-		diffArgs = []string{"diff", base + "...HEAD"}
 		rd.source = "commits since " + base
 	case staged:
-		diffBase := emptyTreeHash
-		if hasHead {
-			diffBase = "HEAD"
-		}
-		diffArgs = []string{"diff", "--cached", diffBase}
 		rd.source = "staged changes"
-	default:
-		diffBase := emptyTreeHash
-		if hasHead {
-			diffBase = "HEAD"
-		}
-		diffArgs = []string{"diff", diffBase}
-		rd.source = "working tree (staged, unstaged, and untracked changes)"
 	}
-	nameArgs = append(append([]string{}, diffArgs[:1]...), "--name-only")
-	nameArgs = append(nameArgs, diffArgs[1:]...)
-
-	diff, err := gitOut(root, diffArgs...)
-	if err != nil {
-		return rd, fmt.Errorf("git %s: %s", strings.Join(diffArgs, " "), strings.TrimSpace(diff))
+	for _, p := range d.paths {
+		rd.files = append(rd.files, p.path)
 	}
-	names, err := gitOut(root, nameArgs...)
-	if err != nil {
-		return rd, fmt.Errorf("git %s: %s", strings.Join(nameArgs, " "), strings.TrimSpace(names))
-	}
-	files := splitLines(names)
-
-	if base == "" && !staged {
-		// Untracked files are part of the default working-tree review but
-		// never part of a --staged index diff or a --base comparison.
-		untracked, err := gitOut(root, "ls-files", "--others", "--exclude-standard")
-		if err == nil {
-			var extra string
-			for _, f := range splitLines(untracked) {
-				extra += untrackedFileDiff(root, f)
-				files = append(files, f)
-			}
-			diff += extra
-		}
-	}
-
-	rd.diff, rd.truncated = truncateReviewDiff(diff)
-	rd.files = uniqueStrings(files)
+	rd.diff, rd.truncated = truncateReviewDiff(d.patch)
 	return rd, nil
-}
-
-func splitLines(s string) []string {
-	var out []string
-	for _, line := range strings.Split(strings.TrimSpace(s), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			out = append(out, line)
-		}
-	}
-	return out
-}
-
-func uniqueStrings(in []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, s := range in {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// untrackedFileDiff formats one untracked file as a new-file unified diff.
-// Binary files are named without content.
-func untrackedFileDiff(root, rel string) string {
-	header := "diff --git a/" + rel + " b/" + rel + "\nnew file mode 100644\n"
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-	if err != nil {
-		return header + "(unreadable: " + err.Error() + ")\n\n"
-	}
-	probe := data
-	if len(probe) > 8000 {
-		probe = probe[:8000]
-	}
-	if strings.IndexByte(string(probe), 0) >= 0 {
-		return header + "Binary files /dev/null and b/" + rel + " differ\n\n"
-	}
-	var b strings.Builder
-	b.WriteString(header)
-	b.WriteString("--- /dev/null\n+++ b/" + rel + "\n")
-	lines := strings.SplitAfter(string(data), "\n")
-	if n := len(lines); n > 0 && lines[n-1] == "" {
-		lines = lines[:n-1]
-	}
-	fmt.Fprintf(&b, "@@ -0,0 +1,%d @@\n", len(lines))
-	for _, line := range lines {
-		b.WriteString("+" + line)
-		if !strings.HasSuffix(line, "\n") {
-			b.WriteString("\n\\ No newline at end of file\n")
-		}
-	}
-	b.WriteString("\n")
-	return b.String()
 }
 
 // truncateReviewDiff caps each per-file section of a unified diff at

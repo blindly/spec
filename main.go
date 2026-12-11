@@ -72,6 +72,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"accept":    func(a []string, o, e io.Writer) error { return cmdAccept(o, e, a) },
 	"done":      func(a []string, o, e io.Writer) error { return cmdDone(o, e, a) },
 	"drift":     func(a []string, o, e io.Writer) error { return cmdDrift(os.Stdin, o, e, a) },
+	"diff":      func(a []string, o, e io.Writer) error { return cmdDiff(o, a) },
 	"review":    func(a []string, o, e io.Writer) error { return cmdReview(os.Stdin, o, e, a) },
 	"covers":    func(a []string, o, e io.Writer) error { return cmdCovers(o, a) },
 	"verified":  func(a []string, o, e io.Writer) error { return cmdVerified(o, a) },

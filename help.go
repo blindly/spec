@@ -255,6 +255,7 @@ spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
 spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
 spec drift [--review]             # specs whose covered code changed since they were updated
+spec diff [--staged|--base <ref>] [--patch] [--json]   # offline pre-commit orientation; read-only git diff is still valid
 spec review [--staged|--base <ref>] [id...]   # advisory review grounded in specs + patterns; report → .spec/tmp/
 spec covers [--infer]             # files each spec covers (infer from git history)
 spec verified <id>                # mark a spec checked and accurate
@@ -439,6 +440,16 @@ var commandDocs = []commandDoc{
                                        drift_review: auto; --no-auto-apply forces confirmation.
                                        drift_review: ask is the default; none skips only automatic
                                        post-apply review, not explicit --review or drift detection`},
+	{"diff", `  spec diff [--staged|--base <ref>] [--patch] [--json]
+                                       Read-only, offline pre-commit orientation. Reports explicit
+                                       governing and task coverage, spec/workflow updates, and
+                                       advisory readiness; spec commit enforces the workflow.
+                                       Default: net working tree vs HEAD, including untracked files
+                                       except ignored paths. --staged: index vs HEAD.
+                                       --base <ref>: committed changes in <ref>...HEAD only.
+                                       Uses the empty tree before the first commit.
+                                       --patch includes the full patch; --json emits one object.
+                                       Read-only git diff remains useful for detailed inspection.`},
 	{"review", `  spec review [--staged|--base <ref>] [id...]   Advisory agent review of working-tree changes,
                                        grounded in the acceptance criteria of the specs those
                                        changes implement or affect plus .spec/patterns/ conventions.

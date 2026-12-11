@@ -1,5 +1,5 @@
 ---
-covers: [review.go, review_test.go, agentconfig.go, agentconfig_test.go, config.go, suggest.go, facts.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/project/PROJ-001-spec.md]
+covers: [review.go, diff.go, review_test.go, agentconfig.go, agentconfig_test.go, config.go, suggest.go, facts.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/project/PROJ-001-spec.md]
 created: 2026-12-07
 id: FEAT-086
 promoted_from: IDEA-015
@@ -34,10 +34,10 @@ the project's established pattern for X?" is categorically more useful than
 style critique.
 
 Review is most valuable before commit, while changes are still cheap to
-rework. Today nothing in spec occupies that window: `spec-ready` gates spec
-quality before apply, `spec verify` runs deterministic checks, but no
-adversarial judgment pass examines the implementation against the intent it
-claims to implement. Review quality also creates healthy systemic pressure:
+rework. `spec-ready` gates spec quality before apply, `spec verify` runs
+deterministic checks, and `spec diff` offers offline orientation. Review
+adds an adversarial judgment pass that examines the implementation against
+the intent it claims to implement. Review quality also creates healthy systemic pressure:
 vague acceptance criteria produce vague reviews, raising the value of refine
 discipline and the spec-ready gate.
 
@@ -95,14 +95,14 @@ Addresses: REQ-028
 
 ### Diff source
 
-The default diff is `git diff HEAD` (staged plus unstaged) plus untracked
-files read and formatted as new-file diffs, with rename detection left to
-git. `--staged` restricts to `git diff --cached` for pre-commit use.
-`--base <ref>` reviews `git diff <ref>...HEAD` instead, covering the
-post-commit pre-push window; untracked files are excluded with `--base`
-because they are not part of the comparison. An empty diff is an operational
-failure with a clear message. Binary files appear as names only. Deletions
-and renames are natural diff output and need no special handling.
+Review shares selection and patch collection with the advisory `spec diff`
+command (FEAT-096). The default compares the net working tree to `HEAD`,
+including non-ignored untracked files. `--staged` compares the index to
+`HEAD`; both use the empty tree before the first commit. `--base <ref>`
+compares the merge base with `HEAD` and excludes local changes. An empty
+diff is an operational failure for review. Binary files are named without
+content. The changed-file inventory includes deleted paths and both sides
+of renames for coverage matching.
 
 Per-file truncation: files whose diff portion exceeds a generous budget are
 truncated with an explicit marker; the prompt tells the reviewer which files
@@ -111,8 +111,8 @@ were truncated so findings about them are appropriately hedged.
 ### Spec selection
 
 With no arguments, map each changed file to every non-deprecated,
-non-rejected spec whose `covers:` entries match it (exact path or directory
-prefix). The selected specs, the uncovered changed files, and the inference
+non-rejected spec whose `covers:` entries match it (exact path, directory
+prefix, or glob). The selected specs, the uncovered changed files, and the inference
 method are printed before the review output so the user can see what
 grounding was applied. With explicit IDs, those specs are used and no
 inference occurs; mismatch between the diff and the spec's `covers:` is not

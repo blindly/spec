@@ -47,6 +47,10 @@ Addresses: REQ-014
   - anything else (`feat:`, `type!:`, bare text) → rejects the commit
     before updating HEAD and leaves the staged changes in place.
     `SPEC_SKIP=1` bypasses this coverage check.
+- Use `spec diff` (FEAT-096) for read-only pre-commit orientation. Its
+  project/feature update signal and explicit coverage report are advisory,
+  not a prediction of the commit gate. Read-only `git diff` remains useful
+  for detailed patch inspection.
 - Nothing to commit prints `nothing to commit` and exits 0.
 - Once a commit object exists, top-level `.spec/tmp/REVIEW_*.md` review
   reports are retired as stale transient handoff artifacts (FEAT-095).

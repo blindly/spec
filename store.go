@@ -210,15 +210,35 @@ type Store struct {
 func (st Store) specPath() string { return filepath.Join(st.Root, specDir) }
 
 func (st Store) Specs() []Spec {
+	specs, _ := st.readSpecs(false)
+	return specs
+}
+
+// readSpecs shares the store's metadata parsing. In strict inspection mode,
+// surface I/O errors and read only regular files (never follow a symlink or
+// try to read a device/pipe as spec metadata).
+func (st Store) readSpecs(strict bool) ([]Spec, error) {
 	var out []Spec
 	root := st.specPath()
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".md") {
+	ignore := func(err error) error {
+		if strict {
+			return err
+		}
+		return nil
+	}
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			if path == root && os.IsNotExist(err) {
+				return nil
+			}
+			return ignore(err)
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".md") || strict && !info.Mode().IsRegular() {
 			return nil
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil
+			return ignore(err)
 		}
 		meta, body := parseFrontmatter(toUTF8(data))
 		rel, _ := filepath.Rel(root, path)
@@ -227,7 +247,7 @@ func (st Store) Specs() []Spec {
 		return nil
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
-	return out
+	return out, err
 }
 
 func (st Store) Get(id string) *Spec {

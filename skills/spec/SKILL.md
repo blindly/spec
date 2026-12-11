@@ -103,9 +103,14 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    `push_command:` redirects the target (`{ref}`/`{branch}` placeholders).
    Push output streams through, and successful confirmations name the
    source, target, and remote when the command is parseable.
-   Before `spec commit`, check that the diff includes the governing
-   `specs/` update alongside the behavior change. Use an exemption or
-   spec-neutral subject only when the governing behavior is unchanged.
+   Before `spec commit`, run `spec diff` for read-only, offline orientation.
+   It reports governing `covers:` matches, task-only and uncovered paths,
+   and whether a project or feature spec changed. Check that the update
+   actually governs the changed behavior; the report is advisory and
+   `spec commit` enforces the workflow. Use `--staged` for the index,
+   `--base <ref>` for committed changes in `<ref>...HEAD`, `--json` for
+   automation, and `--patch` or read-only `git diff` for detailed inspection.
+   Use an exemption or spec-neutral subject only for spec-neutral work.
    In a spec-managed repo, never mutate repository state with raw git
    commands: do not run `git add`, `git commit`, or `git push`.
    `spec commit` and `spec push` are the supported mutation interfaces because
