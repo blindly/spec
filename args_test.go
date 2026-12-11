@@ -84,14 +84,14 @@ func TestVerifyQuotedArgsAndBadQuote(t *testing.T) {
 	st := setupRepo(t)
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("verify: [sh -c 'test \"$0\" = \"a b\"' 'a b']\n"), 0o644)
-	if err := cmdVerify(io.Discard, io.Discard); err != nil {
+	if err := cmdVerify(nil, io.Discard, io.Discard); err != nil {
 		t.Fatalf("quoted verify arg failed: %v", err)
 	}
 	marker := filepath.Join(st.Root, "ran")
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
 		[]byte("verify: [touch "+marker+", sh -c 'oops]\n"), 0o644)
 	var out bytes.Buffer
-	if err := cmdVerify(&out, io.Discard); err == nil || !strings.Contains(err.Error(), "unterminated") {
+	if err := cmdVerify(nil, &out, io.Discard); err == nil || !strings.Contains(err.Error(), "unterminated") {
 		t.Fatalf("expected quoting error, got %v", err)
 	}
 	if _, err := os.Stat(marker); err == nil {

@@ -21,13 +21,14 @@ can additionally run on demand with `--verify`.
 
 ## Design
 
-- `pre_commit: [cmd, ...]` parses like `verify:` — argv lists, no shell,
+- `pre_commit: [cmd, ...]` is a list of command strings (no path mappings).
+  Like the commands in `verify:`, these run as plain argv, no shell,
   quotes group args; merged config (repo overrides global).
 - `spec commit` runs every `pre_commit` command before stamping VERSION
   or staging. Any failure prints the command's output and aborts the
   commit with exit non-zero — nothing is staged, nothing stamped.
   `--no-check` skips the pass for one commit; `--verify` also runs the
-  `verify:` list for a commit that wants the heavy checks.
+  full `verify:` list, regardless of path mappings (FEAT-098).
 - `spec precheck` runs the `pre_commit` list standalone — the entry point
   the git hook calls, and a way to test checks without committing.
 - A spec-managed `pre-commit` hook is a POSIX-sh trampoline that execs
@@ -48,7 +49,8 @@ can additionally run on demand with `--verify`.
   no pre-commit hook is installed and check reports enforcement inactive.
 - Distinction from `verify:` is deliberate: `pre_commit` is fast checks
   worth paying per commit; `verify` is the heavyweight suite (tests) run
-  by `spec verify`, post-apply, or `spec commit --verify`.
+  by bare `spec verify`, post-apply, or `spec commit --verify`. Targeted
+  `spec verify <id>` and `spec verify --changed` give interim feedback only.
 
 ## Acceptance Criteria
 
@@ -57,4 +59,4 @@ can additionally run on demand with `--verify`.
 - [x] `--verify` additionally runs the `verify:` list
 - [x] `spec precheck` runs the list standalone; exit non-zero on failure; friendly message when unconfigured
 - [x] The managed `pre-commit` hook is a POSIX-sh trampoline that execs `spec precheck`, warns and passes when `spec` is not on PATH **or predates the `precheck` command** (version-tolerant — an old binary must not block commits), and never clobbers a foreign hook
-- [x] `pre_commit` parses merged-config like `verify:` (argv lists, no shell)
+- [x] `pre_commit` uses merged config and plain argv with no shell or path mappings

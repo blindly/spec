@@ -40,7 +40,7 @@ func cmdDone(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	if verify && len(cfg.Verify) > 0 {
+	if verify {
 		if err := runVerify(st.Root, cfg, out, errOut); err != nil {
 			return fmt.Errorf("verify failed; no tasks marked done: %w", err)
 		}

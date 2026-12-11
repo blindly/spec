@@ -22,13 +22,15 @@ func (e configIssue) Error() string {
 }
 
 type configParseResult struct {
-	raw     map[string]string
-	aliases map[string]string
-	lines   map[string]int
-	issues  []configIssue
+	raw       map[string]string
+	aliases   map[string]string
+	lines     map[string]int
+	issues    []configIssue
+	verify    []verifyCheck
+	verifyErr *configIssue
 }
 
-// Config is loaded from .spec/config.yml (flat "key: value" lines, "#" comments).
+// Config is loaded from global and repository config.yml files.
 type Config struct {
 	Agent           string   // none | adapter name
 	AgentCmd        string   // custom command; {prompt} is replaced by the prompt, {prompt-file} by a temp file holding it, else prompt goes to stdin
@@ -41,7 +43,6 @@ type Config struct {
 	IdeaStatuses    []string // valid statuses for inbox ideas (type idea)
 	Viewer          string   // external renderer for spec view; empty uses built-in output
 	Editor          string   // editor command for `spec config edit`
-	Verify          []string // commands run by spec verify
 	PushCommand     string   // custom push command template ({branch}, {ref} placeholders); empty = git push origin <ref>
 	PushOnCommit    bool     // spec commit pushes after a successful commit (repo-only — push policy is clone state)
 	Build           []string // build commands run by spec build
@@ -59,8 +60,11 @@ type Config struct {
 	SkillTargets    []string // agent skill dirs installed copies are generated into
 	SkillAgents     []string // additional agents whose skill dirs join the targets
 
+	Verify []verifyCheck // commands and optional path mappings run by spec verify
+
 	agentFiles   [2]agentConfigFile // repository first, then global
 	configIssues []configIssue
+	verifyErr    *configIssue
 }
 
 var (
@@ -170,9 +174,8 @@ func configParseIssue(path string, line int, format string, args ...any) configI
 	return configIssue{path: path, line: line, msg: fmt.Sprintf(format, args...)}
 }
 
-// parseConfigDocument parses the existing flat line format plus the fixed
-// structured agents: overlay. The overlay is deliberately a narrow mapping
-// subset; malformed structure is reported instead of silently ignored.
+// parseConfigDocument parses the flat line format and the structured
+// agents: and verify: blocks.
 func parseConfigDocument(path string) configParseResult {
 	res := configParseResult{raw: map[string]string{}, aliases: map[string]string{}, lines: map[string]int{}}
 	data, err := os.ReadFile(path)
@@ -188,7 +191,9 @@ func parseConfigDocument(path string) configParseResult {
 	seenLeaves := map[string]int{}
 	seenAgents := false
 
-	for idx, original := range strings.Split(string(data), "\n") {
+	lines := strings.Split(string(data), "\n")
+	for idx := 0; idx < len(lines); idx++ {
+		original := lines[idx]
 		lineNo := idx + 1
 		trimmed := strings.TrimSpace(original)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -225,6 +230,11 @@ func parseConfigDocument(path string) configParseResult {
 				seenGroups = map[string]int{}
 				seenLeaves = map[string]int{}
 				continue
+			}
+			if k == "verify" {
+				var end int
+				res.verify, end, res.verifyErr = readVerifyConfig(path, lines, idx)
+				idx = end - 1
 			}
 			res.raw[k] = v
 			res.lines[k] = lineNo
@@ -566,11 +576,18 @@ func loadConfig(root string) Config {
 	globalParsed := parseConfigDocument(globalPath)
 	cfg.agentFiles[1] = agentConfigFile{globalPath, globalParsed.raw, globalParsed.aliases, globalParsed.lines}
 	cfg.configIssues = append(cfg.configIssues, globalParsed.issues...)
+	cfg.Verify, cfg.verifyErr = globalParsed.verify, globalParsed.verifyErr
 	if root != "" {
 		repoPath := repoConfigPath(root)
 		repoParsed := parseConfigDocument(repoPath)
 		cfg.agentFiles[0] = agentConfigFile{repoPath, repoParsed.raw, repoParsed.aliases, repoParsed.lines}
 		cfg.configIssues = append(cfg.configIssues, repoParsed.issues...)
+		if _, ok := repoParsed.raw["verify"]; ok {
+			cfg.Verify, cfg.verifyErr = repoParsed.verify, repoParsed.verifyErr
+		}
+	}
+	if cfg.verifyErr != nil {
+		cfg.configIssues = append(cfg.configIssues, *cfg.verifyErr)
 	}
 	repoRaw, globalRaw := cfg.agentFiles[0].raw, cfg.agentFiles[1].raw
 	raw := map[string]string{}
@@ -582,7 +599,7 @@ func loadConfig(root string) Config {
 	}
 	for _, k := range configKeys {
 		if k.set == nil {
-			continue // applied elsewhere (agent classes, skills union, skill_global_targets)
+			continue // applied elsewhere (agent classes, skills, verify)
 		}
 		src := raw
 		if k.repoOnly {
@@ -708,8 +725,7 @@ var configKeys = []configKey{
 		listSetter(func(c *Config) *[]string { return &c.DoneStatuses })},
 	{"idea_statuses", "global+repo", false, "inbox idea lifecycle statuses",
 		listSetter(func(c *Config) *[]string { return &c.IdeaStatuses })},
-	{"verify", "global+repo", false, "checks run by spec verify, after spec apply, spec commit --verify",
-		listSetter(func(c *Config) *[]string { return &c.Verify })},
+	{"verify", "global+repo", false, "checks (command strings or command/paths objects); see spec verify --help", nil},
 	{"pre_commit", "global+repo", false, "fast checks run by spec commit, spec precheck, the pre-commit hook",
 		listSetter(func(c *Config) *[]string { return &c.PreCommit })},
 	{"pre_apply_skills", "global+repo", false, "skills whose pre-invoke.py hooks run before spec apply prompts",
@@ -795,11 +811,11 @@ func (c Config) report() (string, error) {
 			agents.WriteString(report)
 		}
 	}
-	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: [%s]\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s",
+	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: %s\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s",
 		c.WebHost, c.WebPort, c.editor(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), strings.Join(c.Verify, ", "), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview), firstErr
+		strings.Join(c.IdeaStatuses, ", "), formatVerifyConfig(c.Verify), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview), firstErr
 }
 
 const globalConfigTemplate = `# Global defaults for all spec-managed repositories.
@@ -844,8 +860,13 @@ const globalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default
 # idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas
 
-# Verification — run by spec verify and after spec apply (no shell; quotes group args)
+# Full verification — spec verify, post-apply, and spec commit --verify (no shell).
 # verify: [go test ./..., spec validate, spec check]
+# Optional mappings for spec verify <id> or --changed (see spec verify --help):
+# verify:
+#   - spec validate
+#   - command: go test ./internal/parser/...
+#     paths: ["internal/parser/**"]
 
 # Cleanup — runs only on explicit spec clean, without prompting or guessing targets.
 # Plain argv (no implicit shell); opt in with sh -c when needed. Repo list replaces global.
@@ -929,8 +950,13 @@ const repoConfigTemplate = `version: 1
 # done_statuses: [deprecated, rejected]   # no longer valid: hidden on the board by default
 # idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas
 
-# Verification — run by spec verify and after spec apply (no shell; quotes group args)
+# Full verification — spec verify, post-apply, and spec commit --verify (no shell).
 # verify: [go test ./..., spec validate, spec check]
+# Optional mappings for spec verify <id> or --changed (see spec verify --help):
+# verify:
+#   - spec validate
+#   - command: go test ./internal/parser/...
+#     paths: ["internal/parser/**"]
 
 # Cleanup — runs only on explicit spec clean, without prompting or guessing targets.
 # Plain argv (no implicit shell); opt in with sh -c when needed. Repo list replaces global.

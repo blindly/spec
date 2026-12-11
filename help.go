@@ -279,7 +279,7 @@ spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
                 # --print outputs prompts · --worktree isolates one target
                 # --no-verify skips verify
-spec verify     # run verify: commands from .spec/config.yml
+spec verify [<id> | --changed]  # full suite by default; optional targeted feedback
 spec build      # run build: commands (plain argv, no shell)
 spec clean      # explicitly run configured clean: commands (no prompt)
 spec deploy     # run deploy: pipeline — stops on first failure
@@ -486,7 +486,25 @@ var commandDocs = []commandDoc{
   spec skill check|sync [--force]       Verify / regenerate installs — links to the source
                                        --global checks desired and recorded paths, not unrelated
                                        local skills; --quiet shows problems only`},
-	{"verify", `  spec verify                        Run configured verification commands`},
+	{"verify", `  spec verify                        Run all configured verify checks, in order.
+  spec verify <id>                   Select checks using the named spec's covers: list.
+  spec verify --changed              Select using staged, unstaged, and untracked non-ignored
+                                     paths, including deletions and both names of renames.
+
+  In .spec/config.yml (overrides global verify:), mix plain commands with path mappings:
+    verify:
+      - spec validate
+      - command: go test ./internal/parser/...
+        paths: ["internal/parser/**"]
+
+  Commands use plain argv (quotes group arguments; no implicit shell). Plain commands
+  always run. Paths are repository-relative globs: * and ? stay within a component;
+  a whole ** component matches zero or more components. A spec's coverage selects
+  overlapping checks or checks whose overlap cannot be ruled out.
+
+  Missing coverage, no changed paths, or no mapped match warns and runs the full suite.
+  Targeted verification is interim feedback, not the full gate. Use bare spec verify
+  for the full suite. Apply and commit --verify still run all checks; precheck is unchanged.`},
 	{"build", `  spec build                         Run configured build: commands (plain argv,
                                        no shell — the canonical "build this repo")`},
 	{"clean", `  spec clean                         Run configured clean: commands from the repo root.

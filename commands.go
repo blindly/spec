@@ -1154,27 +1154,6 @@ func statusReport(out, errOut io.Writer) error {
 	return nil
 }
 
-// cmdVerify runs each command in cfg.Verify in the repo root, streaming
-// output. All checks run; any failure makes the command exit non-zero.
-func cmdVerify(out, errOut io.Writer) error {
-	st, err := mustStore()
-	if err != nil {
-		return err
-	}
-	cfg := loadConfig(st.Root)
-	if len(cfg.Verify) == 0 {
-		fmt.Fprintln(out, "No verify commands configured (set `verify: [cmd, ...]` in config).")
-		return nil
-	}
-	return runVerify(st.Root, cfg, out, errOut)
-}
-
-// runVerify runs the verify: command list (FEAT-037 uses it, as do apply
-// and `spec commit --verify`). Thin wrapper over runChecks.
-func runVerify(root string, cfg Config, out, errOut io.Writer) error {
-	return runChecks(root, cfg, cfg.Verify, out, errOut)
-}
-
 // cmdPrecheck runs the pre_commit: list standalone (FEAT-041) — the entry
 // point the pre-commit hook calls, and a way to test checks without
 // committing.
@@ -2046,7 +2025,7 @@ func applyVerifyNote(st Store, cfg Config) string {
 	note := ""
 	if len(cfg.Verify) > 0 {
 		note = "\n- Before finishing, run the repo verification commands — all must pass: " +
-			strings.Join(cfg.Verify, "; ")
+			strings.Join(verifyCommands(cfg.Verify), "; ")
 	}
 	// FEAT-012: tell the agent which specs are already possibly stale
 	if g := loadGit(st.Root); g != nil {
@@ -2081,7 +2060,7 @@ func applyOutcome(st Store, cfg Config, id string, runErr error, opts applyOpts,
 		}
 		return fmt.Sprintf("not implemented: agent finished but %s is still %s", id, s.Status()), false
 	}
-	if !opts.NoVerify && len(cfg.Verify) > 0 {
+	if !opts.NoVerify && (len(cfg.Verify) > 0 || cfg.verifyErr != nil) {
 		fmt.Fprintf(out, "\nVerifying %s…\n", id)
 		if verr := runVerify(st.Root, cfg, out, errOut); verr != nil {
 			return "verify failed: " + verr.Error(), false

@@ -50,6 +50,38 @@ the changed behavior. `spec commit` enforces the workflow; findings from
 `spec diff` are advisory. Use `spec diff --patch` or read-only `git diff`
 for detailed patch inspection, and `spec review` for agent review.
 
+## Targeted verification
+
+Use `spec verify` as the final gate. For faster feedback during a change,
+opt in to targeting by mixing plain commands with `command`/`paths` entries
+in `.spec/config.yml`:
+
+```yaml
+verify:
+  - spec validate
+  - command: go test ./internal/parser/...
+    paths: ["internal/parser/**"]
+  - command: go test ./internal/web/...
+    paths: ["internal/web/**", "web/**"]
+```
+
+- `spec verify <id>` uses the spec’s `covers:` paths and patterns. Checks
+  with overlapping patterns run; checks also run when overlap can’t be ruled out.
+- `spec verify --changed` matches staged, unstaged, and untracked non-ignored
+  paths, including deleted paths and both sides of renames. It needs a Git
+  working tree. Use either an ID or `--changed`, not both.
+- Use repository-relative, slash-separated patterns in a nonempty `paths:`
+  list. `*` matches within a component, `?` matches one non-separator
+  character, and a whole `**` component matches zero or more components.
+  Absolute paths and `.` or `..` components are rejected.
+- Plain commands always run, including in targeted mode. No input paths
+  or no mapped match triggers a warning and a full run. Checks run in
+  configured order, and commands still use argv with no implicit shell.
+- A repo `verify:` replaces the global list. No config migration is required.
+  `spec apply` (unless `--no-verify`), `spec commit --verify`, and
+  `spec done --verify` still run the full list. `pre_commit:` and
+  `spec precheck` are unchanged.
+
 ## Commands
 
 | Command | Description |
@@ -104,7 +136,7 @@ for detailed patch inspection, and `spec review` for agent review.
 | `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec`, `spec-ready`, and `patterns` skills — are NOT also installed into every repo; harnesses merge both scopes) |
 | `SPEC_TRACE=1 spec …` | Print every git command spec runs, with its duration, to stderr — for diagnosing slow drift checks or `/system` loads on a given machine |
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
-| `spec verify` | Run configured `verify: [...]` commands (tests, validate, check) |
+| `spec verify [<id> \| --changed]` | Run the full `verify:` list by default, or get targeted feedback for a spec’s coverage or working-tree changes |
 | `spec precheck` | Run configured `pre_commit: [...]` checks standalone — what `spec commit` and the `pre-commit` hook run; keep them cheap (lint, format, typecheck) |
 | `spec build` | Run configured `build: [...]` commands — the canonical "build this repo" entrypoint |
 | `spec clean` | Run configured `clean: [...]` commands to remove generated local state — explicit only, no prompt |

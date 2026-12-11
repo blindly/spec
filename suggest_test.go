@@ -845,7 +845,7 @@ func TestSuggestCleanRevalidatesCache(t *testing.T) {
 			if got := strings.Join(cfg.Clean, ", "); got != tc.want {
 				t.Fatalf("applied clean = %q, want %q; output:\n%s", got, tc.want, &out)
 			}
-			if got := strings.Join(cfg.Verify, ", "); got != "custom verify" {
+			if got := strings.Join(verifyCommands(cfg.Verify), ", "); got != "custom verify" {
 				t.Fatalf("other cached suggestion was not preserved: %q", got)
 			}
 			shown := out.String()

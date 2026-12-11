@@ -10,9 +10,9 @@ verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
 
 ## Summary
 
-`spec build` runs a new `build:` config key — a list of argv commands
-like `verify:` and `pre_commit:` — and is the canonical "how do I build
-this repo" entrypoint.
+`spec build` runs the `build:` list of command strings as plain argv. Like
+`pre_commit:`, it does not support `verify:` path mappings. It is the
+canonical "how do I build this repo" entrypoint.
 
 ## Design
 

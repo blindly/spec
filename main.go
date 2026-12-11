@@ -34,7 +34,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"fact":     func(a []string, o, e io.Writer) error { return cmdFact(o, e, a) },
 	"remind":   func(a []string, o, e io.Writer) error { return cmdRemind(o, e, a) },
 	"check":    func(a []string, o, e io.Writer) error { return cmdCheckArgs(o, e, a) },
-	"verify":   func(a []string, o, e io.Writer) error { return cmdVerify(o, e) },
+	"verify":   cmdVerify,
 	"precheck": func(a []string, o, e io.Writer) error { return cmdPrecheck(o, e) },
 	"build":    func(a []string, o, e io.Writer) error { return cmdBuild(o, e) },
 	"clean": func(a []string, o, e io.Writer) error {

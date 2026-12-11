@@ -79,11 +79,12 @@ var completionTable = map[string]cmdComp{
 		subArgs:  map[string][]string{"done": {"reminder"}, "remove": {"reminder"}},
 		flagArgs: map[string]string{"--every": "reminder-every", "--spec": "spec-id"},
 	},
-	"draft": {subs: []string{"feature"}},
+	"draft":  {subs: []string{"feature"}},
+	"verify": {flags: []string{"--changed"}, args: []string{"spec-id"}},
 	// no completions beyond the command name — listed so the table
 	// provably covers every command
 	"init": {}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
-	"status": {}, "ps": {}, "advise": {flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {flags: []string{"--repo", "--global"}}, "verify": {}, "precheck": {}, "build": {}, "clean": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
+	"status": {}, "ps": {}, "advise": {flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {flags: []string{"--repo", "--global"}}, "precheck": {}, "build": {}, "clean": {}, "deploy": {}, "push": {flags: []string{"--force", "-f"}},
 	"sync":     {flags: []string{"--global", "--all-repos", "--force", "--quiet"}},
 	"migrate":  {flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},

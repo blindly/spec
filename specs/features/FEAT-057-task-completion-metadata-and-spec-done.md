@@ -46,7 +46,7 @@ Addresses: REQ-001, REQ-011, REQ-014
   `## Outcome` section and preserves subsequent sections. It ignores headings
   inside fenced code blocks when locating section boundaries.
 - Without a result, `spec done` preserves the existing outcome content.
-- `--verify` runs the configured `verify:` commands before marking tasks
+- `--verify` runs the full `verify:` list, including path-mapped checks, before marking tasks
   done. If verification fails, no task status or metadata is changed.
 - Completed tasks retain existing presentation semantics: they leave the
   in-flight queue, stay out of `/system`, and remain searchable history.

@@ -511,7 +511,10 @@ func configuredValue(cfg Config, key string) string {
 	case "build":
 		return list(cfg.Build)
 	case "verify":
-		return list(cfg.Verify)
+		if len(cfg.Verify) != 0 {
+			return formatVerifyConfig(cfg.Verify)
+		}
+		return ""
 	case "pre_commit":
 		return list(cfg.PreCommit)
 	case "clean":

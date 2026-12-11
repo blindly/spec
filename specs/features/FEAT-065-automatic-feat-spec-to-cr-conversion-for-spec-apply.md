@@ -70,10 +70,11 @@ A new flat list key is supported in repo or global config:
 pre_apply_skills: [sdd-blueprint-development]
 ```
 
-The key uses the same list syntax as `verify:` and `pre_commit:`. As with
+The key uses a flat list of names, like the string-list syntax of
+`pre_commit:`. It does not support objects like `verify:` does. As with
 other non-union keys, a repo value replaces the global value. Nested hook
-objects and an `enabled` flag are deliberately not introduced: spec's config
-format is flat, and omission is how a repo disables a hook.
+objects and an `enabled` flag are deliberately not introduced here; omit
+a name from the effective list to disable that hook.
 
 ### Skill resolution and hook contract
 

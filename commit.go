@@ -40,9 +40,9 @@ func cmdCommit(out, errOut io.Writer, args []string) error {
 			return fmt.Errorf("pre-commit checks failed — fix, or --no-check to skip")
 		}
 	}
-	if *runVerifyToo && len(cfg.Verify) > 0 {
-		if err := runChecks(st.Root, cfg, cfg.Verify, out, errOut); err != nil {
-			return fmt.Errorf("verify checks failed")
+	if *runVerifyToo {
+		if err := runVerify(st.Root, cfg, out, errOut); err != nil {
+			return fmt.Errorf("verify checks failed: %w", err)
 		}
 	}
 	// A VERSION file opts the repo into stamped releases — refresh it so

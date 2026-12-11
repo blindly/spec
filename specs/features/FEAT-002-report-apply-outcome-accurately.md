@@ -46,8 +46,9 @@ result:
 | timeout | anything else | — | **timed out** |
 | other error | — | — | **failed** with the agent's error |
 
-- Verify runs the `verify:` commands from config (same as `spec verify`)
-  only when the object reached `implemented`. `--no-verify` skips it.
+- Verify runs the full `verify:` list, including path-mapped checks
+  (same as bare `spec verify`), only when the object reached `implemented`.
+  `--no-verify` skips it. Targeted verification (FEAT-098) is not this gate.
 - `apply` never changes object status itself; it only reports.
 - With multiple targets, `apply` continues after a failure, then prints a
   summary line per spec.
