@@ -45,6 +45,17 @@ func assertDiffPaths(t *testing.T, r diffReport, want ...string) {
 	}
 }
 
+func diffReportFileAt(t *testing.T, r diffReport, path string) diffReportFile {
+	t.Helper()
+	for _, f := range r.Files {
+		if f.Path == path {
+			return f
+		}
+	}
+	t.Fatalf("report has no file %q: %+v", path, r.Files)
+	return diffReportFile{}
+}
+
 func assertDiffText(t *testing.T, text string, want ...string) {
 	t.Helper()
 	for _, s := range want {
@@ -117,7 +128,7 @@ func TestSpecDiffClean(t *testing.T) {
 	gitInit(t, st)("initial commit")
 	assertDiffText(t, runDiff(t), "Diff: working tree vs HEAD — 0 file(s)", "No changes.", "Readiness:")
 	raw := runDiff(t, "--json")
-	assertDiffText(t, raw, `"files":[]`, `"spec_updates":[]`, `"uncovered_behavior":[]`, `"reason":"no changes`)
+	assertDiffText(t, raw, `"files":[]`, `"spec_updates":[]`, `"uncovered_behavior":[]`, `"covered_behavior_files":0`, `"covered_behavior_files_with_updated_covering_spec":0`, `"reason":"no changes`)
 	if strings.Contains(raw, `"patch"`) {
 		t.Fatal("patch field present without --patch")
 	}
@@ -283,6 +294,161 @@ func TestSpecDiffCoverageAndReadiness(t *testing.T) {
 	assertDiffText(t, r.Readiness.Reason, "spec/process-only diff")
 }
 
+func TestSpecDiffCorrelatesCoveringSpecUpdates(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "specs/features/FEAT-101.md", diffSpecDoc("FEAT-101", "feature", "draft", "foo.go, multi.go"))
+	writeFile(t, st, "specs/features/FEAT-102.md", diffSpecDoc("FEAT-102", "feature", "accepted", "bar.go, multi.go"))
+	writeFile(t, st, "specs/features/FEAT-103.md", diffSpecDoc("FEAT-103", "feature", "implemented", "stale.go"))
+	writeFile(t, st, "specs/features/FEAT-120.md", diffSpecDoc("FEAT-120", "feature", "draft", "unrelated.go"))
+	writeFile(t, st, "specs/features/FEAT-130.md", diffSpecDoc("FEAT-130", "feature", "implemented", "malformed.go"))
+	writeFile(t, st, "specs/features/FEAT-131.md", diffSpecDoc("FEAT-131", "feature", "implemented", "missingstatus.go"))
+	writeFile(t, st, "specs/tasks/FEAT-132.md", diffSpecDoc("FEAT-132", "feature", "implemented", "wrongdir.go"))
+	writeFile(t, st, "specs/tasks/TASK-101.md", diffSpecDoc("TASK-101", "task", "accepted", "foo.go, task-only.go"))
+	commit("coverage metadata")
+
+	writeFile(t, st, "foo.go", "foo v1\n")
+	writeFile(t, st, "stale.go", "stale v1\n")
+	writeFile(t, st, "specs/features/FEAT-120.md", diffSpecDoc("FEAT-120", "feature", "implemented", "unrelated.go"))
+	unrelatedOnly := readDiffReport(t)
+	for _, path := range []string{"foo.go", "stale.go"} {
+		f := diffReportFileAt(t, unrelatedOnly, path)
+		if len(f.UpdatedCoveringSpecs) != 0 || f.GoverningSpecUpdated {
+			t.Fatalf("unrelated spec update correlated with %s: %+v", path, f)
+		}
+	}
+	if !unrelatedOnly.Readiness.ProjectOrFeatureSpecUpdated || unrelatedOnly.Readiness.CoveredBehaviorFiles != 2 || unrelatedOnly.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec != 0 {
+		t.Fatalf("unexpected unrelated-update readiness: %+v", unrelatedOnly.Readiness)
+	}
+	assertDiffText(t, unrelatedOnly.Readiness.Reason, "governing-spec correlation: 0/2 covered behavior files")
+
+	writeFile(t, st, "bar.go", "bar v1\n")
+	writeFile(t, st, "multi.go", "multi v1\n")
+	writeFile(t, st, "task-only.go", "task only\n")
+	writeFile(t, st, "uncovered.go", "uncovered\n")
+	writeFile(t, st, "malformed.go", "malformed coverage\n")
+	writeFile(t, st, "missingstatus.go", "missing status coverage\n")
+	writeFile(t, st, "wrongdir.go", "wrong directory coverage\n")
+	writeFile(t, st, "specs/features/FEAT-101.md", diffSpecDoc("FEAT-101", "feature", "implemented", "foo.go, multi.go"))
+	writeFile(t, st, "specs/features/FEAT-102.md", diffSpecDoc("FEAT-102", "feature", "implemented", "bar.go, multi.go"))
+	writeFile(t, st, "specs/features/FEAT-130.md", "---\ntype: feature\nstatus: implemented\ncovers: [malformed.go]\n---\n# Missing id\n")
+	writeFile(t, st, "specs/features/FEAT-131.md", "---\nid: FEAT-131\ntype: feature\ncovers: [missingstatus.go]\n---\n# Missing status\n")
+	writeFile(t, st, "specs/tasks/FEAT-132.md", diffSpecDoc("FEAT-132", "feature", "accepted", "wrongdir.go"))
+	writeFile(t, st, "specs/tasks/TASK-101.md", diffSpecDoc("TASK-101", "task", "implemented", "foo.go, task-only.go"))
+
+	r := readDiffReport(t)
+	assertCorrelation := func(path string, want []string) {
+		t.Helper()
+		f := diffReportFileAt(t, r, path)
+		if !reflect.DeepEqual(f.UpdatedCoveringSpecs, want) || f.GoverningSpecUpdated != (len(want) > 0) {
+			t.Errorf("%s correlation = %q/%v; want %q/%v", path, f.UpdatedCoveringSpecs, f.GoverningSpecUpdated, want, len(want) > 0)
+		}
+	}
+	assertCorrelation("foo.go", []string{"FEAT-101"})
+	assertCorrelation("bar.go", []string{"FEAT-102"})
+	assertCorrelation("multi.go", []string{"FEAT-101", "FEAT-102"})
+	assertCorrelation("stale.go", []string{})
+	assertCorrelation("malformed.go", []string{})
+	assertCorrelation("missingstatus.go", []string{})
+	assertCorrelation("wrongdir.go", []string{})
+	assertCorrelation("task-only.go", []string{})
+	assertCorrelation("uncovered.go", []string{})
+	if f := diffReportFileAt(t, r, "foo.go"); !reflect.DeepEqual(f.ExecutionSpecs, []string{"TASK-101"}) {
+		t.Fatalf("foo execution coverage missing: %+v", f)
+	}
+	if f := diffReportFileAt(t, r, "task-only.go"); len(f.CoveringSpecs) != 0 || !reflect.DeepEqual(r.UncoveredBehavior, []string{"task-only.go", "uncovered.go"}) {
+		t.Fatalf("task-only/uncovered classification changed: file %+v uncovered %q", f, r.UncoveredBehavior)
+	}
+	for _, path := range []string{"specs/features/FEAT-101.md", "specs/tasks/TASK-101.md"} {
+		f := diffReportFileAt(t, r, path)
+		if len(f.UpdatedCoveringSpecs) != 0 || f.GoverningSpecUpdated {
+			t.Fatalf("non-behavior entry has correlation: %+v", f)
+		}
+	}
+	if r.Readiness.CoveredBehaviorFiles != 7 || r.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec != 3 {
+		t.Fatalf("wrong aggregate correlation: %+v", r.Readiness)
+	}
+	assertDiffText(t, r.Readiness.Reason, "project/feature spec update present", "governing-spec correlation: 3/7 covered behavior files", "advisory", "spec commit enforces")
+
+	text := runDiff(t)
+	assertDiffText(t, text,
+		"foo.go — FEAT-101 (execution: TASK-101) (updated: FEAT-101)",
+		"multi.go — FEAT-101, FEAT-102 (updated: FEAT-101, FEAT-102)",
+		"stale.go — FEAT-103 (no covering spec update)",
+		"malformed.go — FEAT-130 (no covering spec update)",
+		"missingstatus.go — FEAT-131 (no covering spec update)",
+		"wrongdir.go — FEAT-132 (no covering spec update)",
+		"governing-spec correlation: 3/7 covered behavior files")
+	raw := runDiff(t, "--json")
+	assertDiffText(t, raw, `"updated_covering_specs":[]`, `"governing_spec_updated":false`, `"covered_behavior_files":7`, `"covered_behavior_files_with_updated_covering_spec":3`)
+}
+
+func TestSpecDiffCorrelationAdditionRenameDeletionStagedAndBase(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	writeFile(t, st, "renamed.go", "renamed behavior\n")
+	writeFile(t, st, "deleted.go", "deleted coverage behavior\n")
+	writeFile(t, st, "renmalformed.go", "rename malformed behavior\n")
+	writeFile(t, st, "specs/features/FEAT-140-old.md", diffSpecDoc("FEAT-140", "feature", "implemented", "renamed.go"))
+	writeFile(t, st, "specs/features/FEAT-180-old.md", diffSpecDoc("FEAT-180", "feature", "implemented", "renmalformed.go"))
+	writeFile(t, st, "specs/features/FEAT-150.md", diffSpecDoc("FEAT-150", "feature", "implemented", "deleted.go"))
+	commit("initial coverage")
+
+	writeFile(t, st, "renamed.go", "renamed behavior v2\n")
+	writeFile(t, st, "deleted.go", "deleted coverage behavior v2\n")
+	writeFile(t, st, "renmalformed.go", "rename malformed behavior v2\n")
+	writeFile(t, st, "added.go", "addition behavior\n")
+	writeFile(t, st, "specs/features/FEAT-160.md", diffSpecDoc("FEAT-160", "feature", "draft", "added.go"))
+	git(t, st, "mv", "specs/features/FEAT-140-old.md", "specs/features/FEAT-140-new.md")
+	git(t, st, "mv", "specs/features/FEAT-180-old.md", "specs/features/FEAT-180-new.md")
+	writeFile(t, st, "specs/features/FEAT-180-new.md", "---\nid: FEAT-180\ntype: feature\ncovers: [renmalformed.go]\n---\n# Missing status\n")
+	if err := os.Remove(filepath.Join(st.Root, "specs/features/FEAT-150.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	r := readDiffReport(t)
+	assert := func(path string, want []string) {
+		t.Helper()
+		f := diffReportFileAt(t, r, path)
+		if !reflect.DeepEqual(f.UpdatedCoveringSpecs, want) || f.GoverningSpecUpdated != (len(want) > 0) {
+			t.Errorf("%s correlation = %q/%v; want %q", path, f.UpdatedCoveringSpecs, f.GoverningSpecUpdated, want)
+		}
+	}
+	assert("added.go", []string{"FEAT-160"})
+	assert("renamed.go", []string{"FEAT-140"})
+	assert("renmalformed.go", []string{})
+	assert("deleted.go", []string{})
+	if f := diffReportFileAt(t, r, "deleted.go"); len(f.CoveringSpecs) != 0 {
+		t.Fatalf("deleted spec still contributes current coverage: %+v", f)
+	}
+	if !r.Readiness.ProjectOrFeatureSpecUpdated {
+		t.Fatal("deleted/renamed/added spec updates should preserve the legacy presence signal")
+	}
+
+	writeFile(t, st, "staged.go", "staged behavior\n")
+	writeFile(t, st, "specs/features/FEAT-170.md", diffSpecDoc("FEAT-170", "feature", "draft", "staged.go"))
+	git(t, st, "add", "staged.go", "specs/features/FEAT-170.md")
+	staged := readDiffReport(t, "--staged")
+	if f := diffReportFileAt(t, staged, "staged.go"); !reflect.DeepEqual(f.UpdatedCoveringSpecs, []string{"FEAT-170"}) || staged.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec != 1 {
+		t.Fatalf("staged correlation mismatch: file %+v readiness %+v", f, staged.Readiness)
+	}
+
+	git(t, st, "add", "-A")
+	git(t, st, "commit", "-q", "-m", "correlated changes")
+	base := readDiffReport(t, "--base", "HEAD^")
+	for path, want := range map[string][]string{
+		"added.go":   {"FEAT-160"},
+		"renamed.go": {"FEAT-140"},
+		"staged.go":  {"FEAT-170"},
+		"deleted.go": {},
+	} {
+		f := diffReportFileAt(t, base, path)
+		if !reflect.DeepEqual(f.UpdatedCoveringSpecs, want) {
+			t.Errorf("base %s correlation = %q; want %q", path, f.UpdatedCoveringSpecs, want)
+		}
+	}
+}
+
 func TestSpecDiffSelectedSideSpecMetadataAndRenamePaths(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows file names cannot contain control characters")
@@ -310,7 +476,7 @@ func TestSpecDiffSelectedSideSpecMetadataAndRenamePaths(t *testing.T) {
 	if !reflect.DeepEqual(r.UncoveredBehavior, []string{new}) || !r.Readiness.ProjectOrFeatureSpecUpdated {
 		t.Fatalf("misclassified rename sides: %+v", r)
 	}
-	want := []diffSpecUpdateInfo{{old, "FEAT-001", "feature", "implemented"}, {del, "FEAT-002", "feature", "deprecated"}, {upd, "FEAT-003", "feature", "implemented"}}
+	want := []diffSpecUpdateInfo{{Path: old, ID: "FEAT-001", Type: "feature", Status: "implemented"}, {Path: del, ID: "FEAT-002", Type: "feature", Status: "deprecated"}, {Path: upd, ID: "FEAT-003", Type: "feature", Status: "implemented"}}
 	if !reflect.DeepEqual(r.SpecUpdates, want) {
 		t.Fatalf("spec updates = %+v; want %+v", r.SpecUpdates, want)
 	}
@@ -527,7 +693,7 @@ func TestSpecDiffHelpAndCompletion(t *testing.T) {
 		if code := run(args, &out, io.Discard); code != 0 {
 			t.Fatalf("%v: failure %d", args, code)
 		}
-		assertDiffText(t, out.String(), "spec diff [--staged|--base <ref>] [--patch] [--json]", "pre-commit orientation", "Read-only git diff")
+		assertDiffText(t, out.String(), "spec diff [--staged|--base <ref>] [--patch] [--json]", "pre-commit orientation", "which covering specs changed", "unrelated spec update", "Read-only git diff")
 	}
 	assertDiffText(t, bashCompletion(), `diff) f="--staged --base --patch --json"`)
 	assertDiffText(t, zshCompletion(), "diff) compadd -- --staged --base --patch --json")

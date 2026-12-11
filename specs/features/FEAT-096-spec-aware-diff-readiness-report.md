@@ -88,6 +88,12 @@ Addresses: REQ-014
   it does not prove that the update governs the changed files or satisfies
   the commit gate. Conversely, uncovered files and missing updates are
   advisory findings, not failure exit statuses.
+- For each covered behavior file, correlate its governing coverage with the
+  project/feature specs changed in the same selected diff (FEAT-097). Human
+  and JSON output distinguish files with and without an updated covering
+  spec, and readiness includes an aggregate count. Correlation refines the
+  mechanical presence signal but remains advisory and does not change exit
+  status or the meaning of the original presence boolean.
 - Default human output is compact and deterministic: source, file count
   and summary statistics when available, covered behavior and spec IDs,
   execution-only coverage, uncovered behavior, spec updates, workflow
@@ -148,6 +154,13 @@ from the inventory; resolve metadata from an available selected-side
 version where possible. The signal remains advisory even when a spec is
 deleted.
 
+After classification, intersect each behavior file's governing coverage with
+the structurally valid current-side project/feature IDs in `spec_updates`
+(FEAT-097). Report the intersection per file as `updated_covering_specs` and
+aggregate how many covered behavior files have a non-empty intersection. The
+legacy presence signal remains independent: an unrelated project/feature
+update can make it true without satisfying per-file correlation.
+
 ### Human output
 
 Keep the information order stable; empty sections may be omitted except
@@ -157,8 +170,8 @@ for the source header and readiness line. For example:
 Diff: working tree vs HEAD — 5 file(s) (+120 -18)
 
 Covered behavior:
-  commit.go — FEAT-037
-  review.go — FEAT-037, FEAT-086
+  commit.go — FEAT-037 (updated: FEAT-037)
+  review.go — FEAT-037, FEAT-086 (no covering spec update)
 
 Execution coverage only:
   commit_test.go — TASK-020
@@ -173,7 +186,7 @@ Spec updates:
 Spec workflow:
   .spec/config.yml
 
-Readiness: behavior files changed; project/feature spec update present (advisory; spec commit enforces the workflow)
+Readiness: behavior files changed; project/feature spec update present; governing-spec correlation: 1/2 covered behavior files (advisory; spec commit enforces the workflow)
 ```
 
 An empty selected diff explicitly says there are no changes. A diff with
@@ -187,8 +200,9 @@ Emit one object, including for an empty diff, with at least:
 - `source` (`working_tree`, `staged`, or `base`), `base` (the requested
   ref or an empty string), and `staged` (boolean);
 - `files`, with each `path`, its `classification` (`behavior`,
-  `spec_update`, or `spec_workflow`), and `covering_specs` and
-  `execution_specs` ID arrays;
+  `spec_update`, or `spec_workflow`), `covering_specs` and
+  `execution_specs` ID arrays, the sorted `updated_covering_specs`
+  correlation array, and the boolean `governing_spec_updated`;
 - `spec_updates`, with paths and resolved `id`, `type`, and `status` when
   available;
 - `uncovered_behavior`, including task-only paths;
@@ -196,7 +210,10 @@ Emit one object, including for an empty diff, with at least:
   `spec_update`, and `spec_workflow` paths, plus line `additions`, line
   `deletions`, and `binary` diff entries;
 - `readiness` booleans `behavior_changed` and
-  `project_or_feature_spec_updated`, plus a human-readable `reason`;
+  `project_or_feature_spec_updated`, integer counts
+  `covered_behavior_files` and
+  `covered_behavior_files_with_updated_covering_spec`, plus a human-readable
+  `reason`;
 - `patch` as a string only when requested (empty when there are no changes).
 
 Counts are based on the deduplicated inventory. Arrays and IDs have
@@ -234,6 +251,10 @@ field names and meanings remain stable.
 - [x] Readiness distinguishes spec/process-only diffs, behavior diffs with
       a project/feature update, and behavior diffs without one. It is
       advisory and identifies `spec commit` as the enforcement point.
+- [x] Covered behavior files report which covering project/feature specs
+      changed in the same diff; human output distinguishes both correlation
+      outcomes, readiness aggregates the correlation count, and unrelated
+      spec updates do not satisfy per-file correlation (FEAT-097).
 - [x] Findings, including uncovered files and missing updates, do not
       cause a nonzero exit status.
 - [x] Patch text appears only when requested, includes untracked text in

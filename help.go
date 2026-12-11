@@ -442,8 +442,11 @@ var commandDocs = []commandDoc{
                                        post-apply review, not explicit --review or drift detection`},
 	{"diff", `  spec diff [--staged|--base <ref>] [--patch] [--json]
                                        Read-only, offline pre-commit orientation. Reports explicit
-                                       governing and task coverage, spec/workflow updates, and
-                                       advisory readiness; spec commit enforces the workflow.
+                                       governing and task coverage, which covering specs changed
+                                       for each covered file, spec/workflow updates, and advisory
+                                       readiness/correlation counts; spec commit enforces the
+                                       workflow. An unrelated spec update does not satisfy
+                                       per-file correlation.
                                        Default: net working tree vs HEAD, including untracked files
                                        except ignored paths. --staged: index vs HEAD.
                                        --base <ref>: committed changes in <ref>...HEAD only.

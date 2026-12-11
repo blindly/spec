@@ -47,6 +47,21 @@ func TestSpecSkillTeachesCommitAndReviewArtifactWorkflow(t *testing.T) {
 	}
 }
 
+func TestSpecSkillTeachesDiffCorrelation(t *testing.T) {
+	payload := strings.ToLower(strings.Join(strings.Fields(specSkillPayload()), " "))
+	for _, want := range []string{
+		"before `spec commit`, run `spec diff`",
+		"which covering specs changed for each covered file",
+		"an unrelated spec update can satisfy the broad presence signal",
+		"without satisfying per-file correlation",
+		"the report is advisory and `spec commit` enforces the workflow",
+	} {
+		if !strings.Contains(payload, want) {
+			t.Errorf("embedded spec skill missing diff correlation guidance %q", want)
+		}
+	}
+}
+
 func TestSpecSkillTeachesReminderUsage(t *testing.T) {
 	payload := strings.ToLower(strings.Join(strings.Fields(specSkillPayload()), " "))
 	for _, want := range []string{

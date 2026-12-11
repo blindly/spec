@@ -105,12 +105,15 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    source, target, and remote when the command is parseable.
    Before `spec commit`, run `spec diff` for read-only, offline orientation.
    It reports governing `covers:` matches, task-only and uncovered paths,
-   and whether a project or feature spec changed. Check that the update
-   actually governs the changed behavior; the report is advisory and
-   `spec commit` enforces the workflow. Use `--staged` for the index,
-   `--base <ref>` for committed changes in `<ref>...HEAD`, `--json` for
-   automation, and `--patch` or read-only `git diff` for detailed inspection.
-   Use an exemption or spec-neutral subject only for spec-neutral work.
+   whether a project or feature spec changed, and which covering specs
+   changed for each covered file. An unrelated spec update can satisfy the
+   broad presence signal without satisfying per-file correlation. Check
+   that the update actually governs the changed behavior; the report is
+   advisory and `spec commit` enforces the workflow. Use `--staged` for the
+   index, `--base <ref>` for committed changes in `<ref>...HEAD`, `--json`
+   for automation, and `--patch` or read-only `git diff` for detailed
+   inspection. Use an exemption or spec-neutral subject only for
+   spec-neutral work.
    In a spec-managed repo, never mutate repository state with raw git
    commands: do not run `git add`, `git commit`, or `git push`.
    `spec commit` and `spec push` are the supported mutation interfaces because

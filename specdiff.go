@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 )
 
@@ -26,10 +27,12 @@ type diffReport struct {
 }
 
 type diffReportFile struct {
-	Path           string   `json:"path"`
-	Classification string   `json:"classification"`
-	CoveringSpecs  []string `json:"covering_specs"`
-	ExecutionSpecs []string `json:"execution_specs"`
+	Path                 string   `json:"path"`
+	Classification       string   `json:"classification"`
+	CoveringSpecs        []string `json:"covering_specs"`
+	ExecutionSpecs       []string `json:"execution_specs"`
+	UpdatedCoveringSpecs []string `json:"updated_covering_specs"`
+	GoverningSpecUpdated bool     `json:"governing_spec_updated"`
 }
 
 type diffSpecUpdateInfo struct {
@@ -37,6 +40,7 @@ type diffSpecUpdateInfo struct {
 	ID     string `json:"id,omitempty"`
 	Type   string `json:"type,omitempty"`
 	Status string `json:"status,omitempty"`
+	old    bool
 }
 
 type diffSummaryCounts struct {
@@ -52,9 +56,11 @@ type diffSummaryCounts struct {
 }
 
 type diffReadiness struct {
-	BehaviorChanged             bool   `json:"behavior_changed"`
-	ProjectOrFeatureSpecUpdated bool   `json:"project_or_feature_spec_updated"`
-	Reason                      string `json:"reason"`
+	BehaviorChanged                             bool   `json:"behavior_changed"`
+	ProjectOrFeatureSpecUpdated                 bool   `json:"project_or_feature_spec_updated"`
+	CoveredBehaviorFiles                        int    `json:"covered_behavior_files"`
+	CoveredBehaviorFilesWithUpdatedCoveringSpec int    `json:"covered_behavior_files_with_updated_covering_spec"`
+	Reason                                      string `json:"reason"`
 }
 
 func cmdDiff(out io.Writer, args []string) error {
@@ -124,7 +130,7 @@ func buildDiffReport(st Store, sel diffSelection, changes selectedGitDiff) (diff
 	var specs []Spec
 	loaded := false
 	for _, p := range changes.paths {
-		f := diffReportFile{Path: p.path, CoveringSpecs: []string{}, ExecutionSpecs: []string{}}
+		f := diffReportFile{Path: p.path, CoveringSpecs: []string{}, ExecutionSpecs: []string{}, UpdatedCoveringSpecs: []string{}}
 		switch {
 		case strings.HasPrefix(p.path, specDir+"/"):
 			f.Classification = diffSpecUpdate
@@ -171,16 +177,44 @@ func buildDiffReport(st Store, sel diffSelection, changes selectedGitDiff) (diff
 		}
 		r.Files = append(r.Files, f)
 	}
+	cfg := loadConfig(st.Root)
+	updatedGoverning := map[string]bool{}
+	for _, u := range r.SpecUpdates {
+		if !u.old && validGoverningDiffSpecUpdate(u, cfg) {
+			updatedGoverning[u.ID] = true
+		}
+	}
+	for i := range r.Files {
+		f := &r.Files[i]
+		if f.Classification != diffBehavior {
+			continue
+		}
+		if len(f.CoveringSpecs) == 0 {
+			continue
+		}
+		r.Readiness.CoveredBehaviorFiles++
+		for _, id := range f.CoveringSpecs {
+			if updatedGoverning[id] {
+				f.UpdatedCoveringSpecs = append(f.UpdatedCoveringSpecs, id)
+			}
+		}
+		f.GoverningSpecUpdated = len(f.UpdatedCoveringSpecs) > 0
+		if f.GoverningSpecUpdated {
+			r.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec++
+		}
+	}
+
 	r.Readiness.BehaviorChanged = r.Summary.Behavior > 0
+	correlation := fmt.Sprintf("governing-spec correlation: %d/%d covered behavior files", r.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec, r.Readiness.CoveredBehaviorFiles)
 	switch {
 	case r.Summary.Total == 0:
-		r.Readiness.Reason = "no changes (advisory; spec commit enforces the workflow)"
+		r.Readiness.Reason = "no changes; " + correlation + " (advisory; spec commit enforces the workflow)"
 	case !r.Readiness.BehaviorChanged:
-		r.Readiness.Reason = "spec/process-only diff (advisory; spec commit enforces the workflow)"
+		r.Readiness.Reason = "spec/process-only diff; " + correlation + " (advisory; spec commit enforces the workflow)"
 	case r.Readiness.ProjectOrFeatureSpecUpdated:
-		r.Readiness.Reason = "behavior files changed; project/feature spec update present (advisory only; spec commit enforces the workflow)"
+		r.Readiness.Reason = "behavior files changed; project/feature spec update present; " + correlation + " (advisory only; spec commit enforces the workflow)"
 	default:
-		r.Readiness.Reason = "behavior files changed; no project/feature spec update (advisory; spec commit needs the governing spec update or an appropriate spec-neutral attestation or exemption)"
+		r.Readiness.Reason = "behavior files changed; no project/feature spec update; " + correlation + " (advisory; spec commit needs the governing spec update or an appropriate spec-neutral attestation or exemption)"
 	}
 	return r, nil
 }
@@ -195,8 +229,30 @@ func appendID(ids []string, id string) []string {
 	return ids
 }
 
+// validGoverningDiffSpecUpdate is stricter than resolveDiffSpec: display may
+// use partial metadata, but correlation needs a structurally valid current
+// side. A missing/invalid status or a type/directory mismatch is malformed
+// metadata and cannot satisfy governing correlation.
+func validGoverningDiffSpecUpdate(u diffSpecUpdateInfo, cfg Config) bool {
+	if u.ID == "" || !governingSpecType(u.Type) || u.Status == "" || !cfg.validStatusFor(u.Type, u.Status) {
+		return false
+	}
+	parts := strings.Split(filepath.ToSlash(u.Path), "/")
+	if len(parts) < 3 || parts[0] != specDir {
+		return false
+	}
+	parts = parts[1:]
+	if parts[0] == archiveDirName {
+		if len(parts) < 3 {
+			return false
+		}
+		parts = parts[1:]
+	}
+	return parts[0] == typeDir(u.Type)
+}
+
 func resolveDiffSpec(g diffGit, sel diffSelection, p diffPath) (diffSpecUpdateInfo, error) {
-	u := diffSpecUpdateInfo{Path: p.path}
+	u := diffSpecUpdateInfo{Path: p.path, old: p.old}
 	if !strings.HasSuffix(p.path, ".md") {
 		return u, nil
 	}
@@ -252,6 +308,11 @@ func (r diffReport) writeHuman(out io.Writer, sel diffSelection, hasHead bool) e
 				line := name + " — " + strings.Join(f.CoveringSpecs, ", ")
 				if len(f.ExecutionSpecs) > 0 {
 					line += " (execution: " + strings.Join(f.ExecutionSpecs, ", ") + ")"
+				}
+				if len(f.UpdatedCoveringSpecs) > 0 {
+					line += " (updated: " + strings.Join(f.UpdatedCoveringSpecs, ", ") + ")"
+				} else {
+					line += " (no covering spec update)"
 				}
 				covered = append(covered, line)
 			} else if len(f.ExecutionSpecs) > 0 {
