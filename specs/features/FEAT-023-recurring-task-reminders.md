@@ -1,5 +1,5 @@
 ---
-covers: [reminders.go, reminders_test.go, commands.go, agent.go, facts.go, main.go, skills/spec/SKILL.md, README.md]
+covers: [reminders.go, reminders_test.go, commands.go, agent.go, facts.go, main.go, skills/spec/SKILL.md, spec_test.go, README.md]
 created: 2026-11-05
 id: FEAT-023
 status: implemented
@@ -64,5 +64,9 @@ Addresses: REQ-015
   never-done and future `last_done`
 - [x] `spec status` and `spec check` surface due reminders
 - [x] Due reminders appear in agent prompts via `repoContext`
+- [x] The bundled spec skill teaches reminder usage end to end: inspection,
+  add/done/remove, optional spec links, elapsed-day versus calendar-period
+  cadences, surfacing in status/check/advise/agent context, and the need to
+  act on or escalate due obligations
 - [x] A `spec:` field referencing an unknown spec id warns in
   `spec check`

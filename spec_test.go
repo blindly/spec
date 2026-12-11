@@ -47,6 +47,29 @@ func TestSpecSkillTeachesCommitAndReviewArtifactWorkflow(t *testing.T) {
 	}
 }
 
+func TestSpecSkillTeachesReminderUsage(t *testing.T) {
+	payload := strings.ToLower(strings.Join(strings.Fields(specSkillPayload()), " "))
+	for _, want := range []string{
+		"recurring obligations live in `.spec/reminders.yml`",
+		"committed shared state",
+		"inspect them with `spec remind` or `spec remind list`",
+		"entries show due, cadence, last-done date, and any linked spec",
+		"new entries start due",
+		"`spec remind add <title>",
+		"linking the mandating spec",
+		"elapsed-day cadences",
+		"calendar periods",
+		"mark it `spec remind done <id>`",
+		"`spec remind remove <id>`",
+		"reminder mutations are repo changes to include in the normal `spec commit`",
+		"never ignore it",
+	} {
+		if !strings.Contains(payload, want) {
+			t.Errorf("embedded spec skill missing reminder guidance %q", want)
+		}
+	}
+}
+
 func TestConfigKeysListing(t *testing.T) {
 	st := setupRepo(t)
 	var out bytes.Buffer

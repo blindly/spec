@@ -171,13 +171,20 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 - Never invent definite values (domain, phone, company name) — use
   `{fact:key}`; add missing facts with `spec fact set key value`.
 - `spec trace` shows REQ→feature coverage.
-- Recurring obligations live in `.spec/reminders.yml`, not in spec
-  statuses (a recurring task never finishes — it resets). When a spec
-  mandates periodic work, register it:
+- Recurring obligations live in `.spec/reminders.yml` — committed shared
+  state, not spec statuses (a recurring task never finishes — it resets).
+  Inspect them with `spec remind` or `spec remind list`; entries show DUE,
+  cadence, last-done date, and any linked spec. New entries start due.
+  When a spec mandates periodic work, register it with
   `spec remind add <title> --every <7d|30d|weekly|monthly|quarterly|yearly>
-  [--spec <id>]`; mark it `spec remind done <id>` after doing it. Due
-  reminders in your context are real repo obligations — do the task or
-  flag it to the user, don't ignore it.
+  [--spec <id>]`, linking the mandating spec when applicable. Day forms
+  such as `7d`/`30d` are elapsed-day cadences; `weekly`, `monthly`,
+  `quarterly`, and `yearly` are calendar periods. After doing the work,
+  mark it `spec remind done <id>`; remove obsolete entries with
+  `spec remind remove <id>`. Reminder mutations are repo changes to include
+  in the normal `spec commit`. `spec status`, `spec check`, `spec advise`,
+  and agent context surface due reminders. Due reminders are real repo
+  obligations — do the task or flag it to the user, never ignore it.
 - `spec apply <id>` runs the configured agent on an accepted/proposed project,
   feature, or task. With no ids it targets accepted projects, features, and
   tasks and asks first (`--yes` to skip, required when non-interactive).
