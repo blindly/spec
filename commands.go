@@ -1725,41 +1725,6 @@ func findCycle(specs []Spec) []string {
 	return nil
 }
 
-func cmdGraph(out, errOut io.Writer, mermaid bool) error {
-	st, err := mustStore()
-	if err != nil {
-		return err
-	}
-	specs := st.Specs()
-	edges := [][2]string{}
-	for _, s := range specs {
-		for _, dep := range s.Field("depends_on") {
-			edges = append(edges, [2]string{s.ID(), dep})
-		}
-	}
-	if c := findCycle(specs); c != nil {
-		fmt.Fprintln(errOut, "warning: dependency cycle:", strings.Join(c, " -> "))
-	}
-	if mermaid {
-		fmt.Fprintln(out, "graph TD")
-		for _, s := range specs {
-			fmt.Fprintf(out, "  %s[\"%s: %s\"]\n", strings.ReplaceAll(s.ID(), "-", "_"), s.ID(), s.Title())
-		}
-		for _, e := range edges {
-			fmt.Fprintf(out, "  %s --> %s\n", strings.ReplaceAll(e[0], "-", "_"), strings.ReplaceAll(e[1], "-", "_"))
-		}
-		return nil
-	}
-	if len(edges) == 0 {
-		fmt.Fprintln(out, "No dependencies declared (use `depends_on` frontmatter).")
-		return nil
-	}
-	for _, e := range edges {
-		fmt.Fprintf(out, "%s --> %s\n", e[0], e[1])
-	}
-	return nil
-}
-
 func cmdTrace(out, errOut io.Writer) error {
 	st, err := mustStore()
 	if err != nil {

@@ -356,7 +356,10 @@ var commandDocs = []commandDoc{
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},
 	{"roadmap", `  spec roadmap [--inventory] [file.md] Show active work as ready or blocked; refined ideas ready to promote`},
-	{"graph", `  spec graph [--mermaid]             Dependency graph`},
+	{"graph", `  spec graph [--format text|mermaid|dot|json] [--edges KIND]... [--impact FILE|ID]
+                                     Spec relationship graph: depends_on (default), covers,
+                                     requirements, and facts, derived from specs.
+                                     --impact reports the specs a file or id affects.`},
 	{"trace", `  spec trace                         Requirements traceability`},
 	{"draft", `  spec draft feature <title>         Generate feature draft (LLM agent if configured)`},
 	{"view", `  spec view [--cmd CMD] <id>...       Print specs (or use an external viewer)`},

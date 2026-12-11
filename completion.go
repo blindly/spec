@@ -45,7 +45,7 @@ var completionTable = map[string]cmdComp{
 	"import":   {args: []string{"file"}},
 	"export":   {args: []string{"file"}},
 	"roadmap":  {flags: []string{"--inventory"}, args: []string{"file"}},
-	"graph":    {flags: []string{"--mermaid"}},
+	"graph":    {flags: []string{"--format", "--mermaid", "--edges", "--impact"}},
 	"web":      {flags: []string{"--port", "--host"}},
 	"view": {flags: []string{"--cmd"}, flagArgs: map[string]string{"--cmd": "shell-cmd"},
 		args: []string{"spec-id"}},

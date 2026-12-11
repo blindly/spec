@@ -106,7 +106,7 @@ verify:
 | `spec export [file.json]` | Export metadata as JSON |
 | `spec roadmap [--inventory] [file.md]` | Show active work as ready to advance or blocked by unsatisfied direct dependencies; refined ideas appear as ready to promote. `--inventory` writes the legacy status-grouped inventory |
 | `spec advise [--agent\|--no-agent] [--all] [--json]` | Read-only orientation: builds a cheap deterministic snapshot, recommends one next action with evidence and an exact command, shows implementation/maintenance/triage lanes with `--all`, and optionally asks the configured agent to interpret the bounded snapshot. Never runs hooks, `verify:`, tests, or the recommended command |
-| `spec graph [--mermaid]` | Dependency graph from `depends_on` frontmatter |
+| `spec graph [--format text\|mermaid\|dot\|json] [--edges KIND]... [--impact FILE\|ID]` | Spec relationship graph. `--edges` selects derived edges: `deps` (default, `depends_on`), `covers`, `reqs` (feature → project by REQ), `facts` (`{fact:key}` uses), or `all`. `--impact` reports specs a file or id affects, following dependents transitively. Nothing is stored; the graph is rebuilt from existing frontmatter and prose |
 | `spec trace` | Requirements traceability matrix (REQ → features) |
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
 | `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. Before feature implementation, it can add expected paths to `covers:`. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and prints the separate promotion command; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |

@@ -206,11 +206,22 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"graph": func(a []string, o, e io.Writer) error {
 		fs := flag.NewFlagSet("graph", flag.ContinueOnError)
 		fs.SetOutput(e)
-		mermaid := fs.Bool("mermaid", false, "emit mermaid diagram")
+		format := fs.String("format", "text", "output format: text, mermaid, dot, json")
+		mermaid := fs.Bool("mermaid", false, "emit a mermaid diagram (alias for --format mermaid)")
+		var kinds multiFlag
+		fs.Var(&kinds, "edges", "edge kinds: deps, covers, reqs, facts, all (repeatable)")
+		impact := fs.String("impact", "", "report specs impacted by a file path or spec id")
 		if err := fs.Parse(a); err != nil {
 			return err
 		}
-		return cmdGraph(o, e, *mermaid)
+		if fs.NArg() > 0 {
+			return fmt.Errorf("usage: spec graph [--format text|mermaid|dot|json] [--edges KIND]... [--impact FILE|ID]")
+		}
+		opts := graphOpts{Format: *format, Kinds: kinds, Impact: *impact}
+		if *mermaid {
+			opts.Format = "mermaid"
+		}
+		return cmdGraphOpts(o, e, opts)
 	},
 	"web": func(a []string, o, e io.Writer) error {
 		fs := flag.NewFlagSet("web", flag.ContinueOnError)
