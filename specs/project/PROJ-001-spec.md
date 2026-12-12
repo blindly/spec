@@ -198,6 +198,12 @@ and implement specs. A local web UI provides browsing and editing.
   history surfaced by `spec apply log` and per-spec last-run markers in
   `spec ps`; it is best-effort, never alters an apply outcome, and does not
   resume interrupted work.
+- REQ-033: `spec help new` teaches spec-writing craft beyond command
+  mechanics — problem vs requirements vs design vs acceptance, verifiable
+  acceptance criteria, scope choice, and the distinction between `Addresses:`
+  (REQ traceability) and `covers:` (drift coverage) — and points to a
+  `spec help writing` topic guide for examples and the draft→accepted→
+  implemented lifecycle.
 
 ## Architecture
 

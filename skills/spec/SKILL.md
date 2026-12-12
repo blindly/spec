@@ -47,7 +47,10 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 3. **New behavior** → `spec new feature <title>` (or `spec draft feature
    <title>` for an LLM/heuristic draft) — specs are mandatory: no behavior
    change ships without a spec describing it. Set status
-   `proposed`/`accepted` per repo convention. Use `spec new task [--kind
+   `proposed`/`accepted` per repo convention. For writing craft (separating
+   problem/requirements/design/acceptance, verifiable criteria, scope), see
+   `spec help writing`; keep `Addresses:` (REQ traceability) distinct from
+   `covers:` (drift coverage). Use `spec new task [--kind
    bug|refactor|migration|investigation|chore] <title>` for fixes,
    investigations, refactors, migrations, or chores. Record the problem,
    plan, spec impact, acceptance criteria, and outcome. If the task changes

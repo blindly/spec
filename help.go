@@ -332,6 +332,22 @@ var commandDocs = []commandDoc{
   paths for the expected implementation surface before apply. Run spec refine
   <id> to have the design agent propose paths, or add them yourself.
 
+  Writing craft (the part structure can't check):
+    - Problem first. Say what is broken or missing and why it matters before
+      describing the change; Motivation is not a restatement of Summary.
+    - Requirements vs design vs acceptance. Requirements are what must hold;
+      design is how you chose to do it; acceptance criteria are observable
+      checks. Keep "how" out of requirements and "why" out of criteria.
+    - Make criteria specific and verifiable. Bad: "works correctly". Good:
+      "retrying a failed job preserves its attempt count and succeeds within
+      one interval". Each criterion should be checkable by a person or test.
+    - Scope one capability. Split features when each ships distinct behavior;
+      use a task with Spec Impact for fixes/refactors and update the living
+      spec it touches in the same change.
+    - Frontmatter is not coverage. Addresses: links a feature to project
+      REQ-xxx ids (traceability); covers: lists implementation files (drift).
+      They answer different questions — keep both meaningful.
+
   Run the creation command directly. It generates the ID, path, and YAML
   frontmatter and uses the built-in template by default. An existing
   .spec/templates/<type>.md overrides the body for project, feature, task, or adr.
@@ -339,7 +355,8 @@ var commandDocs = []commandDoc{
   to insert the title. Ideas always use the built-in template.
 
   Fill in the spec and run spec validate. Use spec done <TASK-id> when
-  finishing a task outside spec apply.`},
+  finishing a task outside spec apply. See spec help writing for examples
+  and the full lifecycle from draft to acceptance.`},
 	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
                                        recording completed/commit metadata and an optional Outcome`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
@@ -622,8 +639,8 @@ Groups: base, design, implementation, review. Fields: harness, cmd, env, timeout
 model, effort. Claude and Freehand accept model/effort; Codex and Devin
 accept model only.
 
-Guides: spec help hooks · spec help skills — subsystem how-tos beyond
-command syntax.
+Guides: spec help writing · spec help hooks · spec help skills — how-tos
+beyond command syntax (spec help writing covers spec-writing craft).
 `)
 	return b.String()
 }()

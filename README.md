@@ -13,7 +13,10 @@ go build -o spec .
 ## Tasks and feature specs
 
 Run `spec help new` for a quick guide to creating project specs, features,
-bug and chore tasks, ADRs, and ideas.
+bug and chore tasks, ADRs, and ideas. `spec help writing` teaches the craft
+that structure can't check — separating problem/requirements/design/acceptance,
+writing verifiable criteria, choosing scope, and keeping `Addresses:` (REQ
+traceability) distinct from `covers:` (drift coverage).
 
 Use `spec new task --kind bug "Fix validate panic"` for a bug fix,
 investigation, refactor, migration, or chore (the default kind is `chore`).

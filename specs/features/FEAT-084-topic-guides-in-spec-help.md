@@ -5,7 +5,7 @@ id: FEAT-084
 status: implemented
 title: Topic guides in spec help
 type: feature
-verified: ccd215612b3cb5fe3c0fa2e92e7400d5cc2a393f
+verified: 022f589647452bbe057f01ac8c4386213e91eb59
 ---
 
 # Topic guides in spec help

@@ -93,6 +93,67 @@ them once in the global skills dir and opt in with skills: in each
 repo's .spec/config.yml.
 
 See also: spec help sync, spec help update`},
+
+	{"writing", `spec help writing — writing a useful spec
+
+Structure is the floor, not the ceiling. spec validate and the spec-ready
+gate prove the headings and frontmatter are present; they cannot tell a
+reviewer whether the spec is worth building. These habits make a spec
+useful to a reviewer, an implementer, and an agent.
+
+Separate the four questions
+
+  Problem    What is wrong or missing, and for whom? (Problem/Motivation)
+  Requirements  What must be true when this is done? (Requirements)
+  Design     How did you choose to satisfy them? (Design)
+  Acceptance  How will we observe that it works? (Acceptance Criteria)
+
+Keep them separate. A requirement that names a library is usually design; a
+design step that restates the goal adds nothing; an acceptance criterion that
+explains motivation is harder to check.
+
+Write verifiable acceptance criteria
+
+  vague     "retry works correctly"
+  specific  "a failed job is retried up to three times, then marked dead;
+            its attempt count survives a restart"
+
+A criterion should be something a person or a test can confirm or refute.
+"Works", "is fast", and "handles edge cases" are placeholders — replace them
+with the observable behavior and its limits.
+
+Choose the right scope
+
+  - New behavior with a distinct outcome          → a feature spec
+  - Behavior another living spec already describes → update that spec
+  - A fix, refactor, migration, or chore          → a task with Spec Impact
+
+When a task changes behavior, update the project or feature spec it touches
+in the same change, so living specs stay accurate (a spec that no longer
+matches the code is worse than none). Split features when each phase ships
+distinct behavior; keep one feature when the phases are only internal order.
+
+Link requirements and files — they are different
+
+  Addresses: REQ-014        feature → project requirement (traceability)
+  covers: [parser.go]       spec → implementation files (drift detection)
+
+Addresses: builds the REQ coverage that spec trace/status report. covers:
+drives drift: when a covered file changes, spec drift flags the spec until
+it is updated or reverified. Both should be honest; neither is decoration.
+
+The lifecycle is a path, not a gate
+
+  draft → proposed → accepted → implemented
+
+Human judgment belongs throughout. Write and refine in draft; move to
+proposed when ready for review; a person accepts (spec accept), which lets
+bare spec apply run; the agent implements; you review the result and the
+acceptance criteria before trusting it. An agent should not approve its own
+output — acceptance is a human decision.
+
+See also: spec help new, spec validate, spec check (semantic lint),
+spec drift (coverage freshness)`},
 }
 
 var topicDocByName = func() map[string]string {
