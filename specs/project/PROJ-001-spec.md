@@ -211,6 +211,13 @@ and implement specs. A local web UI provides browsing and editing.
   unfreeze/refresh` report and manage freshness, and refresh preserves the
   local spec ID while refusing to overwrite detected local edits unless
   forced. Imports without recorded source metadata are never flagged.
+- REQ-035: An inbox can be triaged at scale through `spec inbox triage`: an
+  interactive pass over active ideas in ID order with inline context and
+  conservative, offline similarity hints, offering promote, discard,
+  mark-duplicate, skip (defer), or quit. Mutating choices are confirmed unless
+  `--yes`, similarity is advisory and never auto-merges, deferring leaves the
+  idea unchanged, and a deterministic `--json` report exposes the same review
+  to harnesses without prompting.
 
 ## Architecture
 

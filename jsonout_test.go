@@ -36,7 +36,7 @@ func TestInboxJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := cmdInbox(&buf, &bytes.Buffer{}, []string{"--json"}); err != nil {
+	if err := cmdInbox(nil, &buf, &bytes.Buffer{}, []string{"--json"}); err != nil {
 		t.Fatal(err)
 	}
 	var res inboxJSON

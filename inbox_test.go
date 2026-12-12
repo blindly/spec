@@ -53,7 +53,7 @@ func TestInbox(t *testing.T) {
 	}
 
 	var out, errs bytes.Buffer
-	if err := cmdInbox(&out, &errs, nil); err != nil {
+	if err := cmdInbox(nil, &out, &errs, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := out.String()
@@ -72,7 +72,7 @@ func TestInbox(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := cmdInbox(&out, &errs, []string{"--all"}); err != nil {
+	if err := cmdInbox(nil, &out, &errs, []string{"--all"}); err != nil {
 		t.Fatal(err)
 	}
 	s = out.String()
@@ -86,7 +86,7 @@ func TestInbox(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := cmdInbox(&out, &errs, []string{"--paths"}); err != nil {
+	if err := cmdInbox(nil, &out, &errs, []string{"--paths"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
@@ -99,7 +99,7 @@ func TestInbox(t *testing.T) {
 	setupRepo(t)
 	out.Reset()
 	errs.Reset()
-	if err := cmdInbox(&out, &errs, nil); err != nil {
+	if err := cmdInbox(nil, &out, &errs, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 || !strings.Contains(errs.String(), "spec idea") {
@@ -412,7 +412,7 @@ func TestInboxCleanup(t *testing.T) {
 	live := newIdea(t, st, "real idea", nil)
 
 	var out, errOut bytes.Buffer
-	if err := cmdInbox(&out, &errOut, []string{"cleanup"}); err != nil {
+	if err := cmdInbox(nil, &out, &errOut, []string{"cleanup"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(debris.Path); !os.IsNotExist(err) {
@@ -441,7 +441,7 @@ func TestInboxHintsCleanup(t *testing.T) {
 		"promoted_to": {"FEAT-001"},
 	})
 	var out, errOut bytes.Buffer
-	if err := cmdInbox(&out, &errOut, nil); err != nil {
+	if err := cmdInbox(nil, &out, &errOut, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(errOut.String(), "inbox cleanup") {

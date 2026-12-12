@@ -27,7 +27,7 @@ var completionTable = map[string]cmdComp{
 	"completion": {args: []string{"shell"}, flags: []string{"--install"}},
 	"ls":         {flags: []string{"--all", "-a", "--paths", "--json"}},
 	"list":       {flags: []string{"--all", "-a", "--paths"}},
-	"inbox":      {subs: []string{"cleanup", "refine"}, flags: []string{"--all", "-a", "--paths", "--json"}},
+	"inbox":      {subs: []string{"cleanup", "refine", "triage"}, flags: []string{"--all", "-a", "--paths", "--json", "--yes"}},
 	"new":        {flags: []string{"--kind"}, flagArgs: map[string]string{"--kind": "task-kind"}, args: []string{"spec-type"}},
 	"promote":    {flags: []string{"--force"}, args: []string{"spec-id", "promotable-type"}},
 	"discard":    {args: []string{"spec-id"}},

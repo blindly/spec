@@ -39,7 +39,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"release":  func(a []string, o, e io.Writer) error { return cmdRelease(o, e, a) },
 	"ls":       func(a []string, o, e io.Writer) error { return cmdList(o, e, a) },
 	"list":     func(a []string, o, e io.Writer) error { return cmdList(o, e, a) },
-	"inbox":    func(a []string, o, e io.Writer) error { return cmdInbox(o, e, a) },
+	"inbox":    func(a []string, o, e io.Writer) error { return cmdInbox(os.Stdin, o, e, a) },
 	"role":     cmdRole,
 	"persona":  cmdPersona,
 	"fact":     func(a []string, o, e io.Writer) error { return cmdFact(o, e, a) },

@@ -5,6 +5,7 @@ id: FEAT-078
 status: implemented
 title: coverage-aware feature refinement
 type: feature
+verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
 ---
 
 # coverage-aware feature refinement

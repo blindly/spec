@@ -375,7 +375,12 @@ var commandDocs = []commandDoc{
   spec inbox refine                  Refine every raw active inbox idea serially with the configured
                                        design agent; skips already-refined ideas, excludes
                                        discarded/archived ideas, continues after individual failures,
-                                       and exits nonzero if any fail`},
+                                       and exits nonzero if any fail
+  spec inbox triage [--json] [--yes] [id…]
+                                     Review active ideas in ID order with context and advisory
+                                       similarity hints; promote, discard, mark duplicate, skip
+                                       (defer), or quit. --json is a deterministic read-only report;
+                                       --yes skips per-action confirmation`},
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},

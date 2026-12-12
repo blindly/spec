@@ -6,6 +6,7 @@ promoted_from: IDEA-004
 status: implemented
 title: Make spec roadmap operational by default
 type: feature
+verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
 ---
 
 # Make spec roadmap operational by default

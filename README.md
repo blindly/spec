@@ -93,6 +93,7 @@ verify:
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths] [--json]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived. `--json` emits the ADR-006 machine-readable form |
 | `spec inbox refine` | Batch-refine raw active inbox ideas serially with the configured design agent; skips already-refined ideas, excludes discarded and archived ideas, continues after individual failures, and exits nonzero if any refinement fails |
+| `spec inbox triage [--json] [--yes] [IDEA-id…]` | Walk active ideas in ID order with context and advisory similarity hints, choosing promote, discard, mark-duplicate, skip (defer), or quit. Mutations confirm unless `--yes`; `--json` emits a deterministic read-only report with similar IDs and groups |
 | `spec promote <IDEA-id> [project\|feature\|task\|adr] [--force]` | Turn an idea into a spec (defaults to its suggested type); the idea's notes go into the first section, `depends_on` references are updated, and the idea file is deleted |
 | `spec demote <SPEC-id>...` | Return a draft/proposed/accepted spec to the inbox as a refined idea (`demoted_from:` stamped, dependents' `depends_on` rewritten; a promoted spec's original IDEA id is restored if free). Implemented and deprecated/rejected specs refuse |
 | `spec discard <IDEA-id>…` | Mark ideas discarded (kept, hidden in the inbox) |

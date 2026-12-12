@@ -6,7 +6,7 @@ promoted_from: IDEA-010
 status: implemented
 title: Machine-readable command output
 type: feature
-verified: e08d0c504094d3f808e9be6191d75e677559c1d9
+verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
 ---
 
 # Machine-readable command output

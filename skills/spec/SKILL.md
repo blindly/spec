@@ -62,8 +62,12 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
      decision
    - bug exposed a missing requirement → add the REQ, write a feature spec
    - not sure what it is yet → `spec idea <title>`; `spec refine <IDEA-id>`
-     suggests a type (`spec inbox refine` batch-refines raw ideas); then
-     `spec promote <IDEA-id> [project|feature|task|adr]`
+     suggests a type (`spec inbox refine` batch-refines raw ideas). Clear a
+     large inbox with `spec inbox triage`: it walks active ideas in ID order
+     with context and advisory similarity hints, offering promote, discard,
+     mark-duplicate, skip (defer), or quit; mutations confirm unless `--yes`,
+     and `spec inbox triage --json` gives a deterministic read-only report.
+     Then `spec promote <IDEA-id> [project|feature|task|adr]`
      (defaults to the suggestion; deletes the idea; the new spec gets
      `promoted_from`). Promotion is ALWAYS `spec promote` — never hand-set
      `status:`/`promoted_to:` on the idea file; `spec validate` rejects

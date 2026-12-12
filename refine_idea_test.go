@@ -195,7 +195,7 @@ func TestInboxRefineBatchRefinesOnlyRawActiveIdeas(t *testing.T) {
 	fakeRefineAgent(t, st, refinedBody+"\nSPEC-TYPE-SUGGESTION: feature: batch refinement\n")
 
 	var out, errOut bytes.Buffer
-	if err := cmdInbox(&out, &errOut, []string{"refine"}); err != nil {
+	if err := cmdInbox(nil, &out, &errOut, []string{"refine"}); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
 	text := out.String()
@@ -251,7 +251,7 @@ func TestInboxRefineBatchContinuesAfterFailure(t *testing.T) {
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("agent_cmd: sh "+fake+"\n"), 0o644)
 
 	var out bytes.Buffer
-	err = cmdInbox(&out, io.Discard, []string{"refine"})
+	err = cmdInbox(nil, &out, io.Discard, []string{"refine"})
 	if err == nil || !strings.Contains(err.Error(), "1 inbox idea(s) failed refinement") {
 		t.Fatalf("expected a nonzero batch failure, got %v", err)
 	}
@@ -283,7 +283,7 @@ func TestInboxRefineBatchContinuesAfterFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := cmdInbox(&out, io.Discard, []string{"refine"}); err != nil {
+	if err := cmdInbox(nil, &out, io.Discard, []string{"refine"}); err != nil {
 		t.Fatalf("rerun should retry the still-raw failure successfully: %v\n%s", err, out.String())
 	}
 	text = out.String()
@@ -315,7 +315,7 @@ func TestInboxRefineBatchNoEligibleIdeas(t *testing.T) {
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"), []byte("agent_cmd: sh "+fake+"\n"), 0o644)
 
 	var out bytes.Buffer
-	if err := cmdInbox(&out, io.Discard, []string{"refine"}); err != nil {
+	if err := cmdInbox(nil, &out, io.Discard, []string{"refine"}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "No inbox ideas need refinement.") || !strings.Contains(out.String(), "Inbox refine summary: 0 refined, 1 skipped, 0 failed") {
@@ -334,7 +334,7 @@ func TestInboxRefineBatchRequiresAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	err = cmdInbox(&out, io.Discard, []string{"refine"})
+	err = cmdInbox(nil, &out, io.Discard, []string{"refine"})
 	if err == nil || !strings.Contains(err.Error(), "inbox refine requires an LLM agent") {
 		t.Fatalf("expected missing-agent error, got %v", err)
 	}
@@ -369,7 +369,7 @@ func TestInboxRefineBatchUsesDesignAgent(t *testing.T) {
 	writeAgentConfigs(t, st, "agent_cmd: sh ./base.sh\ndesign_agent_cmd: sh ./design.sh\n", "")
 
 	var out bytes.Buffer
-	if err := cmdInbox(&out, io.Discard, []string{"refine"}); err != nil {
+	if err := cmdInbox(nil, &out, io.Discard, []string{"refine"}); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
 	data, err := os.ReadFile(log)

@@ -273,12 +273,17 @@ func reportPromote(out io.Writer, ideaID string, ns Spec) {
 // cmdInbox lists ideas like spec ls lists specs: discarded and archived
 // ideas are hidden unless --all (the web inbox's "?all=1" toggle matches).
 // A "→ <type>" column appears when refine recorded a suggested_type.
-func cmdInbox(out, errOut io.Writer, args []string) error {
-	if len(args) > 0 && args[0] == "refine" {
-		if len(args) != 1 {
-			return fmt.Errorf("usage: spec inbox refine")
+func cmdInbox(in io.Reader, out, errOut io.Writer, args []string) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "refine":
+			if len(args) != 1 {
+				return fmt.Errorf("usage: spec inbox refine")
+			}
+			return cmdInboxRefine(out, errOut)
+		case "triage":
+			return cmdInboxTriage(in, out, errOut, args[1:])
 		}
-		return cmdInboxRefine(out, errOut)
 	}
 	var all, paths, asJSON bool
 	for _, a := range args {
