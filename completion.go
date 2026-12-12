@@ -42,11 +42,18 @@ var completionTable = map[string]cmdComp{
 	"review":   {flags: []string{"--staged", "--base"}, args: []string{"spec-id"}},
 	"covers":   {flags: []string{"--infer"}, args: []string{"spec-id"}},
 	"verified": {args: []string{"spec-id"}},
-	"import":   {args: []string{"file"}},
-	"export":   {args: []string{"file"}},
-	"roadmap":  {flags: []string{"--inventory", "--json"}, args: []string{"file"}},
-	"graph":    {flags: []string{"--format", "--mermaid", "--edges", "--impact"}},
-	"web":      {flags: []string{"--port", "--host"}},
+	"import":   {flags: []string{"--snapshot"}, args: []string{"file"}},
+	"imported": {
+		subs:  []string{"check", "freeze", "unfreeze", "refresh"},
+		flags: []string{"--json", "--force"},
+		subArgs: map[string][]string{
+			"freeze": {"id"}, "unfreeze": {"id"}, "refresh": {"id"}, "check": {"id"},
+		},
+	},
+	"export":  {args: []string{"file"}},
+	"roadmap": {flags: []string{"--inventory", "--json"}, args: []string{"file"}},
+	"graph":   {flags: []string{"--format", "--mermaid", "--edges", "--impact"}},
+	"web":     {flags: []string{"--port", "--host"}},
 	"view": {flags: []string{"--cmd"}, flagArgs: map[string]string{"--cmd": "shell-cmd"},
 		args: []string{"spec-id"}},
 	"fact": {

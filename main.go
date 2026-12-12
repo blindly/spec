@@ -116,12 +116,8 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		}
 		return cmdNewWithKind(o, e, positional[0], strings.Join(positional[1:], " "), kind)
 	},
-	"import": func(a []string, o, e io.Writer) error {
-		if len(a) < 1 {
-			return fmt.Errorf("usage: spec import <file>")
-		}
-		return cmdImport(o, e, a[0])
-	},
+	"import":   func(a []string, o, e io.Writer) error { return cmdImport(o, e, a) },
+	"imported": func(a []string, o, e io.Writer) error { return cmdImported(o, e, a) },
 	"search": func(a []string, o, e io.Writer) error {
 		if len(a) < 1 {
 			return fmt.Errorf("usage: spec search <query>")

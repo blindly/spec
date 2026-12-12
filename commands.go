@@ -636,7 +636,25 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 	return err
 }
 
-func cmdImport(out, errOut io.Writer, file string) error {
+func cmdImport(out, errOut io.Writer, args []string) error {
+	snapshot := false
+	file := ""
+	for _, a := range args {
+		switch {
+		case a == "--snapshot":
+			snapshot = true
+		case strings.HasPrefix(a, "--"):
+			return fmt.Errorf("unknown flag %s", a)
+		default:
+			if file != "" {
+				return fmt.Errorf("usage: spec import [--snapshot] <file>")
+			}
+			file = a
+		}
+	}
+	if file == "" {
+		return fmt.Errorf("usage: spec import [--snapshot] <file>")
+	}
 	st, err := mustStore()
 	if err != nil {
 		return err
@@ -663,12 +681,17 @@ func cmdImport(out, errOut io.Writer, file string) error {
 	extra := map[string][]string{}
 	for k, vals := range meta {
 		switch k {
-		case "id", "type", "title":
+		case "id", "type", "title", metaSource, metaSourceHash, metaSourceFrozen, metaImportedBodyHash:
 		default:
 			extra[k] = vals
 		}
 	}
-	extra["source"] = []string{file}
+	extra[metaSource] = []string{sourcePathForMeta(st.Root, file)}
+	extra[metaSourceHash] = []string{hashBytes(data)}
+	extra[metaImportedBodyHash] = []string{bodyDigest(substituteFacts(body, st.Root))}
+	if snapshot {
+		extra[metaSourceFrozen] = []string{"true"}
+	}
 	if _, ok := extra["status"]; !ok {
 		extra["status"] = []string{"accepted"} // reference doc, not a draft
 	}
@@ -677,6 +700,9 @@ func cmdImport(out, errOut io.Writer, file string) error {
 		return err
 	}
 	fmt.Fprintln(out, "Imported", file, "->", s.Path)
+	if snapshot {
+		fmt.Fprintln(out, "  recorded as a frozen snapshot")
+	}
 	return nil
 }
 

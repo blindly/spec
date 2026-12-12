@@ -180,6 +180,15 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   type-aware: implemented unarchived projects/features, implemented tasks
   (even when archived as execution history), accepted unarchived ADRs, and
   active unarchived imported documents.
+- **Imported documents can track their source.** `spec import` records a
+  SHA-256 of the source and body; `spec check` warns (advisory, never fails)
+  when a tracked, unfrozen import's source changed or vanished. Use
+  `spec import --snapshot` or `spec imported freeze <id>` for intentional
+  snapshots, `spec imported unfreeze <id>` to resume tracking, and
+  `spec imported refresh [--force] <id>` to re-read the source while keeping
+  the spec id (it refuses detected local edits without `--force`).
+  `spec imported check [--json] [id…]` reports state and exits nonzero on
+  stale or missing sources. Untracked imports are never flagged.
 - **Cross-repo prerequisites** use `depends_on: ["alias:SPEC-ID"]` to name
   work in another local spec-managed repo (e.g. `ts-engine:FEAT-020`). The
   alias resolves offline from `repo_aliases: [alias=/path]` or the local

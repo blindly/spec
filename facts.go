@@ -426,6 +426,11 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 		for _, msg := range crossRepoUnresolvedSummary(resolveCrossRepoAll(checkCfg, st.Specs())) {
 			fmt.Fprintf(out, "WARN  unresolved cross-repo dependency %s\n", msg)
 		}
+		// imported-document freshness (FEAT-106): warn when a tracked,
+		// unfrozen import's source changed or vanished; never fail.
+		for _, msg := range importedCheckWarnings(st) {
+			fmt.Fprintf(out, "WARN  %s\n", msg)
+		}
 		// reminders (FEAT-023): warn on due entries and misconfig, never fail
 		now := time.Now()
 		for _, r := range loadReminders(st.Root) {

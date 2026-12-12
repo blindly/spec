@@ -360,7 +360,14 @@ var commandDocs = []commandDoc{
 	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
                                        recording completed/commit metadata and an optional Outcome`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
-	{"import", `  spec import <file>                 Import existing documentation`},
+	{"import", `  spec import [--snapshot] <file>    Import existing documentation, recording a
+                                     source hash; --snapshot marks it a frozen snapshot`},
+	{"imported", `  spec imported check [--json] [id…] Report source freshness (fresh/stale/missing/frozen)
+  spec imported freeze <id>…         Treat the import as an intentional snapshot (no warnings)
+  spec imported unfreeze <id>…       Resume freshness warnings for an import
+  spec imported refresh [--force] <id>…
+                                     Re-read the source, preserving id/metadata; refuses
+                                     local edits unless --force, errors if source is gone`},
 	{"analyze", `  spec analyze                       Analyze repository`},
 	{"ls", `  spec ls [--all] [--paths] [--json] List specs (id, type, status, title, path) — alias: list`},
 	{"inbox", `  spec inbox [--all] [--paths] [--json] List inbox ideas (id, status, suggested type, title, path)

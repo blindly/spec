@@ -204,6 +204,13 @@ and implement specs. A local web UI provides browsing and editing.
   (REQ traceability) and `covers:` (drift coverage) — and points to a
   `spec help writing` topic guide for examples and the draft→accepted→
   implemented lifecycle.
+- REQ-034: Imported documents can record a content hash of their source so
+  freshness is deterministic and offline. `spec check` warns (never fails)
+  when a tracked, unfrozen import's source changed or is missing; explicit
+  snapshot imports are frozen and silent. `spec imported check/freeze/
+  unfreeze/refresh` report and manage freshness, and refresh preserves the
+  local spec ID while refusing to overwrite detected local edits unless
+  forced. Imports without recorded source metadata are never flagged.
 
 ## Architecture
 
