@@ -504,7 +504,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 		}
 		// drift (FEAT-012): warn, never fail
 		if g := loadGit(st.Root); g != nil {
-			stale, _ := g.systemDrift(st, loadConfig(st.Root))
+			stale, _, _ := g.systemDrift(st, loadConfig(st.Root))
 			for _, d := range stale {
 				fmt.Fprintf(out, "WARN  %s may be stale: %s changed since it was last updated (spec drift)\n", d.Spec.ID(), strings.Join(d.Files, ", "))
 			}

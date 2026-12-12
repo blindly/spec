@@ -64,9 +64,11 @@ newest first, then path for stability. Only files that exist and pass
 `isCodeFile`/not-shared are candidates, so the candidate set is unchanged;
 only ordering and labeling improve.
 
-Whole-repo `spec covers --infer` (no explicit ids) auto-writes strong and
-moderate candidates and prints weak ones as `suggested (weak)` lines the
-author can add by hand — the conservative bulk path. Explicitly naming an id
+Whole-repo `spec covers --infer` (no explicit ids) auto-writes only **strong**
+candidates and prints moderate and weak ones as `suggested (not written)`
+lines the author can confirm — the conservative bulk path. A single co-change
+can come from ordinary `git add -A` churn, so writing it automatically would
+launder a weak guess into a permanent claim. Explicitly naming an id
 (`spec covers --infer <id>`) writes every candidate for that id, since naming
 it is the confirmation. Every infer line shows the tier and `co_changes`.
 
@@ -75,26 +77,29 @@ it is the confirmation. Every infer line shows the tier and `co_changes`.
 Drift entries record, per changed file, whether it is **explicit** (`coveredBy`
 the spec's `covers:`) and, for explicitness, the count of covering `covers:`
 entries. Because drift only ever watches explicit `covers:` today, this
-feature adds a **secondary, advisory** view: for each stale spec it also lists
-inferred-but-uncovored files whose evidence is **strong** and that changed,
-labeled `inferred`, so a gap in a hand-maintained spec becomes visible without
-changing what counts as drift. Low-confidence inferred changes stay out of the
-stale list but the "uncovered" note can mention a spec has strong inferred
-candidates (`spec covers --infer <id>`).
+feature adds a **secondary, advisory** view: it lists inferred-but-uncovered
+files whose evidence is **strong** and that changed, labeled `inferred`, so a
+gap in a hand-maintained spec becomes visible without changing what counts as
+drift. Crucially, this also applies when none of the spec's explicit files
+changed: such a spec is **not stale**, but it is reported as a `coverage_gap`
+(human output and a separate JSON array) because a spec that under-covers is
+exactly where the signal is most useful. Low-confidence inferred changes stay
+out of both lists.
 
 Human output prefixes each file with `explicit`/`inferred`, e.g.
 `app.go changed (explicit)`. The JSON drift contract gains, per spec, a
 `files` array (unchanged: still the explicit changed files that define
-staleness) plus `explicit_files` and `inferred_files` arrays; this is additive
-per ADR-006 — existing consumers keep working. An `inferred_files` entry is
-present only under strong evidence, so it never invents noise.
+staleness) plus `explicit_files` and `inferred_files` arrays, and a top-level
+`coverage_gaps` array for inferred-only specs; this is additive per ADR-006 —
+existing consumers keep working. An `inferred_files` entry is present only
+under strong evidence, so it never invents noise.
 
 ### Compatibility
 
 - `covers:` semantics, drift staleness, `verified:` stamping, and shared-file
   rules are unchanged; explicit coverage drives staleness exactly as before.
-- Inference still never writes `covers:` for ids the user did not name unless
-  the candidates are strong.
+- Inference never writes `covers:` for ids the user did not name unless the
+  candidates are strong; moderate and weak stay suggestions.
 - Existing tests that assert `inferCovers` returns `thing.go` (one commit)
   are updated to reflect that a single co-change is now `weak`, not
   auto-written for the whole-repo `--infer` sweep; explicit-id behavior is
@@ -110,14 +115,15 @@ adoption of inferred coverage. No confidence scoring stored in frontmatter.
 - [x] `inferCovers` ranks candidates by co-change evidence with strong (≥2),
       moderate (single newest spec-touching commit), and weak (older single
       co-change) tiers and deterministic ordering.
-- [x] Whole-repo `spec covers --infer` auto-writes strong and moderate
-      candidates and reports weak ones as suggestions; explicitly named ids
+- [x] Whole-repo `spec covers --infer` auto-writes strong candidates only and
+      reports moderate and weak ones as suggestions; explicitly named ids
       write that spec's full inference.
 - [x] `spec drift` marks each changed file explicit vs inferred, surfaces
-      strong inferred-but-uncovered changes separately, and keeps explicit
-      coverage as the sole staleness driver.
+      strong inferred-but-uncovered changes separately (even when not stale),
+      and keeps explicit coverage as the sole staleness driver.
 - [x] `spec drift --json` adds `explicit_files` and `inferred_files` without
-      changing `files`, per ADR-006 additive compatibility.
+      changing `files`, plus a `coverage_gaps` array, per ADR-006 additive
+      compatibility.
 - [x] Low-confidence inferred changes remain visible as suggestions, never
       silently dropped or auto-adopted.
 - [x] Help, README, and the managed `spec` skill explain tiers, provenance,

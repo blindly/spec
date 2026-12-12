@@ -105,10 +105,12 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    `verified`, not decoupled.
    `spec covers --infer` ranks candidates by co-change evidence: strong
    (≥2), moderate (the newest spec-touching commit), weak (an older single
-   co-change). Bare `--infer` writes strong and moderate into empty coverage
-   and suggests weak ones; `spec covers --infer <id>` writes that spec's full
-   inference. Inferred coverage is a starting point you confirm, never a
-   replacement for explicit `covers:`.
+   co-change). Bare `--infer` writes only strong evidence into empty coverage
+   and suggests moderate/weak ones; `spec covers --infer <id>` writes that
+   spec's full inference. Inferred coverage is a starting point you confirm,
+   never a replacement for explicit `covers:`. A spec whose explicit files are
+   in sync but which has strong inferred gaps is reported as a `coverage_gap`
+   (advice, not drift) in `spec drift` and its JSON, never auto-adopted.
 8. **Commits and pushes enforce it.** A spec-managed `pre-push` hook rejects pushes that
    change files outside `specs/` without a spec update; a `commit-msg`
    hook rejects uncovered, unattested commits once the message is available;
@@ -229,7 +231,7 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   reading the output directly or it is going into a committed doc; never parse
   the tables. `spec drift --json` keeps `files` as the explicit changed
   files that define staleness and adds `explicit_files` and `inferred_files`
-  for provenance.
+  for provenance, plus a separate `coverage_gaps` array for inferred-only gaps.
 - **Treat `spec check` lint warnings as signals, not failures.** Semantic
   lint (advisory, never failing) flags empty required sections, unchecked
   acceptance criteria on `implemented` specs, and `implemented` specs whose

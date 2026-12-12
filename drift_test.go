@@ -250,7 +250,7 @@ func TestSystemDriftScope(t *testing.T) {
 	commit("init")
 	writeFile(t, st, "app.go", "package app\n// v2\n")
 	commit("v2")
-	stale, uncovered := loadGit(st.Root).systemDrift(st, loadConfig(st.Root))
+	stale, _, uncovered := loadGit(st.Root).systemDrift(st, loadConfig(st.Root))
 	if len(stale) != 1 || stale[0].Spec.ID() != live.ID() {
 		t.Fatalf("only the system spec should be checked, got %d stale", len(stale))
 	}
@@ -282,7 +282,7 @@ func TestCoversInfer(t *testing.T) {
 	if got := st.Get(s.ID()).Field("covers"); len(got) != 0 {
 		t.Fatalf("weak evidence must not be auto-written: %v\n%s", got, out.String())
 	}
-	if !strings.Contains(out.String(), "suggested (weak)") || !strings.Contains(out.String(), "thing.go") {
+	if !strings.Contains(out.String(), "suggested (not written)") || !strings.Contains(out.String(), "thing.go") {
 		t.Fatalf("weak candidate should be suggested:\n%s", out.String())
 	}
 	// naming the id is confirmation: full inference is written.
@@ -864,5 +864,92 @@ func TestDriftProvenanceExplicitAndInferred(t *testing.T) {
 	printDrift(&out, d)
 	if !strings.Contains(out.String(), "app.go (explicit)") || !strings.Contains(out.String(), "inferred.go (inferred)") {
 		t.Fatalf("provenance labels missing:\n%s", out.String())
+	}
+}
+
+func TestCoversInferWritesOnlyStrong(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s := liveFeature(t, st, "bulk")
+	// strong.go travels with the spec twice
+	writeFile(t, st, "strong.go", "package x\n")
+	commit("spec + strong #1")
+	editSpecBody(t, st, s)
+	writeFile(t, st, "strong.go", "package x // 2\n")
+	commit("spec + strong #2")
+	// moderate.go only in the newest spec-touching commit
+	editSpecBody(t, st, s)
+	writeFile(t, st, "moderate.go", "package x\n")
+	commit("spec + moderate")
+	var out bytes.Buffer
+	if err := cmdCovers(&out, []string{"--infer"}); err != nil {
+		t.Fatal(err)
+	}
+	got := st.Get(s.ID()).Field("covers")
+	if len(got) != 1 || got[0] != "strong.go" {
+		t.Fatalf("bare --infer should write strong only, got %v\n%s", got, out.String())
+	}
+	if !strings.Contains(out.String(), "moderate.go (moderate") {
+		t.Fatalf("moderate candidate should be suggested:\n%s", out.String())
+	}
+}
+
+func TestDriftReportsInferredGapNotStale(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	// covering.go is explicitly covered; inferred.go travels with the spec
+	// but is never covered.
+	s := liveFeature(t, st, "gap", "covering.go")
+	writeFile(t, st, "covering.go", "package x\n")
+	writeFile(t, st, "inferred.go", "package x\n")
+	commit("spec + code")
+	editSpecBody(t, st, s)
+	writeFile(t, st, "inferred.go", "package x // 2\n")
+	commit("spec + inferred #2")
+	// Only inferred.go changes; the explicit file stays put.
+	writeFile(t, st, "inferred.go", "package x // 3\n")
+	commit("inferred again")
+	stale, gaps, uncovered := loadGitHistory(st.Root).systemDrift(st, loadConfig(st.Root))
+	if len(uncovered) != 0 {
+		t.Fatalf("unexpected uncovered: %v", uncovered)
+	}
+	if len(stale) != 0 {
+		t.Fatalf("inferred-only gap must not count as stale: %+v", stale[0])
+	}
+	if len(gaps) != 1 || gaps[0].Spec.ID() != s.ID() || !containsStr(gaps[0].InferredFiles, "inferred.go") {
+		t.Fatalf("expected one inferred gap for %s, got %+v", s.ID(), gaps)
+	}
+	var out bytes.Buffer
+	if err := cmdDrift(strings.NewReader(""), &out, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "coverage gap") || !strings.Contains(out.String(), "advisory, not drift") {
+		t.Fatalf("human output should show gap without drift:\n%s", out.String())
+	}
+}
+
+func TestDriftJSONCoverageGaps(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s := liveFeature(t, st, "jg", "covering.go")
+	writeFile(t, st, "covering.go", "package x\n")
+	writeFile(t, st, "inferred.go", "package x\n")
+	commit("spec + code")
+	editSpecBody(t, st, s)
+	writeFile(t, st, "inferred.go", "package x // 2\n")
+	commit("spec + inferred #2")
+	writeFile(t, st, "inferred.go", "package x // 3\n")
+	commit("inferred again")
+	var buf bytes.Buffer
+	if err := cmdDrift(strings.NewReader(""), &buf, io.Discard, []string{"--json"}); err != nil {
+		t.Fatal(err)
+	}
+	var res driftJSON
+	decodeJSON(t, buf.Bytes(), &res)
+	if len(res.Specs) != 0 {
+		t.Fatalf("inferred gap must not appear in specs: %+v", res.Specs)
+	}
+	if len(res.CoverageGaps) != 1 || !containsStr(res.CoverageGaps[0].InferredFiles, "inferred.go") {
+		t.Fatalf("coverage_gaps: %+v", res.CoverageGaps)
 	}
 }

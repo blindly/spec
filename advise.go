@@ -226,7 +226,7 @@ func adviceDriftRefs(st Store, cfg Config) adviceRefs {
 	if g == nil {
 		return adviceRefs{}
 	}
-	stale, _ := g.systemDrift(st, cfg)
+	stale, _, _ := g.systemDrift(st, cfg)
 	refs := make([]adviceRef, 0, len(stale))
 	for _, d := range stale {
 		s := d.Spec

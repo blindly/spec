@@ -130,19 +130,20 @@ type jsonDriftSpec struct {
 }
 
 type driftJSON struct {
-	Git       bool            `json:"git"`
-	Specs     []jsonDriftSpec `json:"specs"`
-	Uncovered []string        `json:"uncovered"`
+	Git          bool            `json:"git"`
+	Specs        []jsonDriftSpec `json:"specs"`
+	CoverageGaps []jsonDriftSpec `json:"coverage_gaps"`
+	Uncovered    []string        `json:"uncovered"`
 }
 
-func buildDriftJSON(g *gitRepo, stale []*driftInfo, uncovered []string) driftJSON {
-	res := driftJSON{Git: g != nil, Specs: []jsonDriftSpec{}, Uncovered: nonNilStrings(uncovered)}
-	for _, d := range stale {
+func buildDriftJSON(g *gitRepo, stale, gaps []*driftInfo, uncovered []string) driftJSON {
+	res := driftJSON{Git: g != nil, Specs: []jsonDriftSpec{}, CoverageGaps: []jsonDriftSpec{}, Uncovered: nonNilStrings(uncovered)}
+	toJSON := func(d *driftInfo) jsonDriftSpec {
 		commits := []jsonDriftCommit{}
 		for _, c := range d.Commits {
 			commits = append(commits, jsonDriftCommit{SHA: c.SHA, Date: c.Date, Subject: c.Subject})
 		}
-		res.Specs = append(res.Specs, jsonDriftSpec{
+		return jsonDriftSpec{
 			ID:            d.Spec.ID(),
 			Title:         d.Spec.Title(),
 			Status:        d.Spec.Status(),
@@ -151,7 +152,13 @@ func buildDriftJSON(g *gitRepo, stale []*driftInfo, uncovered []string) driftJSO
 			InferredFiles: nonNilStrings(d.InferredFiles),
 			Commits:       commits,
 			Uncommitted:   nonNilStrings(d.Uncommitted),
-		})
+		}
+	}
+	for _, d := range stale {
+		res.Specs = append(res.Specs, toJSON(d))
+	}
+	for _, d := range gaps {
+		res.CoverageGaps = append(res.CoverageGaps, toJSON(d))
 	}
 	return res
 }

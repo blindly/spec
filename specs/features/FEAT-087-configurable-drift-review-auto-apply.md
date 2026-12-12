@@ -6,7 +6,7 @@ id: FEAT-087
 status: implemented
 title: Configurable drift review policy
 type: feature
-verified: c4c67cb6be838eb14a9b8c07d0e533745e66b370
+verified: d8fc7f0a22a4f26ff02226ca4146fd1a6dccca90
 ---
 
 # Configurable drift review policy

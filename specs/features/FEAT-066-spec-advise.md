@@ -6,6 +6,7 @@ promoted_from: IDEA-007
 status: implemented
 title: spec advise command
 type: feature
+verified: d8fc7f0a22a4f26ff02226ca4146fd1a6dccca90
 ---
 
 # spec advise command

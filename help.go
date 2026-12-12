@@ -94,9 +94,11 @@ after the spec was last updated. Each spec lists the files it covers in
 the files the agent changed; ` + "`spec covers --infer`" + ` fills it in from git
 history for older specs, ranked by evidence: a file that repeatedly travels
 with the spec (strong), one that landed in its newest commit (moderate), or
-an older single co-change (weak, suggested but not auto-written). Drift output
-marks each changed file ` + "`(explicit)`" + ` and surfaces strong
-inferred-but-uncovered changes as ` + "`(inferred)`" + ` advice.
+an older single co-change (weak). The bare sweep only auto-writes strong
+evidence and suggests the rest; naming ids writes their full inference. Drift
+output marks each changed file ` + "`(explicit)`" + ` and surfaces strong
+inferred-but-uncovered changes as ` + "`(inferred)`" + ` advice, even when the
+spec's explicit files are in sync.
 
 ` + "```" + `
 spec drift                 # list possibly-stale specs, with the commits involved
@@ -524,8 +526,8 @@ var commandDocs = []commandDoc{
                                        automatic pass (ask prompts; off skips)`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers.
                                        --infer ranks candidates by co-change evidence. Bare --infer
-                                       writes strong and moderate evidence for empty covers and
-                                       suggests weak ones; naming ids writes their full inference`},
+                                       writes strong evidence for empty covers and suggests moderate
+                                       and weak ones; naming ids writes their full inference`},
 	{"verified", `  spec verified <id>...              Mark specs as checked and accurate (clears drift until code changes)`},
 	{"skill", `  spec skill                           List enabled skills (source + status + description)
                                        and local dirs spec doesn't manage

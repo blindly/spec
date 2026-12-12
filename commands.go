@@ -2118,7 +2118,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	// --review's contract (or applies under --yes/configured auto-apply).
 	if !opts.NoReview && cfg.DriftReview != "none" && len(affected) > 0 {
 		if g := loadGit(st.Root); g != nil {
-			stale, _ := g.systemDrift(st, cfg)
+			stale, _, _ := g.systemDrift(st, cfg)
 			want := map[string]bool{}
 			for _, id := range affected {
 				want[id] = true
@@ -2160,7 +2160,7 @@ func applyVerifyNote(st Store, cfg Config) string {
 	}
 	// FEAT-012: tell the agent which specs are already possibly stale
 	if g := loadGit(st.Root); g != nil {
-		if stale, _ := g.systemDrift(st, cfg); len(stale) > 0 {
+		if stale, _, _ := g.systemDrift(st, cfg); len(stale) > 0 {
 			var parts []string
 			for _, d := range stale {
 				parts = append(parts, fmt.Sprintf("%s (%s)", d.Spec.ID(), strings.Join(d.Files, ", ")))

@@ -321,6 +321,10 @@ type driftInfo struct {
 	// spec does not cover explicitly. They are advisory: they never make a
 	// spec stale, but they expose a coverage gap.
 	InferredFiles []string
+	// OnlyInferred is true when nothing explicitly covered changed, but a
+	// strong inferred gap did — the spec is not stale, just possibly
+	// under-covered.
+	OnlyInferred bool
 }
 
 // contentChanged reports whether commit sha changed the spec's content, not
@@ -386,12 +390,15 @@ func (g *gitRepo) drift(s Spec) *driftInfo {
 			}
 		}
 	}
-	if len(d.Files) == 0 {
-		return nil
-	}
 	if g.full {
 		d.InferredFiles = g.strongInferred(d)
 	}
+	if len(d.Files) == 0 && len(d.InferredFiles) == 0 {
+		return nil
+	}
+	// A spec whose explicit files are in sync but which has strong inferred
+	// gaps isn't stale; the drift report shows the gap as advice, not drift.
+	d.OnlyInferred = len(d.Files) == 0
 	return d
 }
 
@@ -404,9 +411,10 @@ func containsStr(list []string, s string) bool {
 	return false
 }
 
-// systemDrift checks every system spec; it returns the possibly-stale ones
-// and the ids of system specs with no coverage.
-func (g *gitRepo) systemDrift(st Store, cfg Config) (stale []*driftInfo, uncovered []string) {
+// systemDrift checks every system spec; it returns the possibly-stale ones,
+// the ids of system specs with no coverage, and specs that are not stale but
+// have an inferred coverage gap worth flagging as advice.
+func (g *gitRepo) systemDrift(st Store, cfg Config) (stale, gaps []*driftInfo, uncovered []string) {
 	for _, s := range st.Specs() {
 		if !inSystem(cfg, s) {
 			continue
@@ -416,10 +424,14 @@ func (g *gitRepo) systemDrift(st Store, cfg Config) (stale []*driftInfo, uncover
 			continue
 		}
 		if d := g.drift(s); d != nil {
-			stale = append(stale, d)
+			if d.OnlyInferred {
+				gaps = append(gaps, d)
+			} else {
+				stale = append(stale, d)
+			}
 		}
 	}
-	return stale, uncovered
+	return stale, gaps, uncovered
 }
 
 // Coverage evidence tiers, strongest first. A file that repeatedly travels

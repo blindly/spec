@@ -36,6 +36,15 @@ func short(sha string) string {
 }
 
 func printDrift(out io.Writer, d *driftInfo) {
+	if d.OnlyInferred {
+		var inf []string
+		for _, f := range d.InferredFiles {
+			inf = append(inf, f+" (inferred)")
+		}
+		fmt.Fprintf(out, "%-9s coverage gap — %s changed with strong inferred evidence but isn't in covers:\n", d.Spec.ID(), strings.Join(inf, ", "))
+		fmt.Fprintf(out, "            add with: spec covers --infer %s\n", d.Spec.ID())
+		return
+	}
 	var files []string
 	for _, f := range d.Files {
 		files = append(files, f+" (explicit)")
@@ -81,7 +90,7 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 	g := loadGitHistory(st.Root)
 	if g == nil {
 		if asJSON {
-			return writeJSON(out, driftJSON{Git: false, Specs: []jsonDriftSpec{}, Uncovered: []string{}})
+			return writeJSON(out, driftJSON{Git: false, Specs: []jsonDriftSpec{}, CoverageGaps: []jsonDriftSpec{}, Uncovered: []string{}})
 		}
 		fmt.Fprintln(out, noGitMsg)
 		return nil
@@ -92,11 +101,17 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 		}
 	}
 	wanted := func(id string) bool { return len(ids) == 0 || containsStr(ids, id) }
-	all, uncovered := g.systemDrift(st, cfg)
+	all, gaps, uncovered := g.systemDrift(st, cfg)
 	var stale []*driftInfo
 	for _, d := range all {
 		if wanted(d.Spec.ID()) {
 			stale = append(stale, d)
+		}
+	}
+	var shownGaps []*driftInfo
+	for _, d := range gaps {
+		if wanted(d.Spec.ID()) {
+			shownGaps = append(shownGaps, d)
 		}
 	}
 	if flags["--review"] {
@@ -110,9 +125,12 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 				unc = append(unc, id)
 			}
 		}
-		return writeJSON(out, buildDriftJSON(g, stale, unc))
+		return writeJSON(out, buildDriftJSON(g, stale, shownGaps, unc))
 	}
 	for _, d := range stale {
+		printDrift(out, d)
+	}
+	for _, d := range shownGaps {
 		printDrift(out, d)
 	}
 	var unc []string
@@ -125,7 +143,11 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 		fmt.Fprintf(out, "No coverage, can't check (run spec covers --infer): %s\n", strings.Join(unc, ", "))
 	}
 	if len(stale) == 0 {
-		fmt.Fprintln(out, "No drift detected.")
+		if len(shownGaps) == 0 {
+			fmt.Fprintln(out, "No drift detected.")
+		} else {
+			fmt.Fprintf(out, "\n%d coverage gap(s) — advisory, not drift. Add coverage: spec covers --infer <id>\n", len(shownGaps))
+		}
 		return nil
 	}
 	fmt.Fprintf(out, "\n%d spec(s) may be stale. Review: spec drift --review [id...] · mark accurate: spec verified <id>\n", len(stale))
@@ -390,23 +412,24 @@ func cmdCovers(out io.Writer, args []string) error {
 			continue
 		}
 		// Naming an id is confirmation to write its full inference; the bare
-		// whole-repo sweep only auto-writes strong and moderate evidence and
-		// leaves weak candidates as visible suggestions.
-		var files, shown, weak []string
+		// whole-repo sweep only auto-writes strong evidence (a file that
+		// repeatedly travels with the spec) and leaves moderate and weak
+		// candidates as visible suggestions.
+		var files, shown, suggested []string
 		for _, c := range cands {
 			label := fmt.Sprintf("%s (%s, %d co-change(s))", c.Path, c.Tier.name(), c.CoChanges)
-			if len(ids) == 0 && c.Tier == tierWeak {
-				weak = append(weak, label)
+			if len(ids) == 0 && c.Tier != tierStrong {
+				suggested = append(suggested, label)
 				continue
 			}
 			files = append(files, c.Path)
 			shown = append(shown, label)
 		}
-		if len(weak) > 0 {
-			fmt.Fprintf(out, "%-9s suggested (weak): %s\n", s.ID(), strings.Join(weak, ", "))
+		if len(suggested) > 0 {
+			fmt.Fprintf(out, "%-9s suggested (not written): %s — confirm with spec covers --infer %s\n", s.ID(), strings.Join(suggested, ", "), s.ID())
 		}
 		if len(files) == 0 {
-			fmt.Fprintf(out, "%-9s no strong or moderate evidence yet — add covers: by hand\n", s.ID())
+			fmt.Fprintf(out, "%-9s no strong evidence yet — add covers: by hand or confirm suggestions with spec covers --infer %s\n", s.ID(), s.ID())
 			continue
 		}
 		s := s
