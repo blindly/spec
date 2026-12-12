@@ -1365,6 +1365,12 @@ func cmdValidate(out, errOut io.Writer) error {
 	}
 	for _, s := range specs {
 		for _, dep := range s.Field("depends_on") {
+			if _, ok := parseCrossRepoRef(dep); ok {
+				// Cross-repo refs are resolved against local sibling repos;
+				// a missing sibling is a warning (spec check), not a hard
+				// validation failure — the checkout may be absent here.
+				continue
+			}
 			if st.Get(dep) == nil {
 				fail("%s: depends_on references unknown spec %s", s.ID(), dep)
 			}
@@ -1441,6 +1447,10 @@ type roadmapDependency struct {
 	path      string
 	missing   bool
 	satisfied bool
+	external  bool   // cross-repo reference
+	repo      string // resolved upstream repo root (external only)
+	repoName  string // display name (alias or basename)
+	detail    string // human explanation when unresolved
 }
 
 type roadmapEntry struct {
@@ -1451,6 +1461,9 @@ type roadmapEntry struct {
 // roadmapDependencyState resolves one dependency using the type-aware
 // satisfaction rules in FEAT-063.
 func roadmapDependencyState(cfg Config, byID map[string]Spec, id string) roadmapDependency {
+	if ref, ok := parseCrossRepoRef(id); ok {
+		return crossRepoRoadmapDependency(cfg, ref)
+	}
 	d := roadmapDependency{id: id, status: "missing", missing: true}
 	s, ok := byID[id]
 	if !ok {
@@ -1478,6 +1491,30 @@ func roadmapDependencyState(cfg Config, byID map[string]Spec, id string) roadmap
 	if cfg.isDone(s.Status()) || s.IsIdea() {
 		d.satisfied = false
 	}
+	return d
+}
+
+// crossRepoRoadmapDependency adapts a resolved cross-repo reference into
+// the roadmap's dependency shape. Unresolved refs report missing=true and
+// a human detail so the blocked section can explain them.
+func crossRepoRoadmapDependency(cfg Config, ref crossRepoRef) roadmapDependency {
+	st := loadCrossRepoStatus(cfg, ref)
+	d := roadmapDependency{
+		id:       ref.key(),
+		title:    st.title,
+		typ:      st.typ,
+		status:   st.status,
+		external: true,
+		repo:     st.root,
+		repoName: ref.alias,
+		detail:   st.detail,
+	}
+	if !st.found {
+		d.missing = true
+		d.satisfied = false
+		return d
+	}
+	d.satisfied = st.satisfied
 	return d
 }
 
@@ -1598,7 +1635,17 @@ func writeOperationalRoadmap(st Store, cfg Config) string {
 		for _, entry := range blocked {
 			writeRoadmapEntry(&b, st.Root, entry.spec)
 			for _, dep := range entry.blockers {
-				if dep.missing {
+				if dep.external {
+					switch {
+					case dep.missing && dep.detail != "":
+						fmt.Fprintf(&b, "  - blocked by **%s** (external, unresolved: %s)\n", dep.id, dep.detail)
+					case dep.missing:
+						fmt.Fprintf(&b, "  - blocked by **%s** (external, missing)\n", dep.id)
+					default:
+						fmt.Fprintf(&b, "  - blocked by **%s** — %s (%s, external, %s)\n",
+							dep.id, dep.title, dep.typ, dep.status)
+					}
+				} else if dep.missing {
 					fmt.Fprintf(&b, "  - blocked by **%s** (missing)\n", dep.id)
 				} else {
 					fmt.Fprintf(&b, "  - blocked by **%s** — [%s](%s) (%s, %s)\n",

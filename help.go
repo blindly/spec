@@ -355,10 +355,12 @@ var commandDocs = []commandDoc{
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},
-	{"roadmap", `  spec roadmap [--inventory] [--json] [file.md] Show active work as ready or blocked; refined ideas ready to promote`},
+	{"roadmap", `  spec roadmap [--inventory] [--json] [file.md] Show active work as ready or blocked; refined ideas ready to promote.
+                                     Cross-repo depends_on (alias:SPEC-ID) appears as external blockers`},
 	{"graph", `  spec graph [--format text|mermaid|dot|json] [--edges KIND]... [--impact FILE|ID]
                                      Spec relationship graph: depends_on (default), covers,
                                      requirements, and facts, derived from specs.
+                                     Cross-repo depends_on (alias:SPEC-ID) shows as external.
                                      --impact reports the specs a file or id affects.`},
 	{"trace", `  spec trace                         Requirements traceability`},
 	{"draft", `  spec draft feature <title>         Generate feature draft (LLM agent if configured)`},

@@ -153,6 +153,8 @@ verify:
 
 `depends_on` means a prerequisite: the depending spec is blocked until the dependency reaches its type-specific settled state. It is not a loose “related to” reference. The operational `spec roadmap` report uses direct dependencies only: project and feature dependencies are satisfied when implemented and unarchived, completed task dependencies remain satisfied when archived, ADR dependencies when accepted and unarchived, and imported documents while active and unarchived.
 
+`depends_on` may also name work in another **local** spec-managed repo as `alias:SPEC-ID` (for example `ts-engine:FEAT-020`). The alias resolves offline: an explicit `repo_aliases: [alias=/path/to/repo]` entry wins, otherwise a bare alias matches a repo in the local registry by directory basename. `spec roadmap` shows these as `external` blockers with the upstream status, `spec graph` draws them as `external` nodes, and `spec check` warns when an alias, path, or spec cannot be resolved — never failing, since a sibling checkout may simply be absent. Cross-repo edges are read-only and one-way; this repo never writes to the referenced repo, and `spec validate` accepts `alias:SPEC-ID` without an upstream checkout.
+
 All operations are filesystem-only; no network access is required. LLM
 agent commands only run when an agent is configured; offline commands and
 deterministic fallbacks remain available where documented.
@@ -285,6 +287,7 @@ done_statuses: [deprecated, rejected]   # no longer valid: hidden on the web boa
 idea_statuses: [new, refined, discarded]   # lifecycle for inbox ideas (separate from statuses)
 lint_ignore: []        # semantic lint rules to suppress in `spec check`
                        # ({empty-section|unchecked-criteria|unsatisfied-dependency|all}); union of global+repo
+repo_aliases: []       # cross-repo depends_on aliases: [ts-engine=/path/to/ts-engine]; union of global+repo
 verify: [go test ./..., spec validate, spec check]   # run by `spec verify`, after `spec apply`, `spec commit --verify`
 pre_commit: [ruff check, biome check]   # fast checks run by `spec commit` and the pre-commit hook
 pre_apply_skills: [sdd-blueprint-development]   # optional skill hooks run before `spec apply` execution

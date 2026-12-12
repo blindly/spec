@@ -1,11 +1,12 @@
 ---
-created: 2026-12-11
 covers: [commands.go, graph.go, graph_test.go, main.go, completion.go, help.go, README.md]
+created: 2026-12-11
 id: FEAT-099
 promoted_from: IDEA-028
 status: implemented
 title: Spec relationship graph
 type: feature
+verified: 564b628376b53ac22c4e954111c38bcf8d38271a
 ---
 
 # Spec relationship graph

@@ -127,6 +127,12 @@ func buildGraph(specs []Spec, kinds map[string]bool) graphData {
 		addNode(graphNode{ID: s.ID(), Kind: "spec", Label: s.ID() + ": " + s.Title(), Type: s.Type(), Status: s.Status()})
 		if kinds[edgeDepends] {
 			for _, dep := range s.Field("depends_on") {
+				if ref, ok := parseCrossRepoRef(dep); ok {
+					id := ref.key()
+					addNode(graphNode{ID: id, Kind: "external", Label: id})
+					edges = append(edges, graphEdge{From: s.ID(), To: id, Kind: edgeDepends, Label: "external"})
+					continue
+				}
 				edges = append(edges, graphEdge{From: s.ID(), To: dep, Kind: edgeDepends})
 			}
 		}

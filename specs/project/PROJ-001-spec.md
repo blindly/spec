@@ -184,6 +184,13 @@ and implement specs. A local web UI provides browsing and editing.
   per-spec warnings. Rules are individually suppressible through config so
   false positives can be managed; lint never fails a check by itself, leaving
   structural enforcement to `spec validate`.
+- REQ-031: A spec can declare a prerequisite in another **local**
+  spec-managed repo with a `alias:SPEC-ID` `depends_on` entry. Aliases
+  resolve offline from explicit `repo_aliases:` config or the local repo
+  registry; an unresolved alias, path, or spec is reported (roadmap, graph,
+  `spec check`) but never fails `spec validate`, since a sibling checkout may
+  be absent. Cross-repo edges are read-only and one-way, and upstream
+  satisfaction follows the same type-aware rules as local dependencies.
 
 ## Architecture
 

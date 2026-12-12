@@ -169,6 +169,9 @@ type jsonRoadmapDep struct {
 	Status    string `json:"status"`
 	Missing   bool   `json:"missing"`
 	Satisfied bool   `json:"satisfied"`
+	External  bool   `json:"external,omitempty"`
+	Repo      string `json:"repo,omitempty"`
+	Detail    string `json:"detail,omitempty"`
 }
 
 type jsonBlocked struct {
@@ -204,6 +207,7 @@ func buildOperationalRoadmapJSON(st Store, cfg Config) roadmapJSON {
 		for _, d := range e.blockers {
 			b.Blockers = append(b.Blockers, jsonRoadmapDep{
 				ID: d.id, Title: d.title, Type: d.typ, Status: d.status, Missing: d.missing, Satisfied: d.satisfied,
+				External: d.external, Repo: d.repoName, Detail: d.detail,
 			})
 		}
 		res.Blocked = append(res.Blocked, b)

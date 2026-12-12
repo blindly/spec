@@ -177,6 +177,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   type-aware: implemented unarchived projects/features, implemented tasks
   (even when archived as execution history), accepted unarchived ADRs, and
   active unarchived imported documents.
+- **Cross-repo prerequisites** use `depends_on: ["alias:SPEC-ID"]` to name
+  work in another local spec-managed repo (e.g. `ts-engine:FEAT-020`). The
+  alias resolves offline from `repo_aliases: [alias=/path]` or the local
+  repo registry (by directory basename). `spec roadmap` shows these as
+  `external` blockers, `spec graph` as `external` nodes, and `spec check`
+  warns when unresolved — never fails, and `spec validate` accepts them
+  without an upstream checkout. Edges are read-only and one-way.
 - **Prefer `--json` when you are the consumer.** When the output is for your
   own reasoning rather than to show the user, pass `--json` to `spec status`,
   `spec ls`, `spec inbox`, `spec drift`, and `spec roadmap` and parse the
