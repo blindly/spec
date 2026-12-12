@@ -122,6 +122,12 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    inspection. Human output compacts long shared-coverage lists; use
    `--json` when automation needs every covering or execution ID. Use an
    exemption or spec-neutral subject only for spec-neutral work.
+   Independently confirming that an implemented spec's acceptance criteria
+   are actually met is `spec acceptance <id>` (or the post-apply pass
+   controlled by `acceptance_review: ask|auto|off`). It runs on the review
+   agent class and records an advisory `satisfied|unsatisfiable|failed`
+   verdict; it never rewrites code or unsets `implemented`, and exits
+   nonzero on a non-satisfied verdict so CI can gate on it.
    In a spec-managed repo, never mutate repository state with raw git
    commands: do not run `git add`, `git commit`, or `git push`.
    `spec commit` and `spec push` are the supported mutation interfaces because

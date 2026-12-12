@@ -2050,6 +2050,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	type result struct {
 		id, outcome string
 		ok          bool
+		changed     []string
 	}
 	var results []result
 	var affected []string
@@ -2076,7 +2077,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		}
 		fmt.Fprintf(out, "\n%s: %s\n", s.ID(), outcome)
 		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)
-		results = append(results, result{s.ID(), outcome, ok})
+		results = append(results, result{s.ID(), outcome, ok, changed})
 	}
 	failed := 0
 	for _, r := range results {
@@ -2088,6 +2089,27 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		fmt.Fprintln(out, "\nSummary:")
 		for _, r := range results {
 			fmt.Fprintf(out, "  %-10s %s\n", r.id, r.outcome)
+		}
+	}
+	// Independent acceptance review (FEAT-108): advisory, after success and
+	// before drift review. Never changes an apply outcome.
+	if len(results) > 0 {
+		changedByID := map[string][]string{}
+		var accepted []Spec
+		for _, r := range results {
+			if r.ok {
+				changedByID[r.id] = r.changed
+				if s := st.Get(r.id); s != nil {
+					accepted = append(accepted, *s)
+				}
+			}
+		}
+		if len(accepted) > 0 {
+			if ars := maybeAcceptanceReview(in, out, errOut, st, cfg, accepted, func(id string) []string {
+				return sortedChanged(changedByID[id])
+			}, "verification passed", opts); len(ars) > 0 {
+				fmt.Fprintln(out)
+			}
 		}
 	}
 	// The drift check isn't optional: other specs covering files the run

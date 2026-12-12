@@ -509,6 +509,15 @@ var commandDocs = []commandDoc{
                                        Exit codes: 0 clean, 1 findings, 2 operational failure.
                                        Uses the review agent class (review_agent/review_agent_cmd,
                                        agents.review.*), falling back to the base agent`},
+	{"acceptance", `  spec acceptance [--base <ref>] [--json] <id>...
+                                     Independently review implemented specs' acceptance criteria
+                                       against the diff (working tree, or commits since --base)
+                                       and record a satisfied|unsatisfiable|failed verdict with
+                                       evidence. Advisory: never rewrites code or unsets status.
+                                       Exit codes: 0 all satisfied, 1 a non-satisfied verdict,
+                                       2 operational failure. Uses the review agent class.
+                                       After apply, acceptance_review: ask|auto|off controls an
+                                       automatic pass (ask prompts; off skips)`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},
 	{"verified", `  spec verified <id>...              Mark specs as checked and accurate (clears drift until code changes)`},
 	{"skill", `  spec skill                           List enabled skills (source + status + description)

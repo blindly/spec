@@ -218,6 +218,15 @@ and implement specs. A local web UI provides browsing and editing.
   `--yes`, similarity is advisory and never auto-merges, deferring leaves the
   idea unchanged, and a deterministic `--json` report exposes the same review
   to harnesses without prompting.
+- REQ-036: After a successful explicit apply, an independent acceptance
+  reviewer can compare a target spec's acceptance criteria with the actual
+  diff and verification outcome and record a structured verdict (`satisfied`,
+  `unsatisfiable`, or `failed`) with evidence. Policy is configured
+  (`acceptance_review: ask|auto|off`, default ask) and the reviewer uses the
+  review agent class, not the implementer. Non-satisfied verdicts are
+  advisory — they never unset `implemented`, rewrite code, or fail apply —
+  but are recorded on the spec and surfaced by `spec acceptance <id>`, which
+  can gate CI and emits ADR-006 JSON.
 
 ## Architecture
 
