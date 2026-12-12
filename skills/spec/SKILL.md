@@ -235,6 +235,11 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   `spec apply --print` outputs the prompts without running hooks;
   `spec apply --worktree <id>` runs one target in a temporary clean git
   worktree and imports only a successful diff.
+- Every `spec apply` run records a gitignored journal entry under
+  `.spec/apply-journal/` (agent, model, prompt hash, timing, changed files,
+  outcome). Use `spec apply log [--json] [target]` to see history and
+  `spec ps` to spot a spec whose last apply failed. The journal is debug
+  history — it does not resume work — and never stores prompts.
 - `spec advise` is read-only orientation: it inspects validation/check
   state, git dirtiness, drift, dependency-ready accepted work, due
   reminders, placeholders, and refined ideas, then prints one deterministic

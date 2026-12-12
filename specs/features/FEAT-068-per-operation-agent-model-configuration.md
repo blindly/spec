@@ -6,6 +6,7 @@ promoted_from: IDEA-004
 status: implemented
 title: Per-operation agent/model configuration
 type: feature
+verified: e08d0c504094d3f808e9be6191d75e677559c1d9
 ---
 
 # Per-operation agent/model configuration

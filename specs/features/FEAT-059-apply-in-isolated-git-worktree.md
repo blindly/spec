@@ -5,7 +5,7 @@ id: FEAT-059
 status: implemented
 title: Apply in isolated git worktree
 type: feature
-verified: 771b1765871e1653856dda69f909c8ee0cc9e61b
+verified: e08d0c504094d3f808e9be6191d75e677559c1d9
 ---
 
 # Apply in isolated git worktree

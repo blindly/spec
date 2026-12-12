@@ -384,7 +384,10 @@ var commandDocs = []commandDoc{
                                        --no-verify skips verify · --no-review skips the post-apply
                                        drift review of other affected specs · --worktree runs one
                                        explicit target in a temporary clean git worktree and imports
-                                       only a successful diff · --force overrides eligibility and placeholder refusal`},
+	                                       only a successful diff · --force overrides eligibility and placeholder refusal
+  spec apply log [--json] [--limit N] [target]
+                                       Show the apply-run journal: recent runs with agent, model,
+                                       timing, changed files, and outcome (read-only; never resumes)`},
 	{"role", `  spec role [edit|refine|adopt]      Show/edit/refine the effective role (.spec/role.md or persona);
                                        adopt copies the active persona into .spec/role.md`},
 	{"persona", `  spec persona [new|edit|refine <name>|use <name|none>|view [name]]   Manage the shared
@@ -399,7 +402,8 @@ var commandDocs = []commandDoc{
                                        skill paths; unrelated local skills are not audited.
                                        --force does not bypass global ownership checks.
                                        spec skill sync remains supported`},
-	{"ps", `  spec ps                            List specs in flight (not yet done) — the queue, not the dashboard`},
+	{"ps", `  spec ps [--json]                   List specs in flight (not yet done) — the queue, not the dashboard;
+                                       marks each with its last apply-journal run when recorded`},
 	{"advise", `  spec advise [--agent|--no-agent] [--all] [--json]
                                        Read-only next-action advice from deterministic repository signals.
                                        A configured agent interprets the bounded snapshot by default;

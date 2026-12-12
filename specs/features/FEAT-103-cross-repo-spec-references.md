@@ -1,11 +1,12 @@
 ---
-created: 2026-12-11
 covers: [crossrepo.go, crossrepo_test.go, commands.go, graph.go, jsonout.go, facts.go, config.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+created: 2026-12-11
 id: FEAT-103
 promoted_from: IDEA-005
 status: implemented
 title: Cross-repo spec references
 type: feature
+verified: e08d0c504094d3f808e9be6191d75e677559c1d9
 ---
 
 # Cross-repo spec references

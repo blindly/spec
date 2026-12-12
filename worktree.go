@@ -7,11 +7,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // applyInWorktree runs one apply target in a temporary detached worktree and
 // imports only the proven diff back into the main work tree (FEAT-059).
 func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, opts applyOpts, out, errOut io.Writer) (string, bool, []string) {
+	model := ""
+	if settings, err := cfg.agentSettings(implementationAgent); err == nil {
+		model = settings.model
+	}
 	dir, base, err := newApplyWorktree(st.Root)
 	if err != nil {
 		return "failed: " + err.Error(), false, nil
@@ -27,21 +32,28 @@ func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, opts applyOpts, ou
 		return "failed: pre-apply hooks removed apply target " + s.ID(), false, nil
 	}
 	prompt := applyPrompt(wt, *fresh, applyVerifyNote(wt, cfg))
+	start := time.Now()
 	_, runErr := ag.runLive(prompt, dir, cfg.AgentTimeout, out)
+	end := time.Now()
 	outcome, ok := applyOutcome(wt, cfg, s.ID(), runErr, opts, out, errOut)
 	if !ok {
+		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, outcome, false)
 		return outcome, false, nil
 	}
 	patch, changed, err := worktreePatch(dir, base)
 	if err != nil {
+		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, "failed: "+err.Error(), false)
 		return "failed: " + err.Error(), false, nil
 	}
 	if strings.TrimSpace(patch) == "" {
+		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, "failed: no file changes", false)
 		return "failed: agent marked the target implemented without changing files", false, nil
 	}
 	if err := applyPatch(st.Root, patch); err != nil {
+		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, changed, "failed: "+err.Error(), false)
 		return "failed: could not apply worktree diff: " + err.Error(), false, nil
 	}
+	recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, changed, outcome, true)
 	return outcome, true, changed
 }
 

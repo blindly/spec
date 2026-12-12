@@ -392,3 +392,43 @@ func buildStatusJSON(st Store, cfg Config) jsonStatus {
 	}
 	return res
 }
+
+// --- ps ---
+
+type jsonPsSpec struct {
+	ID      string         `json:"id"`
+	Type    string         `json:"type"`
+	Status  string         `json:"status"`
+	Title   string         `json:"title"`
+	LastRun *jsonPsLastRun `json:"last_apply,omitempty"`
+}
+
+type jsonPsLastRun struct {
+	ID          string `json:"id"`
+	Agent       string `json:"agent"`
+	Model       string `json:"model,omitempty"`
+	FinishedAt  string `json:"finished_at"`
+	OK          bool   `json:"ok"`
+	Disposition string `json:"disposition"`
+	Worktree    bool   `json:"worktree"`
+}
+
+type psJSON struct {
+	Repository string       `json:"repository"`
+	InFlight   []jsonPsSpec `json:"in_flight"`
+}
+
+func buildPsJSON(st Store, flight []Spec, lastRuns map[string]applyJournalEntry) psJSON {
+	res := psJSON{Repository: st.Root, InFlight: []jsonPsSpec{}}
+	for _, s := range flight {
+		item := jsonPsSpec{ID: s.ID(), Type: s.Type(), Status: s.Status(), Title: s.Title()}
+		if e, ok := lastRuns[s.ID()]; ok {
+			item.LastRun = &jsonPsLastRun{
+				ID: e.ID, Agent: e.Agent, Model: e.Model, FinishedAt: e.FinishedAt,
+				OK: e.OK, Disposition: e.Disposition, Worktree: e.Worktree,
+			}
+		}
+		res.InFlight = append(res.InFlight, item)
+	}
+	return res
+}

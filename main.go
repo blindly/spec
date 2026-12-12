@@ -32,7 +32,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		}
 		return statusReport(o, e, asJSON)
 	},
-	"ps":       func(a []string, o, e io.Writer) error { return cmdPs(o, e) },
+	"ps":       func(a []string, o, e io.Writer) error { return cmdPsArgs(o, e, a) },
 	"advise":   func(a []string, o, e io.Writer) error { return cmdAdvise(o, e, a) },
 	"commit":   func(a []string, o, e io.Writer) error { return cmdCommit(o, e, a) },
 	"push":     func(a []string, o, e io.Writer) error { return cmdPush(o, e, a) },
@@ -161,6 +161,11 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		return cmdRoadmapMode(o, e, file, inventory)
 	},
 	"apply": func(a []string, o, e io.Writer) error {
+		// `spec apply log` shows the apply-run journal (FEAT-104) instead of
+		// running anything; it's the debug view, not a resume mechanism.
+		if len(a) > 0 && a[0] == "log" {
+			return cmdApplyLog(o, a[1:])
+		}
 		// extract flags manually: Go's flag pkg stops at the first
 		// positional arg, so `spec apply ID --force` would lose --force
 		var ids []string

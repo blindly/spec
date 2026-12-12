@@ -919,14 +919,33 @@ func gitStatusLines(root string) []string {
 var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // cmdPs lists specs still in flight — the queue, not the dashboard
-// (FEAT-035). Sorted by configured status order, then id.
+// (FEAT-035). Sorted by configured status order, then id. It also shows
+// the most recent apply-journal run per in-flight spec (FEAT-104) so a
+// failed or interrupted apply is visible without rerunning anything.
 func cmdPs(out, errOut io.Writer) error {
+	return cmdPsArgs(out, errOut, nil)
+}
+
+func cmdPsArgs(out, errOut io.Writer, args []string) error {
+	asJSON := false
+	for _, arg := range args {
+		switch arg {
+		case "--json":
+			asJSON = true
+		default:
+			return fmt.Errorf("unknown flag %s (usage: spec ps [--json])", arg)
+		}
+	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Repository: %s\n", st.Root)
 	flight := inFlightSpecs(st, loadConfig(st.Root))
+	lastRuns := lastJournalByTarget(st.Root)
+	if asJSON {
+		return writeJSON(out, buildPsJSON(st, flight, lastRuns))
+	}
+	fmt.Fprintf(out, "Repository: %s\n", st.Root)
 	if len(flight) == 0 {
 		fmt.Fprintln(out, "\nIn flight: none")
 		return nil
@@ -934,9 +953,28 @@ func cmdPs(out, errOut io.Writer) error {
 	fmt.Fprintf(out, "\nIn flight: %d\n", len(flight))
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, s := range flight {
-		fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", s.ID(), s.Type(), s.Status(), s.Title())
+		line := fmt.Sprintf("  %s\t%s\t%s\t%s", s.ID(), s.Type(), s.Status(), s.Title())
+		if e, ok := lastRuns[s.ID()]; ok {
+			state := "ok"
+			if !e.OK {
+				state = "failed"
+			}
+			line += fmt.Sprintf("\tlast apply %s (%s)", e.FinishedAt, state)
+		}
+		fmt.Fprintln(w, line)
 	}
 	return w.Flush()
+}
+
+// lastJournalByTarget returns the newest journal entry per target id.
+func lastJournalByTarget(root string) map[string]applyJournalEntry {
+	out := map[string]applyJournalEntry{}
+	for _, e := range readApplyJournal(root) { // newest first
+		if _, ok := out[e.Target]; !ok {
+			out[e.Target] = e
+		}
+	}
+	return out
 }
 
 // inFlightSpecs returns non-idea, non-archived specs whose status is
@@ -1989,6 +2027,10 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	}
 	var results []result
 	var affected []string
+	journalModel := ""
+	if s, err := cfg.agentSettings(implementationAgent); err == nil {
+		journalModel = s.model
+	}
 	for _, s := range targets {
 		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
 		var outcome string
@@ -1999,9 +2041,12 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		} else {
 			prompt := applyPrompt(st, s, verifyNote)
 			snap := snapshotTree(st.Root)
+			start := time.Now()
 			_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)
+			end := time.Now()
 			outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
 			changed = changedSince(st.Root, snap)
+			recordApplyJournal(st, s.ID(), ag.name, journalModel, prompt, start, end, false, "", changed, outcome, ok)
 		}
 		fmt.Fprintf(out, "\n%s: %s\n", s.ID(), outcome)
 		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)

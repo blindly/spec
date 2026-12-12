@@ -191,6 +191,13 @@ and implement specs. A local web UI provides browsing and editing.
   `spec check`) but never fails `spec validate`, since a sibling checkout may
   be absent. Cross-repo edges are read-only and one-way, and upstream
   satisfaction follows the same type-aware rules as local dependencies.
+- REQ-032: Each `spec apply` run records a durable, gitignored, structured
+  journal entry under `.spec/apply-journal/` — target, agent, model, a
+  prompt hash (never the prompt), start/finish times, worktree use, changed
+  files, verification outcome, and disposition. The journal is debug
+  history surfaced by `spec apply log` and per-spec last-run markers in
+  `spec ps`; it is best-effort, never alters an apply outcome, and does not
+  resume interrupted work.
 
 ## Architecture
 
