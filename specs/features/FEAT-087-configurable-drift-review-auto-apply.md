@@ -1,11 +1,12 @@
 ---
 covers: [commands.go, completion.go, config.go, driftcmd.go, drift_test.go, help.go, spec_test.go, README.md]
 created: 2026-12-09
+depends_on: [FEAT-012, FEAT-043]
 id: FEAT-087
 status: implemented
 title: Configurable drift review policy
 type: feature
-depends_on: [FEAT-012, FEAT-043]
+verified: c4c67cb6be838eb14a9b8c07d0e533745e66b370
 ---
 
 # Configurable drift review policy

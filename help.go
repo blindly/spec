@@ -92,7 +92,11 @@ A spec in the system view **may be stale** when code it covers changed
 after the spec was last updated. Each spec lists the files it covers in
 ` + "`covers:`" + ` frontmatter (exact paths, ` + "`dir/`" + `, or globs). ` + "`spec apply`" + ` records
 the files the agent changed; ` + "`spec covers --infer`" + ` fills it in from git
-history for older specs.
+history for older specs, ranked by evidence: a file that repeatedly travels
+with the spec (strong), one that landed in its newest commit (moderate), or
+an older single co-change (weak, suggested but not auto-written). Drift output
+marks each changed file ` + "`(explicit)`" + ` and surfaces strong
+inferred-but-uncovered changes as ` + "`(inferred)`" + ` advice.
 
 ` + "```" + `
 spec drift                 # list possibly-stale specs, with the commits involved
@@ -518,7 +522,10 @@ var commandDocs = []commandDoc{
                                        2 operational failure. Uses the review agent class.
                                        After apply, acceptance_review: ask|auto|off controls an
                                        automatic pass (ask prompts; off skips)`},
-	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers`},
+	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers.
+                                       --infer ranks candidates by co-change evidence. Bare --infer
+                                       writes strong and moderate evidence for empty covers and
+                                       suggests weak ones; naming ids writes their full inference`},
 	{"verified", `  spec verified <id>...              Mark specs as checked and accurate (clears drift until code changes)`},
 	{"skill", `  spec skill                           List enabled skills (source + status + description)
                                        and local dirs spec doesn't manage

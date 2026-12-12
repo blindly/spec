@@ -6,7 +6,7 @@ promoted_from: IDEA-005
 status: implemented
 title: Cross-repo spec references
 type: feature
-verified: e08d0c504094d3f808e9be6191d75e677559c1d9
+verified: c4c67cb6be838eb14a9b8c07d0e533745e66b370
 ---
 
 # Cross-repo spec references

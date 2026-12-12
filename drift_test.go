@@ -67,6 +67,17 @@ func liveFeature(t *testing.T, st Store, title string, covers ...string) Spec {
 	return s
 }
 
+// editSpecBody preserves frontmatter and appends a line, so a commit changes
+// the spec's content (unlike a covers-only edit).
+func editSpecBody(t *testing.T, st Store, s Spec) {
+	t.Helper()
+	raw, err := os.ReadFile(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, st, relPath(st, s.Path), string(raw)+"\nedited\n")
+}
+
 func driftOf(t *testing.T, st Store, id string) *driftInfo {
 	t.Helper()
 	g := loadGit(st.Root)
@@ -217,7 +228,7 @@ func TestCoversChangeDoesNotCountAsUpdate(t *testing.T) {
 	commit("init")
 	writeFile(t, st, "app.go", "2")
 	commit("change app")
-	if err := cmdCovers(io.Discard, []string{"--infer"}); err != nil {
+	if err := cmdCovers(io.Discard, []string{"--infer", s.ID()}); err != nil {
 		t.Fatal(err)
 	}
 	if driftOf(t, st, s.ID()) == nil {
@@ -257,19 +268,66 @@ func TestCoversInfer(t *testing.T) {
 	writeFile(t, st, "thing_test.go", "package x\n")
 	writeFile(t, st, "README.md", "# r\n")
 	commit("implement thing")
+	// a newer spec-only change makes the thing.go co-change older → weak
+	editSpecBody(t, st, s)
+	commit("refine spec")
 	writeFile(t, st, "later.go", "package x\n")
 	commit("unrelated later")
 	var out bytes.Buffer
 	if err := cmdCovers(&out, []string{"--infer"}); err != nil {
 		t.Fatal(err)
 	}
+	// one older single co-change is weak: the whole-repo sweep suggests it
+	// but does not write it.
+	if got := st.Get(s.ID()).Field("covers"); len(got) != 0 {
+		t.Fatalf("weak evidence must not be auto-written: %v\n%s", got, out.String())
+	}
+	if !strings.Contains(out.String(), "suggested (weak)") || !strings.Contains(out.String(), "thing.go") {
+		t.Fatalf("weak candidate should be suggested:\n%s", out.String())
+	}
+	// naming the id is confirmation: full inference is written.
+	out.Reset()
+	if err := cmdCovers(&out, []string{"--infer", s.ID()}); err != nil {
+		t.Fatal(err)
+	}
 	if got := st.Get(s.ID()).Field("covers"); len(got) != 1 || got[0] != "thing.go" {
-		t.Fatalf("inferred covers: %v\n%s", got, out.String())
+		t.Fatalf("explicit-id inferred covers: %v\n%s", got, out.String())
 	}
 	out.Reset()
 	cmdCovers(&out, nil)
 	if !strings.Contains(out.String(), s.ID()) || !strings.Contains(out.String(), "thing.go") {
 		t.Fatalf("covers listing: %s", out.String())
+	}
+}
+
+func TestInferCandidatesTiers(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s := liveFeature(t, st, "tiers")
+	// oldest: strong.go and weak.go once each, weak.go only here
+	writeFile(t, st, "strong.go", "package x\n")
+	writeFile(t, st, "weak.go", "package x\n")
+	commit("spec + strong + weak")
+	// strong again: strong.go's second co-change, and the spec travels along
+	editSpecBody(t, st, s)
+	writeFile(t, st, "strong.go", "package x // 2\n")
+	commit("spec + strong #2")
+	// moderate: only in the newest spec-touching commit
+	editSpecBody(t, st, s)
+	writeFile(t, st, "moderate.go", "package x\n")
+	commit("spec + moderate")
+	cands := loadGitFull(st.Root).inferCandidates(*st.Get(s.ID()))
+	tierOf := map[string]coverageTier{}
+	for _, c := range cands {
+		tierOf[c.Path] = c.Tier
+	}
+	if tierOf["strong.go"] != tierStrong || tierOf["moderate.go"] != tierModerate || tierOf["weak.go"] != tierWeak {
+		t.Fatalf("tiers: %+v (candidates %+v)", tierOf, cands)
+	}
+	for i := 1; i < len(cands); i++ {
+		if cands[i-1].Tier > cands[i].Tier {
+			t.Fatalf("candidates not ordered strong→weak: %+v", cands)
+		}
 	}
 }
 
@@ -315,7 +373,7 @@ func TestDriftCommandOutputAndCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := out.String()
-	for _, want := range []string{s.ID() + "  may be stale — app.go changed", "Change the app", "No coverage, can't check (run spec covers --infer): " + bare.ID(), "1 spec(s) may be stale"} {
+	for _, want := range []string{s.ID() + "  may be stale — app.go (explicit) changed", "Change the app", "No coverage, can't check (run spec covers --infer): " + bare.ID(), "1 spec(s) may be stale"} {
 		if !strings.Contains(o, want) {
 			t.Fatalf("drift output missing %q:\n%s", want, o)
 		}
@@ -774,5 +832,37 @@ func TestDriftReviewInvalidPolicy(t *testing.T) {
 				t.Fatalf("expected policy diagnostic, got %v", err)
 			}
 		})
+	}
+}
+
+func TestDriftProvenanceExplicitAndInferred(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	// inferred.go travels with the spec repeatedly but is never covered.
+	s := liveFeature(t, st, "prov", "app.go")
+	writeFile(t, st, "app.go", "package app\n")
+	writeFile(t, st, "inferred.go", "package app\n")
+	commit("spec + code")
+	editSpecBody(t, st, s)
+	writeFile(t, st, "inferred.go", "package app // 2\n")
+	commit("spec + code again")
+	// newer code changes: app.go (explicit) and inferred.go (strong, uncovered)
+	writeFile(t, st, "app.go", "package app // 3\n")
+	writeFile(t, st, "inferred.go", "package app // 3\n")
+	commit("change both")
+	d := loadGitHistory(st.Root).drift(*st.Get(s.ID()))
+	if d == nil || !containsStr(d.Files, "app.go") {
+		t.Fatalf("explicit change not flagged: %+v", d)
+	}
+	if containsStr(d.Files, "inferred.go") {
+		t.Fatalf("uncovered file must not drive staleness: %v", d.Files)
+	}
+	if !containsStr(d.InferredFiles, "inferred.go") {
+		t.Fatalf("strong inferred-but-uncovered change missing: %v", d.InferredFiles)
+	}
+	var out bytes.Buffer
+	printDrift(&out, d)
+	if !strings.Contains(out.String(), "app.go (explicit)") || !strings.Contains(out.String(), "inferred.go (inferred)") {
+		t.Fatalf("provenance labels missing:\n%s", out.String())
 	}
 }

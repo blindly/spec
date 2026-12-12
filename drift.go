@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,7 @@ type gitCommit struct {
 type gitRepo struct {
 	root    string
 	head    string
+	full    bool            // commits carry every file changed, not just watched paths
 	commits []gitCommit     // newest first; only files under specs/ or covered by a spec
 	dirty   map[string]bool // uncommitted changes (tracked or untracked), relative to root
 	// specChange["<sha>:<spec path>"] is true when that commit changed the
@@ -154,12 +156,20 @@ func loadGitFull(root string) *gitRepo {
 	return loadGitPaths(root, []string{specDir}, true)
 }
 
+// loadGitHistory reads all history with every changed file, so drift can see
+// code files a spec doesn't explicitly cover (strong inferred candidates)
+// alongside the explicit ones. It skips the whole-repo history cost for the
+// fast system view by being opt-in.
+func loadGitHistory(root string) *gitRepo {
+	return loadGitPaths(root, nil, true)
+}
+
 func loadGitPaths(root string, paths []string, fullDiff bool) *gitRepo {
 	head, dirty, ok := gitDirtyState(root)
 	if !ok {
 		return nil
 	}
-	g := &gitRepo{root: root, head: head, dirty: dirty, specChange: map[string]bool{}, dirtySpecChange: map[string]bool{}}
+	g := &gitRepo{root: root, head: head, full: fullDiff, dirty: dirty, specChange: map[string]bool{}, dirtySpecChange: map[string]bool{}}
 	if head == "" {
 		return g
 	}
@@ -167,7 +177,9 @@ func loadGitPaths(root string, paths []string, fullDiff bool) *gitRepo {
 	if fullDiff {
 		args = append(args, "--full-diff")
 	}
-	out, err := runGit(root, append(append(args, "--"), paths...)...)
+	gitArgs := append(args, "--")
+	gitArgs = append(gitArgs, paths...)
+	out, err := runGit(root, gitArgs...)
 	if err != nil {
 		return nil
 	}
@@ -302,9 +314,13 @@ func isCodeFile(rel string) bool {
 type driftInfo struct {
 	Spec        Spec
 	Checkpoint  string      // SHA the spec was last updated/verified at
-	Files       []string    // covered files changed since the checkpoint
+	Files       []string    // explicitly covered files changed since the checkpoint
 	Commits     []gitCommit // commits since the checkpoint touching covered files, newest first
 	Uncommitted []string    // covered files with uncommitted changes
+	// InferredFiles are changed files with strong co-change evidence that the
+	// spec does not cover explicitly. They are advisory: they never make a
+	// spec stale, but they expose a coverage gap.
+	InferredFiles []string
 }
 
 // contentChanged reports whether commit sha changed the spec's content, not
@@ -373,6 +389,9 @@ func (g *gitRepo) drift(s Spec) *driftInfo {
 	if len(d.Files) == 0 {
 		return nil
 	}
+	if g.full {
+		d.InferredFiles = g.strongInferred(d)
+	}
 	return d
 }
 
@@ -403,25 +422,139 @@ func (g *gitRepo) systemDrift(st Store, cfg Config) (stale []*driftInfo, uncover
 	return stale, uncovered
 }
 
-// inferCovers derives coverage from history: the code files changed in the
-// commits that touched the spec, limited to files that still exist.
-func (g *gitRepo) inferCovers(s Spec) []string {
+// Coverage evidence tiers, strongest first. A file that repeatedly travels
+// with a spec is a better candidate than one that appeared once.
+type coverageTier int
+
+const (
+	tierStrong coverageTier = iota
+	tierModerate
+	tierWeak
+)
+
+func (t coverageTier) name() string {
+	switch t {
+	case tierStrong:
+		return "strong"
+	case tierModerate:
+		return "moderate"
+	}
+	return "weak"
+}
+
+type coverageCandidate struct {
+	Path      string
+	Tier      coverageTier
+	CoChanges int // spec commits that also touched this file
+	Newest    int // index of the most recent such commit, 0 = newest
+}
+
+// inferCandidates derives coverage from history, ranked by evidence. For each
+// code file that still exists and isn't shared plumbing, it counts how many
+// commits that touched the spec also touched the file:
+//
+//	strong   — co_changes >= 2: the file repeatedly travels with the spec
+//	moderate — co_changes == 1 in the newest spec-touching commit
+//	weak     — co_changes == 1 in an older spec-touching commit
+//
+// Ordering is tier, co_changes descending, newest first, then path.
+func (g *gitRepo) inferCandidates(s Spec) []coverageCandidate {
 	rel := g.rel(s.Path)
-	var out []string
-	seen := map[string]bool{}
-	for i := len(g.commits) - 1; i >= 0; i-- { // oldest first, for a stable order
-		c := g.commits[i]
+	specNewest := -1
+	coChanges := map[string]int{}
+	newest := map[string]int{}
+	for i, c := range g.commits { // newest first
 		if !containsStr(c.Files, rel) {
 			continue
 		}
+		if specNewest < 0 {
+			specNewest = i
+		}
 		for _, f := range c.Files {
-			if seen[f] || !isCodeFile(f) || g.isSharedFile(f) {
+			if f == rel || !isCodeFile(f) || g.isSharedFile(f) {
 				continue
 			}
-			seen[f] = true
-			if _, err := os.Stat(filepath.Join(g.root, filepath.FromSlash(f))); err == nil {
-				out = append(out, f)
+			if _, err := os.Stat(filepath.Join(g.root, filepath.FromSlash(f))); err != nil {
+				continue
 			}
+			coChanges[f]++
+			if _, ok := newest[f]; !ok {
+				newest[f] = i
+			}
+		}
+	}
+	if specNewest < 0 {
+		return nil
+	}
+	out := make([]coverageCandidate, 0, len(coChanges))
+	for f, n := range coChanges {
+		tier := tierWeak
+		switch {
+		case n >= 2:
+			tier = tierStrong
+		case newest[f] == specNewest:
+			tier = tierModerate
+		}
+		out = append(out, coverageCandidate{Path: f, Tier: tier, CoChanges: n, Newest: newest[f]})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Tier != b.Tier {
+			return a.Tier < b.Tier
+		}
+		if a.CoChanges != b.CoChanges {
+			return a.CoChanges > b.CoChanges
+		}
+		if a.Newest != b.Newest {
+			return a.Newest < b.Newest
+		}
+		return a.Path < b.Path
+	})
+	return out
+}
+
+// inferCovers returns every inferred candidate path in evidence order.
+func (g *gitRepo) inferCovers(s Spec) []string {
+	cands := g.inferCandidates(s)
+	out := make([]string, len(cands))
+	for i, c := range cands {
+		out[i] = c.Path
+	}
+	return out
+}
+
+// strongInferred returns changed files since d's checkpoint that have strong
+// co-change evidence but are not explicitly covered. It needs a repo loaded
+// with full history (loadGitHistory) so uncovered code files appear in commits.
+func (g *gitRepo) strongInferred(d *driftInfo) []string {
+	cands := g.inferCandidates(d.Spec)
+	if len(cands) == 0 {
+		return nil
+	}
+	cp := -1
+	for i, c := range g.commits {
+		if c.SHA == d.Checkpoint {
+			cp = i
+			break
+		}
+	}
+	if cp < 0 {
+		return nil
+	}
+	changed := map[string]bool{}
+	for _, c := range g.commits[:cp] { // newer than the checkpoint
+		for _, f := range c.Files {
+			changed[f] = true
+		}
+	}
+	for f := range g.dirty {
+		changed[f] = true
+	}
+	covers := d.Spec.Field("covers")
+	var out []string
+	for _, c := range cands {
+		if c.Tier == tierStrong && changed[c.Path] && !coveredBy(covers, c.Path) {
+			out = append(out, c.Path)
 		}
 	}
 	return out

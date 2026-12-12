@@ -119,12 +119,14 @@ type jsonDriftCommit struct {
 }
 
 type jsonDriftSpec struct {
-	ID          string            `json:"id"`
-	Title       string            `json:"title"`
-	Status      string            `json:"status"`
-	Files       []string          `json:"files"`
-	Commits     []jsonDriftCommit `json:"commits"`
-	Uncommitted []string          `json:"uncommitted"`
+	ID            string            `json:"id"`
+	Title         string            `json:"title"`
+	Status        string            `json:"status"`
+	Files         []string          `json:"files"`
+	ExplicitFiles []string          `json:"explicit_files"`
+	InferredFiles []string          `json:"inferred_files"`
+	Commits       []jsonDriftCommit `json:"commits"`
+	Uncommitted   []string          `json:"uncommitted"`
 }
 
 type driftJSON struct {
@@ -141,12 +143,14 @@ func buildDriftJSON(g *gitRepo, stale []*driftInfo, uncovered []string) driftJSO
 			commits = append(commits, jsonDriftCommit{SHA: c.SHA, Date: c.Date, Subject: c.Subject})
 		}
 		res.Specs = append(res.Specs, jsonDriftSpec{
-			ID:          d.Spec.ID(),
-			Title:       d.Spec.Title(),
-			Status:      d.Spec.Status(),
-			Files:       nonNilStrings(d.Files),
-			Commits:     commits,
-			Uncommitted: nonNilStrings(d.Uncommitted),
+			ID:            d.Spec.ID(),
+			Title:         d.Spec.Title(),
+			Status:        d.Spec.Status(),
+			Files:         nonNilStrings(d.Files),
+			ExplicitFiles: nonNilStrings(d.Files),
+			InferredFiles: nonNilStrings(d.InferredFiles),
+			Commits:       commits,
+			Uncommitted:   nonNilStrings(d.Uncommitted),
 		})
 	}
 	return res

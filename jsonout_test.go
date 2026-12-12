@@ -118,3 +118,37 @@ func TestRoadmapJSONRejectsFile(t *testing.T) {
 		t.Fatal("expected file argument to be rejected in json mode")
 	}
 }
+
+func TestDriftJSONProvenance(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s := liveFeature(t, st, "jd", "app.go")
+	writeFile(t, st, "app.go", "1")
+	writeFile(t, st, "extra.go", "1")
+	commit("spec + code")
+	editSpecBody(t, st, s)
+	writeFile(t, st, "extra.go", "2")
+	commit("spec + code again")
+	writeFile(t, st, "app.go", "2")
+	writeFile(t, st, "extra.go", "3")
+	commit("change both")
+	var buf bytes.Buffer
+	if err := cmdDrift(strings.NewReader(""), &buf, &bytes.Buffer{}, []string{"--json"}); err != nil {
+		t.Fatal(err)
+	}
+	var res driftJSON
+	decodeJSON(t, buf.Bytes(), &res)
+	if len(res.Specs) != 1 {
+		t.Fatalf("want one stale spec: %+v", res.Specs)
+	}
+	got := res.Specs[0]
+	if got.ID != s.ID() || !containsStr(got.Files, "app.go") || !containsStr(got.ExplicitFiles, "app.go") {
+		t.Fatalf("explicit files wrong: %+v", got)
+	}
+	if !containsStr(got.InferredFiles, "extra.go") {
+		t.Fatalf("inferred_files wrong: %+v", got)
+	}
+	if containsStr(got.Files, "extra.go") {
+		t.Fatalf("files must stay explicit-only: %+v", got.Files)
+	}
+}

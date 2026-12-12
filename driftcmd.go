@@ -36,7 +36,18 @@ func short(sha string) string {
 }
 
 func printDrift(out io.Writer, d *driftInfo) {
-	fmt.Fprintf(out, "%-9s may be stale — %s changed since it was last updated\n", d.Spec.ID(), strings.Join(d.Files, ", "))
+	var files []string
+	for _, f := range d.Files {
+		files = append(files, f+" (explicit)")
+	}
+	fmt.Fprintf(out, "%-9s may be stale — %s changed since it was last updated\n", d.Spec.ID(), strings.Join(files, ", "))
+	if len(d.InferredFiles) > 0 {
+		var inf []string
+		for _, f := range d.InferredFiles {
+			inf = append(inf, f+" (inferred)")
+		}
+		fmt.Fprintf(out, "            uncovered change with strong inferred evidence: %s\n", strings.Join(inf, ", "))
+	}
 	for _, c := range d.Commits {
 		fmt.Fprintf(out, "            %s %s %s\n", short(c.SHA), c.Date, c.Subject)
 	}
@@ -65,7 +76,9 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err := cfg.configError(); err != nil {
 		return err
 	}
-	g := loadGit(st.Root)
+	// Full diffs expose code files a spec doesn't cover yet, so drift can
+	// surface strong inferred-but-uncovered changes as advice.
+	g := loadGitHistory(st.Root)
 	if g == nil {
 		if asJSON {
 			return writeJSON(out, driftJSON{Git: false, Specs: []jsonDriftSpec{}, Uncovered: []string{}})
@@ -371,16 +384,36 @@ func cmdCovers(out io.Writer, args []string) error {
 			}
 			continue
 		}
-		files := g.inferCovers(s)
-		if len(files) == 0 {
+		cands := g.inferCandidates(s)
+		if len(cands) == 0 {
 			fmt.Fprintf(out, "%-9s no code found in the commits that touched it — add covers: by hand\n", s.ID())
+			continue
+		}
+		// Naming an id is confirmation to write its full inference; the bare
+		// whole-repo sweep only auto-writes strong and moderate evidence and
+		// leaves weak candidates as visible suggestions.
+		var files, shown, weak []string
+		for _, c := range cands {
+			label := fmt.Sprintf("%s (%s, %d co-change(s))", c.Path, c.Tier.name(), c.CoChanges)
+			if len(ids) == 0 && c.Tier == tierWeak {
+				weak = append(weak, label)
+				continue
+			}
+			files = append(files, c.Path)
+			shown = append(shown, label)
+		}
+		if len(weak) > 0 {
+			fmt.Fprintf(out, "%-9s suggested (weak): %s\n", s.ID(), strings.Join(weak, ", "))
+		}
+		if len(files) == 0 {
+			fmt.Fprintf(out, "%-9s no strong or moderate evidence yet — add covers: by hand\n", s.ID())
 			continue
 		}
 		s := s
 		if err := setSpecMeta(&s, map[string][]string{"covers": files}); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%-9s covers %s\n", s.ID(), strings.Join(files, ", "))
+		fmt.Fprintf(out, "%-9s covers %s\n", s.ID(), strings.Join(shown, ", "))
 	}
 	return nil
 }

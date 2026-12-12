@@ -93,12 +93,22 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    `## Corrections` at the end (or, if the decision itself changed, write a
    new ADR that supersedes it).
 7. **Check for drift.** `spec drift` lists specs whose `covers:` files
-   changed since they were last updated. Before finishing, fix any your work
-   made stale; if a flagged spec is still accurate, `spec verified <id>`.
-   Commit spec updates together with the code they describe.
+   changed since they were last updated. Each changed file is labeled
+   `explicit` (in `covers:`) or, when evidence is strong, `inferred` — an
+   uncovered file that repeatedly travels with the spec. Inferred entries are
+   advice, not staleness, so they never hide explicit drift. Before finishing,
+   fix any your work made stale; if a flagged spec is still accurate,
+   `spec verified <id>`. Commit spec updates together with the code they
+   describe.
    **Never shrink `covers:` to silence a flag** — coverage lists what the
    spec *describes*, not what changed lately; an accurate spec gets
    `verified`, not decoupled.
+   `spec covers --infer` ranks candidates by co-change evidence: strong
+   (≥2), moderate (the newest spec-touching commit), weak (an older single
+   co-change). Bare `--infer` writes strong and moderate into empty coverage
+   and suggests weak ones; `spec covers --infer <id>` writes that spec's full
+   inference. Inferred coverage is a starting point you confirm, never a
+   replacement for explicit `covers:`.
 8. **Commits and pushes enforce it.** A spec-managed `pre-push` hook rejects pushes that
    change files outside `specs/` without a spec update; a `commit-msg`
    hook rejects uncovered, unattested commits once the message is available;
@@ -217,7 +227,9 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   partial success object). `spec graph --format json` is the same shape
   (`--format`, not `--json`). Prefer the human form only when the user is
   reading the output directly or it is going into a committed doc; never parse
-  the tables.
+  the tables. `spec drift --json` keeps `files` as the explicit changed
+  files that define staleness and adds `explicit_files` and `inferred_files`
+  for provenance.
 - **Treat `spec check` lint warnings as signals, not failures.** Semantic
   lint (advisory, never failing) flags empty required sections, unchecked
   acceptance criteria on `implemented` specs, and `implemented` specs whose

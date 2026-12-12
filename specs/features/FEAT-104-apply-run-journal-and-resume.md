@@ -1,11 +1,12 @@
 ---
-created: 2026-12-11
 covers: [applyjournal.go, applyjournal_test.go, commands.go, worktree.go, jsonout.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+created: 2026-12-11
 id: FEAT-104
 promoted_from: IDEA-009
 status: implemented
 title: Apply run journal and resume
 type: feature
+verified: c4c67cb6be838eb14a9b8c07d0e533745e66b370
 ---
 
 # Apply run journal and resume

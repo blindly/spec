@@ -227,6 +227,13 @@ and implement specs. A local web UI provides browsing and editing.
   advisory — they never unset `implemented`, rewrite code, or fail apply —
   but are recorded on the spec and surfaced by `spec acceptance <id>`, which
   can gate CI and emits ADR-006 JSON.
+- REQ-037: Coverage inference ranks candidate files by commit evidence
+  (strong ≥3 co-changes, moderate 2, weak 1) instead of flat history, and
+  `spec drift` distinguishes explicit `covers:` associations from advisory
+  inferred ones, surfacing strong inferred-but-uncovered changes without
+  changing what determines staleness. Whole-repo `covers --infer` adopts only
+  strong candidates; inference never replaces or silently shrinks explicit
+  coverage, and low-confidence candidates stay visible as suggestions.
 
 ## Architecture
 
