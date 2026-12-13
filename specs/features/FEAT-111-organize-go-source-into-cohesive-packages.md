@@ -1,4 +1,5 @@
 ---
+covers: [agent.go, commands.go, spec_test.go]
 created: 2026-12-13
 id: FEAT-111
 status: draft
@@ -10,105 +11,87 @@ type: feature
 
 ## Summary
 
-The Go source is 116 flat files in one `package main` at the repository root
-(~43k lines), with a 2,380-line `commands.go` god file. It is navigable but
-unstructured: unrelated concerns sit side by side, and the largest files mix
-several command families. This feature reorganizes the source into cohesive
-packages **without changing behavior or the CLI**, and — because the move
-rewrites the very files that `covers:` entries name — treats migrating spec
-coverage as a first-class part of the work rather than collateral damage.
+Reorganize the root-level Go source into cohesive internal packages without changing the CLI, its observable behavior, or the module path. Split `commands.go` by command family and retain a small root entry point.
+
+Move spec coverage alongside the code: `covers:` entries name concrete paths, so each phase must preserve the relationship between living specs and the code they describe.
 
 ## Motivation
 
-Orientation cost is rising: new contributors and agents must read the whole
-root to find where a command lives, and `commands.go` invites accidental
-coupling because everything can reach everything. Splitting it makes ownership
-and boundaries visible.
+The source is currently organized largely as a flat `package main`. Unrelated concerns sit side by side, and large files—especially `commands.go`—mix command families. This increases the cost of finding code and makes package boundaries invisible.
 
-The risk is not runtime breakage — the compiler and `go test ./...` guard the
-move. The risk is **spec drift**: 62 specs list `commands.go` in `covers:`, and
-113 specs have `covers:` lines overall. Naively moving or splitting files
-would flag dozens of specs stale at once and bury real drift in noise. So the
-plan must migrate coverage in lockstep with the moves.
+A mechanical move can also create widespread spec drift. Many specs cover `commands.go` or other root files; splitting or relocating those files without updating coverage would obscure meaningful drift. Compilation and tests help detect regressions, but do not by themselves prove CLI compatibility or coverage accuracy.
+
+The file and spec counts in earlier planning are a snapshot, not a constraint. Inventory the current tree and coverage before implementation.
 
 ## Requirements
 
-Addresses: (none yet — this is a structural refactor with no new behavior; add
-a REQ only if the package layout becomes a documented architectural rule)
+Addresses: none. This is a structural refactor and does not introduce a new project requirement.
+
+The reorganized source must:
+
+- Preserve existing commands, flags, exit behavior, output contracts, and documented interfaces, including the JSON contract in ADR-006.
+- Remain buildable from the repository root with `go build -o spec .`, using the existing module path and no new dependencies.
+- Place implementation code in cohesive `internal/` packages, with a root entry point that wires them together.
+- Preserve accurate spec coverage for moved and split code throughout the migration.
 
 ## Design
 
-### Target shape (proposal, refine before executing)
+### Package map and phase order
 
-Keep the diff mechanical per phase. Each phase moves one cohesive cluster,
-updates that cluster's `covers:` entries, and runs full verification.
+Before moving code, inventory package dependencies, shared test helpers, embedded assets, and affected `covers:` entries. Write and agree on a package map and phase order based on that inventory. Identify dependency direction and resolve potential import cycles before each move; the package names below are candidates, not a mandate to create unnecessary layers:
 
-Candidate packages (names indicative, not final):
+- `internal/spec`: loading, frontmatter, store, and templates.
+- `internal/git`: repository, drift, and Git plumbing.
+- `internal/agent`: agent resolution and execution, apply, review, and acceptance.
+- `internal/skills`: skill management.
+- `internal/web`: HTTP UI, server, and associated assets.
+- `internal/cli`: command dispatch and command families.
 
-- `internal/spec` — spec loading, frontmatter, store, templates (`store.go`,
-  `frontmatter.go`, `templates.go`, `placeholders.go`, `specdiff.go` …).
-- `internal/git` — drift, git repo loading, commit/push plumbing
-  (`drift.go`, `driftcmd.go`, `commit.go`, `push.go`, `prepush.go`,
-  `worktree.go`, `specdiff` git bits).
-- `internal/agent` — agent resolution/execution, apply, review, acceptance
-  (`agent.go`, `agentconfig.go`, `applyjournal.go`, `review.go`,
-  `acceptance.go`, `commands.go` apply/review pieces).
-- `internal/skills` — skill sync/ownership/model catalog (`skill*.go`,
-  `devin_models` test data).
-- `internal/web` — http UI/server (`web.go`, `view.go`, `assets/`).
-- `internal/cli` — command dispatch and the split `commands.go` families.
-- `main.go` stays at root and wires packages together.
-
-`commands.go` should be split by command family (spec lifecycle, apply/agent,
-skills, facts, graph/diff, inbox) as its own phase.
+Split `commands.go` by command family as a distinct phase. Keep each phase small enough to compile and verify independently. The agreed map may combine or adjust candidates where existing dependencies make that more cohesive.
 
 ### Package-boundary mechanics
 
-- Today everything is `package main`; moving a file into a subdir forces a
-  real package, so identifiers used across the new boundary must be exported
-  (or kept behind thin `internal/...` facades). Expect a large but mechanical
-  export pass.
-- Prefer `internal/` so nothing leaks into a public API.
-- Keep tests next to their package. Test helpers currently shared across the
-  flat package (`setupRepo`, `gitInit`, `writeFile`, `liveFeature`) must move
-  to a small `internal/testutil` or be duplicated per package.
+- Prefer `internal/` packages and narrow interfaces; export identifiers only where another package needs them. Do not introduce facades solely for appearance.
+- Move tests with the code they exercise. Place genuinely shared helpers in `internal/testutil` where appropriate, or keep small package-local helpers.
+- Preserve embedded asset availability and runtime lookup behavior when relocating files. Adjust build and test references as needed.
+- Keep `main.go` at the root as the executable entry point. Root-level tests may remain in `package main`; production implementation beyond the entry point belongs under `internal/`.
 
-### Coverage migration (the part that actually bites)
+### Coverage migration
 
-Because `covers:` names concrete paths, every move changes which spec "covers"
-what. The rule for each phase:
+For each phase:
 
-1. Record the intended `Spec Impact` before the move (this feature + any spec
-   whose `covers:` changes).
-2. Move files in one commit; update every affected `covers:` entry from the
-   old path to the new path(s) in the same commit (use `spec diff` to find
-   them).
-3. `spec verified` any still-accurate spec whose file was only relocated, and
-   update the ones whose described behavior actually changed.
-4. Run `gofmt -l .`, `go vet ./...`, `go test ./...`, and `spec verify` before
-   the next phase. Do not batch phases that touch the same `covers:` set.
+1. Record its scope and intended Spec Impact before moving code, including this feature and every spec whose coverage will change.
+2. Inventory affected `covers:` paths before the move. Map each old path to the new file or files containing the code that each spec actually describes. A split file may require different mappings for different specs.
+3. Move the code and update affected coverage in the same change. Do not remove coverage merely to silence drift; retain all relevant coverage, including any code that remains at the old path.
+4. Update living specs if their descriptions become inaccurate. For specs whose described behavior remains accurate after relocation, use `spec verified` as appropriate to acknowledge drift.
+5. Run the phase checks below before starting the next phase. Review remaining drift and resolve or verify it rather than masking it.
 
-Do **not** shrink `covers:` to silence drift; relocate entries, don't delete
-them.
+Do not combine overlapping coverage migrations unless the agreed phase plan explains how the mappings and verification remain reviewable.
+
+### Verification
+
+At the end of each phase:
+
+- Format changed Go files and confirm `gofmt -l .` reports no unformatted Go files.
+- Run `go vet ./...` and `go test ./...`.
+- Build the root binary and run `PATH="$PWD:$PATH" ./spec verify` so nested checks use the rebuilt binary.
+- Run `spec check` and `spec drift`; investigate new warnings and drift.
+- Compare representative CLI behavior against the pre-move baseline, including help, error and exit behavior, and ADR-006 JSON output. Add or retain regression tests for contracts not otherwise covered.
+
+Record the checks and any unresolved issues with the phase. A failed check blocks the next phase.
 
 ### Non-goals
 
-- No behavior or CLI-surface change. `spec <cmd>` output stays identical.
-- No new abstraction layers purely for "cleanliness".
-- No dependency changes; module stays `github.com/blindly/spec`.
-- Not a benchmark for rewrite; this is a move-and-split, not a redesign.
+- Changing behavior or the CLI surface.
+- Adding abstraction layers purely for cleanliness.
+- Changing dependencies or the `github.com/blindly/spec` module path.
+- Redesigning the application rather than moving and splitting its existing implementation.
 
 ## Acceptance Criteria
 
-- [ ] A written, agreed package map and phase order exists before any move.
-- [ ] Each phase moves one cohesive cluster, keeps `go test ./...` green, and
-      runs `spec verify` at the end of the phase.
-- [ ] Every affected spec's `covers:` entry is relocated to the new path in the
-      same change; no entry is deleted to silence drift; `spec check` is clean
-      with no new stale warnings.
-- [ ] `commands.go` is split by command family; no single Go file remains a
-      mixed-family god file.
-- [ ] `main.go` at root remains the only `package main`; all other code lives
-      under `internal/` packages.
-- [ ] CLI behavior and existing tests are unchanged (same commands, same
-      output contracts, including ADR-006 JSON).
+- [ ] An agreed package map, dependency direction, coverage inventory, and phase order are written before code moves begin.
+- [ ] Each phase records its intended Spec Impact, moves a cohesive scope, and passes the phase verification checks before the next phase begins.
+- [ ] Every affected spec covers the relevant destination files in the same change as the move or split; no coverage is removed merely to suppress drift. New drift is resolved or explicitly verified, and `spec check` has no new unresolved warnings.
+- [ ] `commands.go` is split by command family, and the resulting files have cohesive responsibilities rather than mixing unrelated command families.
+- [ ] The root executable remains buildable with `go build -o spec .`; production code other than the entry point lives in `internal/` packages.
+- [ ] Existing tests pass, and regression checks demonstrate unchanged commands, flags, exit behavior, output contracts, and ADR-006 JSON behavior.

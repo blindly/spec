@@ -22,6 +22,12 @@ verify: [go test ./..., go vet ./..., spec validate, spec check]
 # Build — run by spec build (same argv format; produces ./spec)
 build: [go build -o spec .]
 
+# Cleanup — explicit only (spec clean). Removes in-tree build binaries and
+# cached test results; rebuild with `spec build` or `go build -o spec .`.
+# Add `go clean -cache` here only if you also want to wipe the shared build
+# cache (~/.cache/go-build, currently multi-GB).
+clean: [go clean, go clean -testcache]
+
 # Pre-commit — fast checks run by spec commit and the pre-commit hook
 # (mirrors CI's cheap gates; the full suite stays in verify:)
 pre_commit: [sh -c 'test -z "$(gofmt -l .)"', go vet ./...]
