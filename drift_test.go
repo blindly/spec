@@ -850,7 +850,7 @@ func TestDriftProvenanceExplicitAndInferred(t *testing.T) {
 	writeFile(t, st, "app.go", "package app // 3\n")
 	writeFile(t, st, "inferred.go", "package app // 3\n")
 	commit("change both")
-	d := loadGitHistory(st.Root).drift(*st.Get(s.ID()))
+	d := loadGitDrift(st.Root).drift(*st.Get(s.ID()))
 	if d == nil || !containsStr(d.Files, "app.go") {
 		t.Fatalf("explicit change not flagged: %+v", d)
 	}
@@ -909,7 +909,7 @@ func TestDriftReportsInferredGapNotStale(t *testing.T) {
 	// Only inferred.go changes; the explicit file stays put.
 	writeFile(t, st, "inferred.go", "package x // 3\n")
 	commit("inferred again")
-	stale, gaps, uncovered := loadGitHistory(st.Root).systemDrift(st, loadConfig(st.Root))
+	stale, gaps, uncovered := loadGitDrift(st.Root).systemDrift(st, loadConfig(st.Root))
 	if len(uncovered) != 0 {
 		t.Fatalf("unexpected uncovered: %v", uncovered)
 	}
@@ -951,5 +951,35 @@ func TestDriftJSONCoverageGaps(t *testing.T) {
 	}
 	if len(res.CoverageGaps) != 1 || !containsStr(res.CoverageGaps[0].InferredFiles, "inferred.go") {
 		t.Fatalf("coverage_gaps: %+v", res.CoverageGaps)
+	}
+}
+
+// TestDriftLoadIsScoped guards FEAT-110: drift must not walk whole-repo
+// history. A commit that touches neither specs/ nor covered code is never
+// selected, yet inference still sees an uncovered file co-changed with the
+// spec (because --full-diff expands the commits that *are* selected).
+func TestDriftLoadIsScoped(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	s := liveFeature(t, st, "scope", "app.go")
+	writeFile(t, st, "app.go", "package app\n")
+	commit("spec + app")
+	// A no-spec commit touching only unrelated code must not be selected; a
+	// whole-repo walk would include it.
+	writeFile(t, st, "unrelated.go", "package x\n")
+	commit("unrelated churn, no spec")
+	g := loadGitDrift(st.Root)
+	for _, c := range g.commits {
+		if containsStr(c.Files, "unrelated.go") {
+			t.Fatalf("scoped loader selected a commit that touches no spec or covered path: %v", c.Files)
+		}
+	}
+	// An uncovered file landed in a spec-touching commit is still inferred.
+	editSpecBody(t, st, s)
+	writeFile(t, st, "cochanged.go", "package x\n")
+	commit("spec + uncovered code")
+	got := loadGitDrift(st.Root).inferCovers(*st.Get(s.ID()))
+	if !containsStr(got, "cochanged.go") {
+		t.Fatalf("scoped inference dropped an uncovered co-changed file: %v", got)
 	}
 }

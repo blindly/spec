@@ -31,7 +31,7 @@ type gitCommit struct {
 type gitRepo struct {
 	root    string
 	head    string
-	full    bool            // commits carry every file changed, not just watched paths
+	full    bool            // inference is enabled; spec-touching commits expand to every file
 	commits []gitCommit     // newest first; only files under specs/ or covered by a spec
 	dirty   map[string]bool // uncommitted changes (tracked or untracked), relative to root
 	// specChange["<sha>:<spec path>"] is true when that commit changed the
@@ -39,6 +39,14 @@ type gitRepo struct {
 	// for uncommitted edits.
 	specChange      map[string]bool
 	dirtySpecChange map[string]bool
+	// inferCommits is spec-touching history with every changed file, used by
+	// coverage inference. It is loaded lazily and only when full; loading it
+	// over just specs/ keeps it cheap even in large repos.
+	inferCommits []gitCommit
+	inferLoaded  bool
+	// changedSince caches the files changed after a checkpoint SHA; many specs
+	// share a checkpoint, so one range diff serves them all.
+	changedSince map[string]map[string]bool
 	// coverLists and covererMemo back isSharedFile, loaded on first use.
 	coverLists  [][]string
 	covererMemo map[string]int
@@ -134,6 +142,13 @@ func coverPathspec(c string) string {
 // specs/ and the files specs cover, plus the working tree. Reading the whole
 // repo's history instead was ~90% of a /system page load.
 func loadGit(root string) *gitRepo {
+	return loadGitPaths(root, driftPaths(root))
+}
+
+// driftPaths is the pathspec set drift needs: specs/ (to see commits that
+// touched a spec) plus every explicitly covered path (to see commits that
+// changed covered code without touching a spec).
+func driftPaths(root string) []string {
 	paths := []string{specDir}
 	seen := map[string]bool{}
 	for _, s := range (Store{Root: root}).Specs() {
@@ -147,36 +162,42 @@ func loadGit(root string) *gitRepo {
 			}
 		}
 	}
-	return loadGitPaths(root, paths, false)
+	return paths
 }
 
-// loadGitFull lists commits that touched specs/ with every file each one
-// changed — what spec covers --infer needs to discover code files.
+// loadGitFull enables coverage inference: spec-touching commits are read with
+// every changed file when inference first needs them. It is what spec covers
+// --infer uses. History selection is identical to loadGit.
 func loadGitFull(root string) *gitRepo {
-	return loadGitPaths(root, []string{specDir}, true)
+	g := loadGit(root)
+	if g != nil {
+		g.full = true
+	}
+	return g
 }
 
-// loadGitHistory reads all history with every changed file, so drift can see
-// code files a spec doesn't explicitly cover (strong inferred candidates)
-// alongside the explicit ones. It skips the whole-repo history cost for the
-// fast system view by being opt-in.
-func loadGitHistory(root string) *gitRepo {
-	return loadGitPaths(root, nil, true)
+// loadGitDrift loads the drift pathspec set like loadGit, and enables inference:
+// spec-touching commits are additionally read with every changed file, so an
+// uncovered file that traveled with a spec is visible. Commits that touch no
+// spec are never expanded, unlike walking the whole repository's history.
+func loadGitDrift(root string) *gitRepo {
+	g := loadGit(root)
+	if g != nil {
+		g.full = true
+	}
+	return g
 }
 
-func loadGitPaths(root string, paths []string, fullDiff bool) *gitRepo {
+func loadGitPaths(root string, paths []string) *gitRepo {
 	head, dirty, ok := gitDirtyState(root)
 	if !ok {
 		return nil
 	}
-	g := &gitRepo{root: root, head: head, full: fullDiff, dirty: dirty, specChange: map[string]bool{}, dirtySpecChange: map[string]bool{}}
+	g := &gitRepo{root: root, head: head, dirty: dirty, specChange: map[string]bool{}, dirtySpecChange: map[string]bool{}}
 	if head == "" {
 		return g
 	}
 	args := []string{"log", "--format=@@@%H%x09%cs%x09%s", "--name-only", "--relative"}
-	if fullDiff {
-		args = append(args, "--full-diff")
-	}
 	gitArgs := append(args, "--")
 	gitArgs = append(gitArgs, paths...)
 	out, err := runGit(root, gitArgs...)
@@ -253,6 +274,35 @@ func (g *gitRepo) rel(p string) string {
 		return p
 	}
 	return filepath.ToSlash(r)
+}
+
+// loadInference reads spec-touching commits with every changed file, over
+// specs/ alone. Full-diff expansion over specs/ is cheap and is all inference
+// needs: a candidate must have landed in a commit that touched the spec.
+func (g *gitRepo) loadInference() []gitCommit {
+	if g.inferLoaded {
+		return g.inferCommits
+	}
+	g.inferLoaded = true
+	out, err := runGit(g.root, "log", "--format=@@@%H%x09%cs%x09%s", "--name-only", "--relative", "--full-diff", "--", specDir)
+	if err != nil {
+		return nil
+	}
+	for _, block := range strings.Split(string(out), "@@@")[1:] {
+		lines := strings.Split(strings.TrimSpace(block), "\n")
+		parts := strings.SplitN(lines[0], "\t", 3)
+		if len(parts) < 3 {
+			continue
+		}
+		c := gitCommit{SHA: parts[0], Date: parts[1], Subject: parts[2]}
+		for _, f := range lines[1:] {
+			if f = strings.TrimSpace(f); f != "" {
+				c.Files = append(c.Files, f)
+			}
+		}
+		g.inferCommits = append(g.inferCommits, c)
+	}
+	return g.inferCommits
 }
 
 // coverMatches reports whether a covers entry matches a repo-relative file:
@@ -471,11 +521,15 @@ type coverageCandidate struct {
 //
 // Ordering is tier, co_changes descending, newest first, then path.
 func (g *gitRepo) inferCandidates(s Spec) []coverageCandidate {
+	commits := g.commits
+	if g.full {
+		commits = g.loadInference()
+	}
 	rel := g.rel(s.Path)
 	specNewest := -1
 	coChanges := map[string]int{}
 	newest := map[string]int{}
-	for i, c := range g.commits { // newest first
+	for i, c := range commits { // newest first
 		if !containsStr(c.Files, rel) {
 			continue
 		}
@@ -536,32 +590,15 @@ func (g *gitRepo) inferCovers(s Spec) []string {
 }
 
 // strongInferred returns changed files since d's checkpoint that have strong
-// co-change evidence but are not explicitly covered. It needs a repo loaded
-// with full history (loadGitHistory) so uncovered code files appear in commits.
+// co-change evidence but are not explicitly covered. "Changed since the
+// checkpoint" comes from one range diff plus the working tree, so this never
+// walks the whole history per spec.
 func (g *gitRepo) strongInferred(d *driftInfo) []string {
 	cands := g.inferCandidates(d.Spec)
 	if len(cands) == 0 {
 		return nil
 	}
-	cp := -1
-	for i, c := range g.commits {
-		if c.SHA == d.Checkpoint {
-			cp = i
-			break
-		}
-	}
-	if cp < 0 {
-		return nil
-	}
-	changed := map[string]bool{}
-	for _, c := range g.commits[:cp] { // newer than the checkpoint
-		for _, f := range c.Files {
-			changed[f] = true
-		}
-	}
-	for f := range g.dirty {
-		changed[f] = true
-	}
+	changed := g.filesChangedSince(d.Checkpoint)
 	covers := d.Spec.Field("covers")
 	var out []string
 	for _, c := range cands {
@@ -570,6 +607,27 @@ func (g *gitRepo) strongInferred(d *driftInfo) []string {
 		}
 	}
 	return out
+}
+
+// filesChangedSince returns the files changed after checkpoint, including the
+// working tree. Results are cached per checkpoint because stale specs commonly
+// share one.
+func (g *gitRepo) filesChangedSince(checkpoint string) map[string]bool {
+	if m, ok := g.changedSince[checkpoint]; ok {
+		return m
+	}
+	m := map[string]bool{}
+	if out, err := runGit(g.root, "diff", "--name-only", "--relative", checkpoint+"..HEAD"); err == nil {
+		addLines(m, out)
+	}
+	for f := range g.dirty {
+		m[f] = true
+	}
+	if g.changedSince == nil {
+		g.changedSince = map[string]map[string]bool{}
+	}
+	g.changedSince[checkpoint] = m
+	return m
 }
 
 // gitCache keeps a loaded gitRepo between web requests and reloads it only

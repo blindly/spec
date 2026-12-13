@@ -85,9 +85,10 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err := cfg.configError(); err != nil {
 		return err
 	}
-	// Full diffs expose code files a spec doesn't cover yet, so drift can
-	// surface strong inferred-but-uncovered changes as advice.
-	g := loadGitHistory(st.Root)
+	// Full-diff expansion lets drift see code files a spec doesn't cover yet,
+	// so it can surface strong inferred-but-uncovered changes as advice. The
+	// loader stays scoped to specs/ and covered paths, never the whole repo.
+	g := loadGitDrift(st.Root)
 	if g == nil {
 		if asJSON {
 			return writeJSON(out, driftJSON{Git: false, Specs: []jsonDriftSpec{}, CoverageGaps: []jsonDriftSpec{}, Uncovered: []string{}})

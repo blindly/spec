@@ -234,6 +234,11 @@ and implement specs. A local web UI provides browsing and editing.
   changing what determines staleness. Whole-repo `covers --infer` adopts only
   strong candidates; inference never replaces or silently shrinks explicit
   coverage, and low-confidence candidates stay visible as suggestions.
+- REQ-038: Drift provenance must not scale with whole-repository history.
+  Coverage inference reads only spec-touching commits (full-diff over
+  `specs/`), "changed since checkpoint" is one cached range diff per
+  checkpoint, and commits that touch neither a spec nor covered code are
+  never selected. Output and staleness semantics are unchanged.
 
 ## Architecture
 

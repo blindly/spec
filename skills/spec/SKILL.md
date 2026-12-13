@@ -232,6 +232,9 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   the tables. `spec drift --json` keeps `files` as the explicit changed
   files that define staleness and adds `explicit_files` and `inferred_files`
   for provenance, plus a separate `coverage_gaps` array for inferred-only gaps.
+  Provenance is scoped: only spec-touching commits are expanded for inference,
+  and "changed since checkpoint" is a single cached range diff, so drift cost
+  tracks spec activity, not whole-repo history.
 - **Treat `spec check` lint warnings as signals, not failures.** Semantic
   lint (advisory, never failing) flags empty required sections, unchecked
   acceptance criteria on `implemented` specs, and `implemented` specs whose
