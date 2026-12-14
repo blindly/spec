@@ -5,7 +5,7 @@ id: FEAT-023
 status: implemented
 title: Recurring task reminders
 type: feature
-verified: 99366a711074422fad86702d3ba9ed5be0d2b5bb
+verified: 61c58ac3433a89451931945bf225b6676001bf6d
 ---
 
 # Recurring task reminders

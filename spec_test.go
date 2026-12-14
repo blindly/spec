@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	testutil "github.com/blindly/spec/internal/testutil"
 	"io"
 	"os"
 	"path/filepath"
@@ -225,15 +226,9 @@ func setupRepo(t *testing.T) Store {
 	return Store{Root: dir}
 }
 
-// setHome points both $HOME (unix) and %USERPROFILE% (Windows) at dir —
-// os.UserHomeDir ignores HOME on Windows.
-func setHome(t *testing.T, dir string) {
-	t.Helper()
-	t.Setenv("HOME", dir)
-	t.Setenv("USERPROFILE", dir)
-	t.Setenv("HOMEDRIVE", "")
-	t.Setenv("HOMEPATH", "")
-}
+// setHome delegates to internal/testutil; os.UserHomeDir ignores HOME on
+// Windows, so both %HOME% and %USERPROFILE% are set.
+func setHome(t *testing.T, dir string) { testutil.SetHome(t, dir) }
 
 func TestInitAndNew(t *testing.T) {
 	st := setupRepo(t)

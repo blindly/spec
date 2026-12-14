@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	testutil "github.com/blindly/spec/internal/testutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,10 +97,7 @@ func TestRemindAddDoneRemove(t *testing.T) {
 	}
 }
 
-func slurp(path string) string {
-	data, _ := os.ReadFile(path)
-	return string(data)
-}
+func slurp(path string) string { return testutil.Slurp(path) }
 
 func TestRemindValidation(t *testing.T) {
 	st := setupRepo(t)

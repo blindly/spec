@@ -142,6 +142,14 @@ config) — is broken with a `spec.SubstituteFacts` hook installed from a
 root `init()`. `Store.specTemplate` in `templates.go` became a free function
 `specTemplate(root, …)`. `Config` is the only core type still in root.
 
+Fourth slice: created `internal/testutil` with the pure, importable test
+helpers `SetHome`, `WriteFile`, and `Slurp`; root `setHome`/`writeFile`/
+`slurp` now delegate to it, so the 55/37/1 call sites are unchanged. Full
+`setupRepo` still cannot move: it calls `cmdInit`, which runs skill syncs
+(`syncSkills`, `cmdSkillGlobal`) and root command code. Extracting those
+into importable helpers is a later slice; until then `setupRepo` stays in
+`package main`.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

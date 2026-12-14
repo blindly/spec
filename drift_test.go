@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	testutil "github.com/blindly/spec/internal/testutil"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -45,14 +46,7 @@ func gitInit(t *testing.T, st Store) func(msg string) {
 	}
 }
 
-func writeFile(t *testing.T, st Store, rel, content string) {
-	t.Helper()
-	p := filepath.Join(st.Root, filepath.FromSlash(rel))
-	os.MkdirAll(filepath.Dir(p), 0o755)
-	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
+func writeFile(t *testing.T, st Store, rel, content string) { testutil.WriteFile(t, st, rel, content) }
 
 func liveFeature(t *testing.T, st Store, title string, covers ...string) Spec {
 	t.Helper()

@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, commands.go, spec_test.go]
+covers: [agent.go, commands.go, spec_test.go, internal/testutil/testutil.go]
 created: 2026-12-13
 id: FEAT-111
 status: draft
