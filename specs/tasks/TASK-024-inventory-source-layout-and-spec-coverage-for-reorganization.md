@@ -303,6 +303,21 @@ acceptance, and pre-apply-hook code in `review.go`/`acceptance.go`/
 like `commit.go`, so it moves with the CLI phase rather than a forced
 package split.
 
+Twenty-sixth slice: began `internal/web` with the pure rendering layer and
+vendored assets. Moved the embedded asset filesystem (with `assets/` now
+under `internal/web/assets/`), page chrome, document/markdown rendering, the
+promote form, suggested badge, leading-H1 splitter, drift notice, and
+remote-URL repo-name parser to `internal/web/render.go`. Root `web.go` keeps
+auth/secrets, the orchestration-heavy `webHandler`/`cmdWeb`, and
+`projectIdent`/`projectName`/`remoteRepoName` (fact/config/spec/git
+dependent), delegating rendering through thin wrappers; `assetsFS` serving
+now reads `web.AssetsFS()`. FEAT-003, FEAT-006, FEAT-007, FEAT-008,
+FEAT-011, FEAT-012, FEAT-013, FEAT-014, FEAT-055, FEAT-060, FEAT-062, and
+ADR-002 cover the destination file. `view.go` and the web handler/server
+remain in root and move with the CLI phase. FEAT-014/FEAT-016 behavior is
+unchanged; `projectName`/`repoNameFromURL` stay split between root and the
+package accordingly.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

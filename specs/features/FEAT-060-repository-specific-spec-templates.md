@@ -1,5 +1,5 @@
 ---
-covers: [templates.go, commands.go, inbox.go, web.go, help.go, templates_test.go, README.md, skills/spec/SKILL.md]
+covers: [internal/web/render.go, templates.go, commands.go, inbox.go, web.go, help.go, templates_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-060
 status: implemented

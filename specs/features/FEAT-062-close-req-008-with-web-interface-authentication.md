@@ -1,5 +1,5 @@
 ---
-covers: [web.go, web_test.go, drift_test.go, help.go, README.md]
+covers: [internal/web/render.go, web.go, web_test.go, drift_test.go, help.go, README.md]
 created: 2026-12-03
 depends_on: ADR-002
 id: FEAT-062

@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, commands.go, config.go, help.go, inbox.go, main.go, store.go, templates.go, web.go, system.go, internal/spec/spec.go, internal/spec/store.go, internal/agent/output.go]
+covers: [internal/web/render.go, agent.go, commands.go, config.go, help.go, inbox.go, main.go, store.go, templates.go, web.go, system.go, internal/spec/spec.go, internal/spec/store.go, internal/agent/output.go]
 created: 2026-11-01
 depends_on: FEAT-006
 id: FEAT-008

@@ -1,5 +1,5 @@
 ---
-covers: [web.go, commands.go]
+covers: [internal/web/render.go, web.go, commands.go]
 created: 2026-11-01
 id: FEAT-003
 status: implemented

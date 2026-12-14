@@ -1,5 +1,5 @@
 ---
-covers: [help.go, system.go, web.go]
+covers: [internal/web/render.go, help.go, system.go, web.go]
 created: 2026-11-02
 depends_on: FEAT-010
 id: FEAT-011

@@ -138,6 +138,14 @@ Proposed phase order (each compiles, tests, and verifies independently):
    pre-apply-hook orchestration remain in root and move with the CLI phase
    because they compose Store/Config/git. See TASK-024.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
+   In progress: the pure rendering layer and vendored assets moved to
+   `internal/web/render.go` + `internal/web/assets/` — the embedded asset
+   filesystem, page chrome, document/markdown rendering, promote form,
+   suggested badge, leading-H1 split, drift notice, and remote-URL repo-name
+   parsing. Root `web.go` keeps auth/secrets, the orchestration-heavy
+   `webHandler`/`cmdWeb`, and `projectIdent`/`projectName`/`remoteRepoName`
+   (fact/config/spec/git dependent), delegating rendering to thin wrappers.
+   `view.go` stays root command orchestration and moves with the CLI phase.
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.
 
