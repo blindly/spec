@@ -240,6 +240,24 @@ Setting a role also appends a ` + "`<!-- spec:role -->`" + ` block to AGENTS.md
 pointing agents at the role sources — so agent CLIs run directly in the
 repo (outside ` + "`spec apply`" + `) adopt the same persona.
 
+A configured persona is validated. If ` + "`persona:`" + ` names a file that
+does not exist, ` + "`spec check`" + ` fails (a missing persona silently disabled the
+role), and ` + "`spec status`" + ` shows it as MISSING. A persona may declare which
+stacks it is for, and a mismatch warns rather than fails:
+
+` + "```markdown" + `
+---
+applies_to: [go]
+---
+
+# Go Developer
+` + "```" + `
+
+` + "`spec check`" + ` warns when the repo's detected stack matches none of the
+listed tags — a coarse "is this the right role?" guard. It stays advisory:
+judging whether a persona fits a particular task is not part of the
+deterministic check.
+
 ## CLI
 
 ` + "```" + `

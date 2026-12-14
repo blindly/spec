@@ -253,6 +253,14 @@ and implement specs. A local web UI provides browsing and editing.
   (clean, deploy, release, agent), and never runs the commands it writes.
   `spec config preset save` captures current repo settings as a reusable
   preset.
+- REQ-041: A configured persona is validated, not silently ignored. When
+  `persona:` names a persona whose file is missing or unreadable, `spec check`
+  fails with an actionable error (naming the persona and the expected
+  `~/.config/spec/personas/<name>.md` path) rather than injecting no role. A
+  persona may declare `applies_to:` stack tags; when the repo's detected stack
+  matches none of them, `spec check` warns that the persona may be a poor fit.
+  Applicability is advisory (presence is the only hard failure); semantic
+  "does this role fit this work" judgment stays out of the deterministic gate.
 
 ## Architecture
 

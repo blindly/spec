@@ -5,7 +5,7 @@ id: FEAT-021
 status: implemented
 title: AGENTS.md role pointer
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 97b41706fe9da631c5436a2cba877d0fae845f03
 ---
 
 # AGENTS.md role pointer

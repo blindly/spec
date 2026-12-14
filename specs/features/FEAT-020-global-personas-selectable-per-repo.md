@@ -5,7 +5,7 @@ id: FEAT-020
 status: implemented
 title: Global personas selectable per repo
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 97b41706fe9da631c5436a2cba877d0fae845f03
 ---
 
 # Global personas selectable per repo
@@ -41,8 +41,10 @@ Addresses: REQ-004
   Selecting a persona also ensures the AGENTS.md role pointer (FEAT-021).
 - **Resolution** (`roleFor`): `.spec/role.md` non-empty → project role;
   else `persona:` names a library file → that content; else none. The
-  effective role is injected into prompts via `repoContext` unchanged —
-  only the source differs.
+  effective role is injected into prompts via `repoContext`; only the source
+  differs. Optional leading metadata (`applies_to:` frontmatter or header
+  lines, FEAT-114) is stripped before injection so the agent sees only the
+  role body; a persona without metadata is injected unchanged.
 - **`spec role`** prints the effective role plus a stderr note naming the
   source when it comes from a persona. **`spec role refine`** uses the design agent to refine the
   effective role and writes `.spec/role.md` — with a persona active this

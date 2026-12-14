@@ -1,10 +1,11 @@
 ---
 covers: [describe.go, describe_test.go, main.go, help.go, completion.go, README.md]
+depends_on: FEAT-048
 id: FEAT-049
-type: feature
 status: implemented
-depends_on: [FEAT-048]
 title: spec describe — detected project stack
+type: feature
+verified: 97b41706fe9da631c5436a2cba877d0fae845f03
 ---
 
 ## Summary

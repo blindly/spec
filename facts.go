@@ -408,6 +408,12 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	}
 	checkAgentModelCatalogs(checkCfg, scope, out)
 	if scope != checkGlobal {
+		// persona (REQ-041): a missing configured persona silently disabled
+		// the role — fail. A declared applies_to that misses the repo's stack
+		// warns.
+		problems += checkPersona(checkCfg, st.Root, func(format string, a ...any) {
+			fmt.Fprintf(out, format, a...)
+		})
 		problems += checkFacts(st, out)
 		// template placeholders (FEAT-064): warn, never fail
 		for _, s := range st.Specs() {

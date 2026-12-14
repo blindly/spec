@@ -988,7 +988,7 @@ func cmdConfigSuggest(out, errOut io.Writer, args []string) error {
 			sugs = suggestConfig(root)
 		} else {
 			fmt.Fprintf(out, "Inspecting repo via %s…\n", ag.Name)
-			output, err := ag.Run(suggestPrompt, root, cfg.AgentTimeout)
+			output, err := ag.Run(suggestPrompt+"\n"+repoContext(st, 50), root, cfg.AgentTimeout)
 			switch {
 			case err != nil:
 				fmt.Fprintln(errOut, "warning:", err, "— falling back to detection")

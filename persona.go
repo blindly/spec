@@ -49,7 +49,8 @@ func roleFor(st Store, cfg Config) (string, string) {
 	}
 	if cfg.Persona != "" && cfg.Persona != "none" {
 		if p := loadPersona(cfg.Persona); p != "" {
-			return p, fmt.Sprintf("persona %q (%s)", cfg.Persona, personaPath(cfg.Persona))
+			_, body := parsePersonaMeta(p)
+			return body, fmt.Sprintf("persona %q (%s)", cfg.Persona, personaPath(cfg.Persona))
 		}
 	}
 	return "", ""

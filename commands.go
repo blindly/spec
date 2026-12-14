@@ -944,6 +944,9 @@ func statusReport(out, errOut io.Writer, asJSON bool) error {
 	fmt.Fprintf(out, "Repository: %s\n\n", st.Root)
 	if _, source := roleFor(st, cfg); source != "" {
 		fmt.Fprintf(out, "Role: %s\n", source)
+	} else if personaMissing(cfg.Persona) {
+		fmt.Fprintf(out, "Role: persona %q (MISSING — %s; create it with `spec persona new %s` or clear it)\n",
+			cfg.Persona, personaPath(cfg.Persona), cfg.Persona)
 	}
 	if lines := gitStatusLines(st.Root); len(lines) > 0 {
 		fmt.Fprintf(out, "Git: %s\n", lines[0])

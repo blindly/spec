@@ -478,3 +478,55 @@ func describeVersion(root string, out io.Writer) {
 	fmt.Fprintf(out, "VERSION: %s (last updated %d-%02d-%02d %02d:%02d)\n\n",
 		raw, 2000+yy, mm, day, hour, min)
 }
+
+// repoStackTags returns a best-effort, lower-case set of stack tags for the
+// repo, reusing the describe detection. Empty means "unknown" — callers treat
+// that as "skip applicability checks".
+func repoStackTags(root string) map[string]bool {
+	tags := map[string]bool{}
+	add := func(ts ...string) {
+		for _, t := range ts {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+				tags[t] = true
+			}
+		}
+	}
+	for _, m := range detectManifests(root) {
+		add(m.eco)
+	}
+	for _, fw := range jsFrameworks(root) {
+		add(fw)
+	}
+	switch pm := repoPMPinned(root); {
+	case strings.HasPrefix(pm, "pnpm"):
+		add("pnpm")
+	case strings.HasPrefix(pm, "yarn"):
+		add("yarn")
+	case strings.HasPrefix(pm, "bun"):
+		add("bun")
+	case strings.HasPrefix(pm, "npm"):
+		add("npm")
+	}
+	if fileExists(filepath.Join(root, "package.json")) {
+		add("js", "node")
+	}
+	if pages, _ := filepath.Glob(filepath.Join(root, "*.orbit")); len(pages) > 0 {
+		add("orbit")
+	}
+	if detectContentTags(root)["html"] {
+		add("html")
+	}
+	return tags
+}
+
+// detectContentTags is a small helper over detectContent for tag matching.
+func detectContentTags(root string) map[string]bool {
+	tags := map[string]bool{}
+	for _, c := range detectContent(root) {
+		// entries look like "3 .html"
+		if i := strings.LastIndex(c, " "); i >= 0 {
+			tags[strings.TrimPrefix(c[i+1:], ".")] = true
+		}
+	}
+	return tags
+}

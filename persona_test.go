@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -182,5 +184,136 @@ func TestPersonaRefineIsRepoBlind(t *testing.T) {
 	}
 	if loadPersona("dpa") != "# DPA\n\nYou are a DPA dev." {
 		t.Fatal("persona lost on bad output")
+	}
+}
+
+// FEAT-114 / TASK-026: a configured persona is validated, not silently ignored.
+
+func writeGoRepoTags(t *testing.T, root string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/x\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckPersonaMissingFails(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: ghost\n")
+	var out bytes.Buffer
+	if code := run([]string{"check", "--repo"}, &out, io.Discard); code == 0 {
+		t.Fatalf("missing persona must fail check, got 0:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "ghost") || !strings.Contains(out.String(), "personas/ghost.md") {
+		t.Fatalf("want actionable missing-persona message, got:\n%s", out.String())
+	}
+}
+
+func TestCheckPersonaAppliesToMismatchWarns(t *testing.T) {
+	st := setupRepo(t)
+	writeGoRepoTags(t, st.Root)
+	writePersona(t, st, "biz", "---\napplies_to: [consulting, salesforce]\n---\n\n# Biz\n\nYou are a consultant.\n")
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: biz\n")
+	var out bytes.Buffer
+	if err := cmdCheckScoped(&out, io.Discard, checkRepo); err != nil {
+		t.Fatalf("mismatch must warn, not fail: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "may be the wrong role") {
+		t.Fatalf("want mismatch warning, got:\n%s", out.String())
+	}
+}
+
+func TestCheckPersonaMatchingOrNoTagsSilent(t *testing.T) {
+	st := setupRepo(t)
+	writeGoRepoTags(t, st.Root)
+	writePersona(t, st, "gop", "applies_to: [go]\n\n# Go\n\nYou are a Go dev.\n")
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: gop\n")
+	var out bytes.Buffer
+	if err := cmdCheckScoped(&out, io.Discard, checkRepo); err != nil {
+		t.Fatalf("match must not fail: %v", err)
+	}
+	if strings.Contains(out.String(), "persona") {
+		t.Fatalf("matching persona should be silent, got:\n%s", out.String())
+	}
+
+	writePersona(t, st, "plain", "# Plain\n\nYou are plain.\n")
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: plain\n")
+	out.Reset()
+	if err := cmdCheckScoped(&out, io.Discard, checkRepo); err != nil {
+		t.Fatalf("untagged persona must not fail: %v", err)
+	}
+	if strings.Contains(out.String(), "persona") {
+		t.Fatalf("untagged persona should be silent, got:\n%s", out.String())
+	}
+}
+
+func TestCheckPersonaRoleFileWins(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: ghost\n")
+	writeFile(t, st, ".spec/role.md", "PROJECT ROLE")
+	var out bytes.Buffer
+	if err := cmdCheckScoped(&out, io.Discard, checkRepo); err != nil {
+		t.Fatalf("project role should suppress persona validation: %v", err)
+	}
+	if strings.Contains(out.String(), "ghost") {
+		t.Fatalf("role file wins; want no persona diagnostic, got:\n%s", out.String())
+	}
+}
+
+func TestStatusShowsMissingPersona(t *testing.T) {
+	st := setupRepo(t)
+	_ = st
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: ghost\n")
+	var out bytes.Buffer
+	if code := run([]string{"status"}, &out, io.Discard); code != 0 {
+		t.Fatal("status should not fail")
+	}
+	if !strings.Contains(out.String(), "MISSING") {
+		t.Fatalf("status should flag the missing persona:\n%s", out.String())
+	}
+}
+
+func TestParsePersonaMeta(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		tags []string
+		rest string
+	}{
+		{"frontmatter", "---\napplies_to: [go, js]\n---\n\n# T\nbody", []string{"go", "js"}, "# T\nbody"},
+		{"header", "applies_to: go\ntags: [Astro]\n\n# T", []string{"go", "astro"}, "# T"},
+		{"none", "# T\n\nbody", nil, "# T\n\nbody"},
+		{"unknown-ignored", "---\nfoo: bar\napplies_to: [x]\n---\n\n# T", []string{"x"}, "# T"},
+	}
+	for _, c := range cases {
+		meta, rest := parsePersonaMeta(c.body)
+		if strings.Join(meta.AppliesTo, ",") != strings.Join(c.tags, ",") || rest != c.rest {
+			t.Errorf("%s: tags=%v rest=%q (want %v %q)", c.name, meta.AppliesTo, rest, c.tags, c.rest)
+		}
+	}
+}
+
+func TestSuggestIncludesPersona(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	quietPATH(t)
+	st := setupRepo(t)
+	writePersona(t, st, "gop", "# Go\n\nYou are a Go dev.\n")
+	promptFile := filepath.Join(st.Root, "seen-prompt.txt")
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\ncat > "+promptFile+"\necho 'build: [make build]    # Makefile: build target'\n"), 0o755)
+	writeFile(t, st, ".spec/config.yml", "version: 1\npersona: gop\nagent_cmd: sh "+fake+"\n")
+	writeFile(t, st, "Makefile", "build:\n\techo build\n")
+
+	var out, errs bytes.Buffer
+	if err := cmdConfigSuggest(&out, &errs, nil); err != nil {
+		t.Fatal(err)
+	}
+	seen, err := os.ReadFile(promptFile)
+	if err != nil {
+		t.Fatalf("agent prompt not captured: %v", err)
+	}
+	if !strings.Contains(string(seen), "You are a Go dev.") {
+		t.Fatalf("suggest must run the agent with the persona in its prompt; saw:\n%s", seen)
 	}
 }
