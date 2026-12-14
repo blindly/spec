@@ -87,14 +87,15 @@ Proposed phase order (each compiles, tests, and verifies independently):
    an aliased type, so `Config` must move as a unit (tracked as TASK-025,
    done: `internal/config/{config,agent,verify}.go`).
 2. `internal/git` (drift, commit, push, prepush, worktree plumbing).
-   In progress: store-independent plumbing (`Out`/`Must`/`Run`, `SplitArgs`,
+   Done: store-independent plumbing (`Out`/`Must`/`Run`, `SplitArgs`,
    push-command parsing, attestation predicates) is in `internal/git/git.go`;
    the drift engine (`drift.go`) is in `internal/git/drift.go` and the
    hook scripts, pre-push/commit-msg checks, and hooks-dir resolution
    (`prepush.go`) are in `internal/git/hooks.go`; the push coverage gate
    and worktree patch helpers are in `internal/git/{coverage,worktree}.go`.
-   Each keeps a thin root delegation layer; `commit.go` remains. Tracked
-   in TASK-024.
+   Each keeps a thin root delegation layer. `commit.go` is command
+   orchestration over store/config/agent and moves with those layers.
+   Tracked in TASK-024.
 3. `internal/skills` (`skill*.go` + embedded skill dirs).
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).

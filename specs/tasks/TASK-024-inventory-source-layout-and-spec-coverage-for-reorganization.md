@@ -193,6 +193,11 @@ store/config/agent wiring, and lowercase wrappers. FEAT-042/FEAT-036 and
 the worktree specs (FEAT-059/FEAT-065/FEAT-104/TASK-003) now cover the
 destination files. Only the `commit.go` orchestration remains from phase 2.
 
+Phase 2 closes here: the remaining `commit.go` code is the `spec commit`
+command flow, which depends on `Store`, `Config`, the agent, pre-commit
+checks, version stamping, and review-report cleanup. It belongs with the
+CLI/agent phases rather than a forced move into `internal/git`.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

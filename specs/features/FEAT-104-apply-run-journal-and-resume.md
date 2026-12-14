@@ -6,7 +6,7 @@ promoted_from: IDEA-009
 status: implemented
 title: Apply run journal and resume
 type: feature
-verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
+verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
 ---
 
 # Apply run journal and resume

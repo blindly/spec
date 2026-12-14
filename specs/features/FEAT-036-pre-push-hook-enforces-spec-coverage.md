@@ -5,7 +5,7 @@ id: FEAT-036
 status: implemented
 title: spec-managed pre-push hook enforces spec coverage
 type: feature
-verified: ccd215612b3cb5fe3c0fa2e92e7400d5cc2a393f
+verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
 ---
 
 # spec-managed pre-push hook enforces spec coverage
@@ -30,7 +30,7 @@ Addresses: REQ-014
 ## Design
 
 - **Spec-managed defaults, repo-overridable sources.** The built-in
-  hooks are embedded in the binary (`prepush.go`) and written to
+  hooks are embedded in the binary (`internal/git/hooks.go`) and written to
   `.git/hooks/` by `ensureSpecHooks`, called from `syncSkills` — so
   `spec init`, `spec sync`, `spec skill sync`, and `spec update` all
   install or refresh them — unless git reports a null-device
