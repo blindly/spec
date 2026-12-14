@@ -3,18 +3,17 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
-	"time"
+
+	gitpkg "github.com/blindly/spec/internal/git"
 )
 
 // Drift detection (FEAT-012): a system spec "may be stale" when files it
@@ -94,20 +93,8 @@ func (g *gitRepo) isSharedFile(file string) bool {
 	return n >= sharedFileCoverers
 }
 
-// runGit runs git in root. With SPEC_TRACE set, each call's duration is
-// printed to stderr, to diagnose slow git on a given machine.
-func runGit(root string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = root
-	start := time.Now()
-	out, err := cmd.Output()
-	if os.Getenv("SPEC_TRACE") != "" {
-		fmt.Fprintf(os.Stderr, "[git %4dms] %s\n", time.Since(start).Milliseconds(), strings.Join(args, " "))
-	}
-	return out, err
-}
+// runGit runs git in root (byte output). See gitpkg.Run.
+func runGit(root string, args ...string) ([]byte, error) { return gitpkg.Run(root, args...) }
 
 // gitDirtyState returns HEAD and the uncommitted files under root; ok is
 // false when root isn't in a git work tree (or git isn't installed).

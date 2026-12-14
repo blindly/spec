@@ -1,11 +1,12 @@
 ---
-covers: [push.go, commands.go, main.go, help.go, completion.go]
+covers: [push.go, commands.go, main.go, help.go, completion.go, internal/git/git.go]
 created: 2026-11-25
+depends_on: [FEAT-036, FEAT-037]
 id: FEAT-042
 status: implemented
 title: spec push — Go-native push with coverage enforcement
 type: feature
-depends_on: [FEAT-036, FEAT-037]
+verified: 8895b6769de0d4016a9cb6dda458cab4e29a4bb6
 ---
 
 # spec push — Go-native push with coverage enforcement

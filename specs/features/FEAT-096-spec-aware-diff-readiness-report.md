@@ -1,11 +1,11 @@
 ---
-covers: [specdiff.go, specdiff_test.go, review.go, drift.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md, spec_test.go, review_test.go, diff.go, diff_test.go, help_topics.go, help_topics_test.go, completion_test.go, store.go, internal/spec/spec.go, internal/spec/store.go]
+covers: [specdiff.go, specdiff_test.go, review.go, drift.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md, spec_test.go, review_test.go, diff.go, diff_test.go, help_topics.go, help_topics_test.go, completion_test.go, store.go, internal/spec/spec.go, internal/spec/store.go, internal/git/git.go]
 created: 2026-12-10
 id: FEAT-096
 status: implemented
 title: spec-aware diff readiness report
 type: feature
-verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
+verified: 8895b6769de0d4016a9cb6dda458cab4e29a4bb6
 ---
 
 # spec-aware diff readiness report

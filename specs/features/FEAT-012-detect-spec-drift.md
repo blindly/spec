@@ -1,12 +1,12 @@
 ---
-covers: [commands.go, drift.go, driftcmd.go, drift_test.go, facts.go, help.go, main.go, system.go, templates.go, web.go]
+covers: [commands.go, drift.go, driftcmd.go, drift_test.go, facts.go, help.go, main.go, system.go, templates.go, web.go, internal/git/git.go]
 created: 2026-11-02
 depends_on: [FEAT-010, FEAT-011]
 id: FEAT-012
 status: implemented
 title: Detect spec drift
 type: feature
-verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
+verified: 8895b6769de0d4016a9cb6dda458cab4e29a4bb6
 ---
 
 # Detect spec drift

@@ -157,6 +157,17 @@ because it seeds the managed skill library several tests read (e.g.
 `TestAdviseGlobalCheckIsAdvisory`). The `Config` cluster is carved out as
 TASK-025 (extract `internal/config`) because it cannot move piecemeal.
 
+Sixth slice (TASK-025 done): the whole `Config` cluster moved to
+`internal/config`. Seventh slice: began `internal/git` with the
+store-independent plumbing — `git.Out`/`Must`/`Run` process runners,
+`SplitArgs`, push-command parsing (`PushArgv`, `GateRemote`, `PushTarget`,
+`PushCoverageRange`, `PushRoute`, `RunPushCapture`), `OutputLines`,
+`CoveragePathFlags`, and the `SpecExemptMessage`/`NonFeatPrefix`
+attestation predicates. Root keeps thin wrappers (`gitOut`, `mustGit`,
+`splitArgs`, `pushArgv`, …). The drift engine itself (`gitRepo`,
+`systemDrift`, inference) and `commit`/`prepush`/`worktree` remain for later
+git slices because they still depend on `Store`/`Config`/`agent`.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

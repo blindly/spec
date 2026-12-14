@@ -1,11 +1,11 @@
 ---
-covers: [args.go, agent.go, config.go]
+covers: [args.go, agent.go, config.go, internal/git/git.go]
 created: 2026-11-01
 id: FEAT-004
 status: implemented
 title: Quote-aware agent_cmd parsing
 type: feature
-verified: 425321963e1a1691e1d9a56b9eebe3c8e91bae46
+verified: 8895b6769de0d4016a9cb6dda458cab4e29a4bb6
 ---
 
 # Quote-aware agent_cmd parsing

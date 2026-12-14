@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	gitpkg "github.com/blindly/spec/internal/git"
 )
 
 // cmdCommit implements `spec commit` (FEAT-037): stage everything and
@@ -227,59 +228,15 @@ func cleanCommitMessage(out string) string {
 // categories — a "feat" label declares behavior work and never
 // attests; neither does a breaking "type!" marker). Same rule the
 // spec-managed hooks apply.
-func specExemptMessage(m string) bool {
-	for _, line := range strings.Split(m, "\n") {
-		if strings.HasPrefix(line, "Spec-Exempt:") {
-			return true
-		}
-	}
-	subject, _, _ := strings.Cut(m, "\n")
-	return nonFeatPrefix(subject)
-}
+func specExemptMessage(m string) bool { return gitpkg.SpecExemptMessage(m) }
 
-// nonFeatPrefixes are the conventional-commit types that attest
-// spec-neutral work — everything not "feat".
-var nonFeatPrefixes = []string{
-	"fix", "docs", "test", "chore", "refactor",
-	"perf", "style", "ci", "build", "revert",
-}
-
-func nonFeatPrefix(subject string) bool {
-	for _, t := range nonFeatPrefixes {
-		rest, ok := strings.CutPrefix(subject, t)
-		if !ok {
-			continue
-		}
-		// fix: ... · fix(scope): ... — but never fix!: / fix(scope)!:
-		if strings.HasPrefix(rest, ":") {
-			return true
-		}
-		if strings.HasPrefix(rest, "(") {
-			if i := strings.Index(rest, ")"); i > 0 {
-				return strings.HasPrefix(rest[i+1:], ":")
-			}
-		}
-	}
-	return false
-}
+func nonFeatPrefix(subject string) bool { return gitpkg.NonFeatPrefix(subject) }
 
 // gitOut runs a git command in dir and returns combined output.
-func gitOut(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	b, err := cmd.CombinedOutput()
-	return string(b), err
-}
+func gitOut(dir string, args ...string) (string, error) { return gitpkg.Out(dir, args...) }
 
-// mustGit is gitOut for queries that must succeed (fatals otherwise —
-// callers are inside a known git repo).
-func mustGit(dir string, args ...string) string {
-	out, err := gitOut(dir, args...)
-	if err != nil {
-		return ""
-	}
-	return out
-}
+// mustGit is gitOut for queries that must succeed.
+func mustGit(dir string, args ...string) string { return gitpkg.Must(dir, args...) }
 
 // diffSummary summarizes staged changes: "update N files (+a -d): x, y, +k more".
 func diffSummary(dir string) string {
