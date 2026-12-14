@@ -114,6 +114,16 @@ specs that describe that family's code.
 
 ### Open questions / risks
 
+### Execution note (post-investigation)
+
+Phase 0 as written (extract `internal/testutil`) is **not executable first**:
+`setupRepo` calls `cmdInit` and returns `Store`, both still in `package main`,
+so the helper cannot move until the core is importable. Adjust the order:
+create `internal/spec` first, then move `Config`/`Store`/`Spec` into it, and
+only then extract `internal/testutil`. The first landed slice is the true
+leaf: `frontmatter.go` moved to `internal/spec/frontmatter.go` with thin
+delegating wrappers left in root.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

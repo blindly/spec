@@ -242,8 +242,9 @@ and implement specs. A local web UI provides browsing and editing.
 
 ## Architecture
 
-Single Go binary. `store.go` loads and creates specs; `frontmatter.go`
-parses and writes frontmatter; `commands.go` implements CLI commands;
+Single Go binary. `store.go` loads and creates specs; frontmatter parsing
+and writing lives in `internal/spec/frontmatter.go` (root `frontmatter.go`
+re-exports it); `commands.go` implements CLI commands;
 `agent.go` resolves and runs agent CLIs; `web.go` serves the web UI with
 embedded assets; `facts.go` manages facts. Configuration merges
 `~/.config/spec/config.yml` with the repo's `.spec/config.yml`.
