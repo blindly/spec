@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, commands.go, templates.go, refine_idea_test.go, spec_test.go, driftcmd.go, help.go, README.md, refine_coverage.go, refine_coverage_test.go]
+covers: [agent.go, commands.go, templates.go, refine_idea_test.go, spec_test.go, driftcmd.go, help.go, README.md, refine_coverage.go, refine_coverage_test.go, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-078
 status: implemented

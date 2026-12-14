@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, suggest.go, suggest_test.go, facts.go, facts_test.go, spec_test.go, agentconfig_test.go, devin_models_test.go, testdata/devin-models.txt, help.go, README.md]
+covers: [agent.go, suggest.go, suggest_test.go, facts.go, facts_test.go, spec_test.go, agentconfig_test.go, devin_models_test.go, testdata/devin-models.txt, help.go, README.md, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-079
 status: implemented

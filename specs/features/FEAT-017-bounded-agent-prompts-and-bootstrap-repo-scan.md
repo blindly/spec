@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, commands.go, spec_test.go]
+covers: [agent.go, commands.go, spec_test.go, internal/agent/output.go]
 created: 2026-11-02
 id: FEAT-017
 status: implemented

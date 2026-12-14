@@ -118,6 +118,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    config-reading target selection, load/save wiring, reconciliation, and
    command composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
+   In progress: the LLM-output adapters (markdown body and SKILL.md
+   extraction, type-suggestion stripping, agent-output diagnostics, and
+   case-insensitive doc lookup for README/AGENTS excerpts) live in
+   `internal/agent/output.go`; root keeps thin wrappers and the rest of the
+   agent/apply/review command flow.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.

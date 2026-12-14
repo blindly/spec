@@ -1,5 +1,5 @@
 ---
-covers: [reminders.go, reminders_test.go, commands.go, agent.go, facts.go, main.go, skills/spec/SKILL.md, spec_test.go, README.md]
+covers: [reminders.go, reminders_test.go, commands.go, agent.go, facts.go, main.go, skills/spec/SKILL.md, spec_test.go, README.md, internal/agent/output.go]
 created: 2026-11-05
 id: FEAT-023
 status: implemented

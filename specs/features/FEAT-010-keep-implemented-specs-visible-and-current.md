@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, archive.go, config.go, help.go, main.go, templates.go]
+covers: [agent.go, archive.go, config.go, help.go, main.go, templates.go, internal/agent/output.go]
 created: 2026-11-02
 depends_on: [FEAT-006, FEAT-007]
 id: FEAT-010

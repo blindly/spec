@@ -251,6 +251,16 @@ git runner. Root keeps the git-wrapper binding. FEAT-025/026,
 FEAT-031–FEAT-033, FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077,
 FEAT-083/085, and FEAT-101 cover the destination file.
 
+Twenty-first slice: began `internal/agent` with the store-independent
+LLM-output adapters from `agent.go` — markdown body extraction, SKILL.md
+document extraction, SPEC-TYPE-SUGGESTION stripping, truncated agent-output
+diagnostics, and case-insensitive README/AGENTS doc lookup. Root keeps thin
+wrappers; resolution, execution, prompt building, and the apply/review
+command flow stay in root for later sub-slices. FEAT-002, FEAT-006–FEAT-010,
+FEAT-017, FEAT-019/020, FEAT-023, FEAT-027, FEAT-038, FEAT-055, FEAT-061,
+FEAT-068, FEAT-071, FEAT-073, FEAT-075/076, FEAT-078–FEAT-081, and FEAT-086
+cover the destination file.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

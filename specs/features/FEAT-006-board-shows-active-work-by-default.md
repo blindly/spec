@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, config.go, web.go, agent.go, archive.go, help.go, main.go, templates.go, system.go]
+covers: [commands.go, config.go, web.go, agent.go, archive.go, help.go, main.go, templates.go, system.go, internal/agent/output.go]
 created: 2026-11-01
 id: FEAT-006
 status: implemented

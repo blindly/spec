@@ -1,5 +1,5 @@
 ---
-covers: [facts.go, factcheck.go, factdiscover.go, agent.go, config.go, commands.go, facts_test.go, skills/spec/SKILL.md, help.go, main.go, README.md, .spec/config.yml, .gitignore]
+covers: [facts.go, factcheck.go, factdiscover.go, agent.go, config.go, commands.go, facts_test.go, skills/spec/SKILL.md, help.go, main.go, README.md, .spec/config.yml, .gitignore, internal/agent/output.go]
 created: 2026-11-17
 id: FEAT-027
 status: implemented

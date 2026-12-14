@@ -1,5 +1,5 @@
 ---
-covers: [review.go, diff.go, review_test.go, agentconfig.go, agentconfig_test.go, config.go, suggest.go, facts.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/project/PROJ-001-spec.md, internal/config/agent.go]
+covers: [review.go, diff.go, review_test.go, agentconfig.go, agentconfig_test.go, config.go, suggest.go, facts.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/project/PROJ-001-spec.md, internal/config/agent.go, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-086
 promoted_from: IDEA-015

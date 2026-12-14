@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, agent.go]
+covers: [commands.go, agent.go, internal/agent/output.go]
 created: 2026-11-01
 depends_on: FEAT-001
 id: FEAT-002
