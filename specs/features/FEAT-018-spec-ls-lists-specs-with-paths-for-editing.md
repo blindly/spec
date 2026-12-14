@@ -5,7 +5,7 @@ id: FEAT-018
 status: implemented
 title: spec ls lists specs with paths for editing
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
 ---
 
 # spec ls lists specs with paths for editing

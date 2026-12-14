@@ -5,7 +5,7 @@ id: FEAT-024
 status: implemented
 title: spec inbox lists ideas; spec ls shows only typed specs
 type: feature
-verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
+verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
 ---
 
 # spec inbox lists ideas; spec ls shows only typed specs

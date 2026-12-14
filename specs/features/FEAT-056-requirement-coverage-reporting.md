@@ -5,7 +5,7 @@ id: FEAT-056
 status: implemented
 title: Requirement coverage reporting
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
 ---
 
 # Requirement coverage reporting
