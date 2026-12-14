@@ -93,10 +93,10 @@ func runPreOperationHooks(st Store, cfg Config, skills []string, operation, targ
 // generated installs a preferred source.
 func preOperationSkillDir(st Store, cfg Config, name, operation string) (string, error) {
 	src := resolveSkill(st, cfg, name)
-	if src.dir != "" {
-		return src.dir, nil
+	if src.Dir != "" {
+		return src.Dir, nil
 	}
-	if src.kind == "built-in" && isManagedGlobalSkill(name) {
+	if src.Kind == "built-in" && isManagedGlobalSkill(name) {
 		return "", fmt.Errorf("%s skill %q is managed globally but its library copy is missing — run 'spec sync --global'", operation, name)
 	}
 	for _, target := range unionStrings(skillTargets(cfg), mapValues(agentSkillDirs)) {

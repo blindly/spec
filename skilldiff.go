@@ -34,14 +34,14 @@ func cmdSkillDiff(st Store, cfg Config, targets []string, name string, library b
 	if globalScope {
 		src = resolveGlobalSkill(name)
 	}
-	if src.kind == "" {
+	if src.Kind == "" {
 		return fmt.Errorf("skill %q has no resolvable source", name)
 	}
 	srcFiles, err := skillFilesForSource(src)
 	if err != nil {
 		return err
 	}
-	srcLabel := src.dir
+	srcLabel := src.Dir
 	if srcLabel == "" {
 		srcLabel = "(embedded)"
 	}

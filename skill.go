@@ -215,23 +215,23 @@ func managedSkillLibraryStatus(name string) string {
 // skillFilesForSource resolves the bytes for a source, including embedded
 // built-in managed skills whose source has no filesystem directory.
 func skillFilesForSource(src skillSource) (map[string][]byte, error) {
-	if src.kind == "built-in" {
-		return embeddedSkillFiles(src.name)
+	if src.Kind == "built-in" {
+		return embeddedSkillFiles(src.Name)
 	}
-	return skillFiles(src.dir)
+	return skillFiles(src.Dir)
 }
 
 // skillDescForSource returns the source description without treating every
 // embedded built-in as the spec skill payload.
 func skillDescForSource(src skillSource) string {
-	if src.kind == "built-in" {
-		files, err := embeddedSkillFiles(src.name)
+	if src.Kind == "built-in" {
+		files, err := embeddedSkillFiles(src.Name)
 		if err != nil {
 			return ""
 		}
 		return skillpkg.Description(string(files["SKILL.md"]))
 	}
-	return skillDesc(src.dir)
+	return skillDesc(src.Dir)
 }
 
 // skillLinkTarget returns the symlink target for installing src at dst,
@@ -241,7 +241,7 @@ func skillDescForSource(src skillSource) string {
 // absolute link — a ../ chain to an external dir breaks if either side
 // moves. library skills link absolutely.
 func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
-	return skillpkg.LinkTarget(root, dst, src.dir, src.kind)
+	return skillpkg.LinkTarget(root, dst, src.Dir, src.Kind)
 }
 
 // skillInstallStatus reports the state at dst for the resolved source:
@@ -250,7 +250,7 @@ func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
 // matching the source — a valid link fallback, upgradeable when linking
 // works), or "stale" (differs).
 func skillInstallStatus(root, dst string, src skillSource, srcFiles map[string][]byte) string {
-	return skillpkg.InstallStatus(root, dst, src.dir, src.kind, srcFiles)
+	return skillpkg.InstallStatus(root, dst, src.Dir, src.Kind, srcFiles)
 }
 
 // installSkill materializes the install at dst: a symlink to the source
@@ -258,7 +258,7 @@ func skillInstallStatus(root, dst string, src skillSource, srcFiles map[string][
 // privileges, cross-device) fall back to copy. Returns "linked" or
 // "copied" — what was actually written.
 func installSkill(root, dst string, src skillSource, srcFiles map[string][]byte) (string, error) {
-	return skillpkg.Install(root, dst, src.dir, src.kind, srcFiles)
+	return skillpkg.Install(root, dst, src.Dir, src.Kind, srcFiles)
 }
 
 func skillDirNames(dir string) []string { return skillpkg.DirNames(dir) }
@@ -272,13 +272,7 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// skillSource is the resolved source for a skill name; dir == "" means the
-// embedded bootstrap fallback.
-type skillSource struct {
-	dir  string
-	kind string // "repo" | "library" | "built-in"
-	name string
-}
+type skillSource = skillpkg.Source
 
 // resolveSkill applies the install-time chain: .spec/skills/<name> →
 // physical library for managed operational skills → skills: entry → library →
@@ -286,21 +280,21 @@ type skillSource struct {
 // gone resolves to no source (orphaned).
 func resolveSkill(st Store, cfg Config, name string) skillSource {
 	if d := repoSkillDir(st.Root, name); isDir(d) {
-		return skillSource{dir: d, kind: "repo", name: name}
+		return skillSource{Dir: d, Kind: "repo", Name: name}
 	}
 	if isManagedGlobalSkill(name) {
 		if d := librarySkillDir(name); isDir(d) {
-			return skillSource{dir: d, kind: "library", name: name}
+			return skillSource{Dir: d, Kind: "library", Name: name}
 		}
-		return skillSource{kind: "built-in", name: name}
+		return skillSource{Kind: "built-in", Name: name}
 	}
 	if contains(cfg.Skills, name) {
 		if d := librarySkillDir(name); isDir(d) {
-			return skillSource{dir: d, kind: "library", name: name}
+			return skillSource{Dir: d, Kind: "library", Name: name}
 		}
-		return skillSource{name: name}
+		return skillSource{Name: name}
 	}
-	return skillSource{name: name}
+	return skillSource{Name: name}
 }
 
 // resolveGlobalSkill is the global-scope resolution: user-level installs
@@ -310,12 +304,12 @@ func resolveSkill(st Store, cfg Config, name string) skillSource {
 // same-named repo-owned skill must not rewrite the expectation.
 func resolveGlobalSkill(name string) skillSource {
 	if d := librarySkillDir(name); isDir(d) {
-		return skillSource{dir: d, kind: "library", name: name}
+		return skillSource{Dir: d, Kind: "library", Name: name}
 	}
 	if isManagedGlobalSkill(name) {
-		return skillSource{kind: "built-in", name: name}
+		return skillSource{Kind: "built-in", Name: name}
 	}
-	return skillSource{name: name}
+	return skillSource{Name: name}
 }
 
 // readableSkill resolves for view/edit/refine: .spec/skills → library →
@@ -323,15 +317,15 @@ func resolveGlobalSkill(name string) skillSource {
 // enabled to be read or refined).
 func readableSkill(st Store, name string) skillSource {
 	if d := repoSkillDir(st.Root, name); isDir(d) {
-		return skillSource{dir: d, kind: "repo", name: name}
+		return skillSource{Dir: d, Kind: "repo", Name: name}
 	}
 	if d := librarySkillDir(name); isDir(d) {
-		return skillSource{dir: d, kind: "library", name: name}
+		return skillSource{Dir: d, Kind: "library", Name: name}
 	}
 	if isManagedGlobalSkill(name) {
-		return skillSource{kind: "built-in", name: name}
+		return skillSource{Kind: "built-in", Name: name}
 	}
-	return skillSource{name: name}
+	return skillSource{Name: name}
 }
 
 // skillNames resolves every skill name known to the repo: .spec/skills
@@ -397,7 +391,7 @@ func skillUsesGlobalTargets(st Store, repoSet, globalSet map[string]bool, name s
 // hand edits), else the resolved source itself.
 func bestSkillFiles(st Store, cfg Config, name string) (map[string][]byte, error) {
 	src := resolveSkill(st, cfg, name)
-	if src.dir == "" && src.kind == "" {
+	if src.Dir == "" && src.Kind == "" {
 		// orphaned or unknown: fall back to an installed copy (resolve a
 		// leftover link first — WalkDir won't descend a symlinked root)
 		for _, t := range skillTargets(cfg) {
@@ -605,19 +599,19 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 	if globalScope {
 		src = resolveGlobalSkill(name)
 	}
-	label := src.kind
-	if src.kind == "repo" && contains(cfg.Skills, name) {
+	label := src.Kind
+	if src.Kind == "repo" && contains(cfg.Skills, name) {
 		label = "repo (shadowed)"
 	}
-	if src.kind == "library" && scope != "" {
+	if src.Kind == "library" && scope != "" {
 		label = "library(" + scope + ")"
 	}
-	if src.kind == "" {
+	if src.Kind == "" {
 		label = "orphaned"
 	}
-	ok := src.kind != ""
+	ok := src.Kind != ""
 	var srcFiles map[string][]byte
-	if src.kind != "" {
+	if src.Kind != "" {
 		srcFiles, _ = skillFilesForSource(src)
 	}
 	// One status: "current" when every target matches the source, including
@@ -625,7 +619,7 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 	// (target:status). Orphans name where the leftover install still sits.
 	var status string
 	targetProblems := false
-	if src.kind == "" {
+	if src.Kind == "" {
 		ok = false
 		var present []string
 		for _, t := range targets {
@@ -653,7 +647,7 @@ func skillStatusLine(st Store, cfg Config, targets []string, name, scope string,
 		}
 	}
 	line := fmt.Sprintf("%-*s %-16s %s", width, name, label, status)
-	if src.kind != "" {
+	if src.Kind != "" {
 		if desc := skillDescForSource(src); desc != "" {
 			line += "  " + desc
 		}
@@ -689,15 +683,15 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 	}
 	for _, name := range repoSkillNames(st) {
 		src := resolveSkill(st, cfg, name)
-		if src.kind == "" {
+		if src.Kind == "" {
 			problems++
 			fmt.Fprintf(out, "FAIL  skill %s in skills: has no resolvable source\n", name)
 			continue
 		}
 		srcFiles, _ := skillFilesForSource(src)
-		if src.dir != "" {
-			for _, p := range lintSkillDir(src.dir) {
-				fmt.Fprintf(out, "WARN  %s: %s\n", src.dir, p)
+		if src.Dir != "" {
+			for _, p := range lintSkillDir(src.Dir) {
+				fmt.Fprintf(out, "WARN  %s: %s\n", src.Dir, p)
 			}
 		}
 		const verb = "spec sync"
@@ -708,7 +702,7 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 			case "stale":
 				problems++
 				fix := verb + " --force"
-				if src.kind == "built-in" {
+				if src.Kind == "built-in" {
 					fix = verb
 				}
 				fmt.Fprintf(out, "FAIL  %s stale (differs from source; inspect: spec skill diff %s; overwrite: %s)\n", dst, name, fix)
@@ -750,12 +744,12 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 	for _, name := range repoSkillNames(st) {
 		src := resolveSkill(st, cfg, name)
 		resolved[name] = true
-		if src.kind == "" {
+		if src.Kind == "" {
 			bad++
 			fmt.Fprintf(out, "%-8s %s (in skills: but no library entry)\n", "orphaned", name)
 			continue
 		}
-		if src.kind != "repo" {
+		if src.Kind != "repo" {
 			if err := guard.libraryAccess(name); err != nil {
 				bad++
 				fmt.Fprintln(out, "SKIP", err)
@@ -778,7 +772,7 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 				// With an opaque inventory, a former custom global target may
 				// now look repo-scoped. Only replace an independently known
 				// repo install in this case.
-				source, _ := filepath.Abs(src.dir)
+				source, _ := filepath.Abs(src.Dir)
 				if !possibleLegacyInstall(dst, source, embeddedSkillDigest(srcFiles)) {
 					bad++
 					fmt.Fprintf(out, "SKIP  %s (cannot establish repository ownership: %v)\n", dst, guard.loadErr)
@@ -1038,10 +1032,10 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		}
 		linted := map[string]bool{}
 		for _, name := range names {
-			if src := resolveSkill(st, cfg, name); src.dir != "" && !linted[src.dir] {
-				linted[src.dir] = true
-				for _, p := range lintSkillDir(src.dir) {
-					fmt.Fprintf(errOut, "note: skill %s: %s\n", src.dir, p)
+			if src := resolveSkill(st, cfg, name); src.Dir != "" && !linted[src.Dir] {
+				linted[src.Dir] = true
+				for _, p := range lintSkillDir(src.Dir) {
+					fmt.Fprintf(errOut, "note: skill %s: %s\n", src.Dir, p)
 				}
 			}
 		}
@@ -1095,12 +1089,12 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		return cmdSkillDiff(st, cfg, diffTargets, name, library, globalScope, out)
 	case "view":
 		src := readableSkill(st, name)
-		if src.kind == "" {
+		if src.Kind == "" {
 			return fmt.Errorf("no skill %q", name)
 		}
-		data, err := os.ReadFile(filepath.Join(src.dir, "SKILL.md"))
-		if src.kind == "built-in" {
-			files, filesErr := embeddedSkillFiles(src.name)
+		data, err := os.ReadFile(filepath.Join(src.Dir, "SKILL.md"))
+		if src.Kind == "built-in" {
+			files, filesErr := embeddedSkillFiles(src.Name)
 			if filesErr == nil {
 				data = files["SKILL.md"]
 			}
@@ -1110,7 +1104,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		if _, err := out.Write(data); err != nil {
 			return err
 		}
-		fmt.Fprintf(errOut, "(from %s skill)\n", src.kind)
+		fmt.Fprintf(errOut, "(from %s skill)\n", src.Kind)
 		return nil
 	case "new":
 		return cmdSkillNew(st, cfg, name, library, noEdit, out, errOut)
@@ -1139,12 +1133,12 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 // "not enabled" for a readable skill outside the resolved set.
 func cmdSkillWhich(st Store, cfg Config, name string, out io.Writer) error {
 	src := resolveSkill(st, cfg, name)
-	if src.kind != "" {
-		dir := src.dir
+	if src.Kind != "" {
+		dir := src.Dir
 		if dir == "" {
 			dir = "(embedded)"
 		}
-		fmt.Fprintf(out, "%s: %s %s\n", name, src.kind, dir)
+		fmt.Fprintf(out, "%s: %s %s\n", name, src.Kind, dir)
 		reportSkillUsers(st, name, out)
 		return nil
 	}
@@ -1153,8 +1147,8 @@ func cmdSkillWhich(st Store, cfg Config, name string, out io.Writer) error {
 		reportSkillUsers(st, name, out)
 		return nil
 	}
-	if r := readableSkill(st, name); r.kind != "" {
-		fmt.Fprintf(out, "%s: %s (not enabled) %s\n", name, r.kind, r.dir)
+	if r := readableSkill(st, name); r.Kind != "" {
+		fmt.Fprintf(out, "%s: %s (not enabled) %s\n", name, r.Kind, r.Dir)
 		reportSkillUsers(st, name, out)
 		return nil
 	}
@@ -1242,7 +1236,7 @@ func cmdSkillLibraryList(st Store, cfg Config, out io.Writer) error {
 	for _, managed := range managedGlobalSkillNames {
 		desc := skillDesc(librarySkillDir(managed))
 		if desc == "" {
-			desc = skillDescForSource(skillSource{kind: "built-in", name: managed})
+			desc = skillDescForSource(skillSource{Kind: "built-in", Name: managed})
 		}
 		fmt.Fprintf(out, "%-*s %-16s %s\n", w, managed, "enabled (global)", desc)
 	}
@@ -1333,13 +1327,13 @@ func cmdSkillEdit(st Store, cfg Config, name string, library, local bool, out, e
 		}
 	default:
 		src := readableSkill(st, name)
-		if src.kind == "" {
+		if src.Kind == "" {
 			return fmt.Errorf("no skill %q", name)
 		}
-		if src.kind == "built-in" {
+		if src.Kind == "built-in" {
 			return fmt.Errorf("skill %q is built in — use spec skill edit %s --local to fork it", name, name)
 		}
-		dir = src.dir
+		dir = src.Dir
 	}
 	path := filepath.Join(dir, "SKILL.md")
 	fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.EditorCommand())
@@ -1369,8 +1363,8 @@ func cmdSkillRefine(st Store, cfg Config, name string, local bool, out, errOut i
 		if err != nil {
 			return err
 		}
-		src = skillSource{dir: dir, kind: "repo", name: name}
-	} else if src.kind == "" {
+		src = skillSource{Dir: dir, Kind: "repo", Name: name}
+	} else if src.Kind == "" {
 		return fmt.Errorf("no skill %q", name)
 	}
 	files, err := skillFilesForSource(src)
@@ -1379,7 +1373,7 @@ func cmdSkillRefine(st Store, cfg Config, name string, local bool, out, errOut i
 	}
 	current := string(files["SKILL.md"])
 	var prompt string
-	if src.kind == "repo" {
+	if src.Kind == "repo" {
 		prompt = fmt.Sprintf(`You are improving an agent skill file (SKILL.md) named %q for this repository. The file tells the agent how to perform a task or follow a convention here.
 
 Improve the skill below, or draft one when it is empty. Keep it focused on this repository's conventions.
@@ -1412,8 +1406,8 @@ Current skill:
 		return fmt.Errorf("agent returned no valid SKILL.md — skill left unchanged")
 	}
 	var path string
-	if src.kind == "repo" {
-		path = filepath.Join(src.dir, "SKILL.md")
+	if src.Kind == "repo" {
+		path = filepath.Join(src.Dir, "SKILL.md")
 	} else {
 		path = filepath.Join(librarySkillDir(name), "SKILL.md")
 	}
@@ -1424,7 +1418,7 @@ Current skill:
 		return err
 	}
 	fmt.Fprintln(out, "Refined", path, "via", ag.name)
-	if src.kind == "repo" {
+	if src.Kind == "repo" {
 		_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, errOut)
 		return err
 	}
@@ -1480,7 +1474,7 @@ func cmdSkillUnuse(st Store, cfg Config, targets []string, name string, force bo
 		return nil
 	}
 	src := resolveSkill(st, cfg, name)
-	if src.kind == "repo" {
+	if src.Kind == "repo" {
 		// Detach the library selection, not the repository-owned override.
 		if err := writeSkillsConfig(repoConfigPath(st.Root), withoutSkill(repoSkills, name)); err != nil {
 			return err

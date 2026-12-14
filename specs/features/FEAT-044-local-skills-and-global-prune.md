@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, skill_test.go, spec_test.go, help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go]
+covers: [skill.go, skill_test.go, spec_test.go, help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go]
 id: FEAT-044
 type: feature
 status: implemented

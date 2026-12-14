@@ -244,6 +244,12 @@ stay put behind thin wrappers. FEAT-025/026, FEAT-030–FEAT-034,
 FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077, FEAT-083/085, FEAT-094,
 and FEAT-101 cover the destination file.
 
+Seventeenth slice: moved the resolved-source record to
+`internal/skills/source.go` as an exported struct, aliased in root so the
+resolution chain and call sites stay stable. FEAT-025/026,
+FEAT-030–FEAT-034, FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077,
+FEAT-083/085, FEAT-094, and FEAT-101 cover the destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

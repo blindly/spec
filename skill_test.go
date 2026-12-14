@@ -122,8 +122,8 @@ func TestSkillLocalShadowsLibrary(t *testing.T) {
 	writeRepoSkill(t, st, "review", simpleSkill("review", "repo variant"))
 
 	src := resolveSkill(st, loadConfig(st.Root), "review")
-	if src.kind != "repo" {
-		t.Fatalf("repo copy should shadow, got %q", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("repo copy should shadow, got %q", src.Kind)
 	}
 	var out, errs bytes.Buffer
 	if err := cmdSkill(&out, &errs, []string{"use", "review"}); err != nil {
@@ -164,8 +164,8 @@ func TestSkillAdopt(t *testing.T) {
 		t.Fatalf("adopt did not copy content: %v", err)
 	}
 	src := resolveSkill(st, cfg, "review")
-	if src.kind != "repo" {
-		t.Fatalf("adopted skill should resolve repo, got %q", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("adopted skill should resolve repo, got %q", src.Kind)
 	}
 }
 
@@ -357,8 +357,8 @@ func TestSkillBuiltinAdopt(t *testing.T) {
 		t.Fatal("adopt spec did not fork the built-in skill")
 	}
 	src := resolveSkill(st, loadConfig(st.Root), "spec")
-	if src.kind != "repo" {
-		t.Fatalf("adopted spec skill should resolve repo, got %q", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("adopted spec skill should resolve repo, got %q", src.Kind)
 	}
 }
 
@@ -1686,14 +1686,14 @@ func TestSpecSkillEmbeddedFallbackThenLibrary(t *testing.T) {
 	cfg := defaultConfig()
 
 	src := resolveSkill(st, cfg, "spec")
-	if src.kind != "built-in" {
-		t.Fatalf("unseeded spec resolution = %q, want built-in", src.kind)
+	if src.Kind != "built-in" {
+		t.Fatalf("unseeded spec resolution = %q, want built-in", src.Kind)
 	}
 	if err := cmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
 		t.Fatal(err)
 	}
 	src = resolveSkill(st, cfg, "spec")
-	if src.kind != "library" || src.dir != librarySkillDir("spec") {
+	if src.Kind != "library" || src.Dir != librarySkillDir("spec") {
 		t.Fatalf("seeded spec resolution = %#v, want library", src)
 	}
 }
@@ -1729,8 +1729,8 @@ func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := resolveSkill(st, loadConfig(st.Root), "spec")
-	if src.kind != "repo" {
-		t.Fatalf("repo fork resolution = %q, want repo", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("repo fork resolution = %q, want repo", src.Kind)
 	}
 	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "spec", "SKILL.md"))
 	if err != nil || !strings.Contains(string(data), "repo override") {
@@ -1826,7 +1826,7 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if err := os.WriteFile(copyExtra, []byte("stale"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSkill(dir, copyDst, skillSource{kind: "built-in", name: "spec-ready"}, embedded); err != nil {
+	if _, err := installSkill(dir, copyDst, skillSource{Kind: "built-in", Name: "spec-ready"}, embedded); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(copyExtra); !os.IsNotExist(err) {
@@ -1907,8 +1907,8 @@ func TestSpecReadyRepoMigrationAndOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := resolveSkill(st, loadConfig(st.Root), "spec-ready")
-	if src.kind != "repo" {
-		t.Fatalf("repo spec-ready fork resolution = %q, want repo", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("repo spec-ready fork resolution = %q, want repo", src.Kind)
 	}
 	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "spec-ready", "SKILL.md"))
 	if err != nil || !strings.Contains(string(data), "repo override") {
@@ -1925,7 +1925,7 @@ func TestSpecReadyImplicitGlobalEnablement(t *testing.T) {
 		t.Fatal("spec-ready should not be added to repo skills:")
 	}
 	src := resolveSkill(st, cfg, "spec-ready")
-	if src.kind != "library" || src.dir != librarySkillDir("spec-ready") {
+	if src.Kind != "library" || src.Dir != librarySkillDir("spec-ready") {
 		t.Fatalf("seeded spec-ready resolution = %#v, want library", src)
 	}
 	if _, err := os.Lstat(filepath.Join(st.Root, ".devin", "skills", "spec-ready")); !os.IsNotExist(err) {
@@ -1985,7 +1985,7 @@ func TestPatternsManagedOperationalDistribution(t *testing.T) {
 		t.Fatal("managed patterns installed into a repo target without a repo fork")
 	}
 	src := resolveSkill(st, loadConfig(st.Root), "patterns")
-	if src.kind != "library" || src.dir != librarySkillDir("patterns") {
+	if src.Kind != "library" || src.Dir != librarySkillDir("patterns") {
 		t.Fatalf("managed patterns resolution = %#v, want library", src)
 	}
 	if err := cmdSkill(io.Discard, io.Discard, []string{"use", "patterns"}); err == nil {
@@ -2000,8 +2000,8 @@ func TestPatternsManagedOperationalDistribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	src = resolveSkill(st, loadConfig(st.Root), "patterns")
-	if src.kind != "repo" {
-		t.Fatalf("repo patterns fork resolution = %q, want repo", src.kind)
+	if src.Kind != "repo" {
+		t.Fatalf("repo patterns fork resolution = %q, want repo", src.Kind)
 	}
 	data, err := os.ReadFile(filepath.Join(st.Root, ".devin", "skills", "patterns", "SKILL.md"))
 	if err != nil || !strings.Contains(string(data), "repo patterns override") {

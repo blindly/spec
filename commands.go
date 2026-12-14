@@ -805,12 +805,12 @@ func cmdStatus(out, errOut io.Writer) error { return statusReport(out, errOut, f
 func statusSkillTargetProblems(root string, targets []string, name string, src skillSource) int {
 	problems := 0
 	var srcFiles map[string][]byte
-	if src.kind != "" {
+	if src.Kind != "" {
 		srcFiles, _ = skillFilesForSource(src)
 	}
 	for _, t := range targets {
 		dst := joinTarget(root, t, name)
-		if src.kind == "" {
+		if src.Kind == "" {
 			if _, err := os.Lstat(dst); err != nil {
 				problems++
 			}
@@ -1093,7 +1093,7 @@ func statusReport(out, errOut io.Writer, asJSON bool) error {
 		var globalTargets []string
 		for _, name := range skillNames(st, cfg) {
 			src := resolveSkill(st, cfg, name)
-			switch src.kind {
+			switch src.Kind {
 			case "repo":
 				local++
 			case "library", "built-in":

@@ -338,7 +338,7 @@ func buildStatusJSON(st Store, cfg Config) jsonStatus {
 	var globalTargets []string
 	for _, name := range skillNames(st, cfg) {
 		src := resolveSkill(st, cfg, name)
-		switch src.kind {
+		switch src.Kind {
 		case "repo":
 			local++
 		case "library", "built-in":
