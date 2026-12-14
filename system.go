@@ -19,7 +19,7 @@ func inSystem(cfg Config, s Spec) bool {
 	case "adr":
 		return s.Status() == "accepted"
 	case "imported":
-		return !cfg.isDone(s.Status())
+		return !cfg.IsDone(s.Status())
 	}
 	return false
 }

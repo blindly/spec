@@ -1,11 +1,11 @@
 ---
-covers: [persona.go, role.go, config.go, agent.go, commands.go, main.go, help.go, role_test.go, persona_test.go]
+covers: [persona.go, role.go, config.go, agent.go, commands.go, main.go, help.go, role_test.go, persona_test.go, internal/config/config.go]
 created: 2026-11-02
 id: FEAT-020
 status: implemented
 title: Global personas selectable per repo
 type: feature
-verified: 661955941965b822079961fa17bc584ba8f52b89
+verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
 ---
 
 # Global personas selectable per repo

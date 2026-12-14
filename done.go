@@ -65,7 +65,7 @@ func cmdDone(out, errOut io.Writer, args []string) error {
 			failed++
 		case s.Status() == "implemented":
 			fmt.Fprintf(out, "%s: already implemented\n", id)
-		case cfg.isDone(s.Status()):
+		case cfg.IsDone(s.Status()):
 			fmt.Fprintf(out, "%s: %s — can't mark a finished task done\n", id, s.Status())
 			failed++
 		default:

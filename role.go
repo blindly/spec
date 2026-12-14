@@ -104,8 +104,8 @@ func cmdRole(args []string, out, errOut io.Writer) error {
 		if err := f.Close(); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.editor())
-		cmd := exec.Command(cfg.editor(), path)
+		fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.EditorCommand())
+		cmd := exec.Command(cfg.EditorCommand(), path)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			return err

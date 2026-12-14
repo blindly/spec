@@ -84,7 +84,8 @@ Proposed phase order (each compiles, tests, and verifies independently):
 1b. `internal/config` (the `Config` model, loader, agent settings, and
    verify-check parsing/globbing). It sits below the command layer and above
    `internal/spec`; do this as its own phase because Go methods cannot live on
-   an aliased type, so `Config` must move as a unit (tracked as TASK-025).
+   an aliased type, so `Config` must move as a unit (tracked as TASK-025,
+   done: `internal/config/{config,agent,verify}.go`).
 2. `internal/git` (drift, commit, push, prepush, worktree plumbing).
 3. `internal/skills` (`skill*.go` + embedded skill dirs).
 4. `internal/agent` (agent, apply, review, acceptance, preapply).

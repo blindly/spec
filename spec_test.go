@@ -101,30 +101,30 @@ func TestConfigKeysListing(t *testing.T) {
 	}
 	canonical, legacy := map[string]string{}, map[string]string{}
 	for _, alias := range structuredAgentAliases {
-		canonical[alias.legacy] = alias.canonical
-		legacy[alias.canonical] = alias.legacy
+		canonical[alias.Legacy] = alias.Canonical
+		legacy[alias.Canonical] = alias.Legacy
 	}
 	dump := loadConfig(st.Root).String()
 	for _, k := range configKeys {
-		row, ok := rows[k.name]
+		row, ok := rows[k.Name]
 		if !ok {
-			t.Errorf("spec config keys output missing %q", k.name)
+			t.Errorf("spec config keys output missing %q", k.Name)
 			continue
 		}
-		if strings.HasPrefix(k.name, "agents.") {
-			want := "report path; write nested " + strings.ReplaceAll(k.name, ".", " > ")
-			if flat := legacy[k.name]; flat != "" {
+		if strings.HasPrefix(k.Name, "agents.") {
+			want := "report path; write nested " + strings.ReplaceAll(k.Name, ".", " > ")
+			if flat := legacy[k.Name]; flat != "" {
 				want += " (legacy flat key: " + flat + ")"
 			}
 			if !strings.HasSuffix(row, want) {
 				t.Errorf("config keys row %q should end with %q", row, want)
 			}
 		}
-		reportKey := k.name
-		if path := canonical[k.name]; path != "" {
+		reportKey := k.Name
+		if path := canonical[k.Name]; path != "" {
 			reportKey = path
 		}
-		if k.set != nil && !strings.Contains("\n"+dump, "\n"+reportKey+":") {
+		if k.Set != nil && !strings.Contains("\n"+dump, "\n"+reportKey+":") {
 			t.Errorf("spec config value dump missing %q", reportKey)
 		}
 	}
@@ -583,8 +583,8 @@ func TestFreehandAdapterDocumentedInConfigAndHelp(t *testing.T) {
 	}
 	found := false
 	for _, k := range configKeys {
-		if k.name == "agent" {
-			found = strings.Contains(k.doc, "freehand")
+		if k.Name == "agent" {
+			found = strings.Contains(k.Doc, "freehand")
 		}
 	}
 	if !found {

@@ -145,8 +145,8 @@ func TestVerifyConfigPrecedence(t *testing.T) {
 	} {
 		writeFile(t, st, ".spec/config.yml", tc.repo)
 		cfg := loadConfig(st.Root)
-		if cfg.verifyErr != nil {
-			t.Fatal(cfg.verifyErr)
+		if cfg.VerifyErr != nil {
+			t.Fatal(cfg.VerifyErr)
 		}
 		got := strings.Join(verifyCommands(cfg.Verify), "\n")
 		want := strings.ReplaceAll(tc.want, "\n", "\nsh check.sh ")

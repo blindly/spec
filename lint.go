@@ -46,7 +46,7 @@ func lintScannableSpec(cfg Config, s Spec) bool {
 	if s.Archived || s.IsIdea() || !specTypes[s.Type()] {
 		return false
 	}
-	return s.Status() != "draft" && !cfg.isDone(s.Status())
+	return s.Status() != "draft" && !cfg.IsDone(s.Status())
 }
 
 // specSectionBody returns the text under the given level-two heading up to

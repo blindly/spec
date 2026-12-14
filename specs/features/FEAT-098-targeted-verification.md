@@ -1,12 +1,12 @@
 ---
-covers: [config.go, commands.go, main.go, help.go, README.md, spec_test.go, args_test.go, apply_test.go, commit.go, completion.go, done.go, suggest.go, suggest_test.go, verify.go, verifyconfig.go, verify_test.go, internal/config/verify.go, internal/config/verify_test.go]
+covers: [config.go, commands.go, main.go, help.go, README.md, spec_test.go, args_test.go, apply_test.go, commit.go, completion.go, done.go, suggest.go, suggest_test.go, verify.go, verifyconfig.go, verify_test.go, internal/config/verify.go, internal/config/verify_test.go, internal/config/config.go]
 created: 2026-12-11
 id: FEAT-098
 promoted_from: IDEA-007
 status: implemented
 title: Targeted verification
 type: feature
-verified: 187634d71b4b1a2981cebcb6f9f5c32c19691349
+verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
 ---
 
 # Targeted verification

@@ -1551,8 +1551,8 @@ func cmdSkillNew(st Store, cfg Config, name string, library, noEdit bool, out, e
 	if noEdit || !stdinIsTerminal() {
 		fmt.Fprintf(out, "Created %s\n", path)
 	} else {
-		fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.editor())
-		cmd := exec.Command(cfg.editor(), path)
+		fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.EditorCommand())
+		cmd := exec.Command(cfg.EditorCommand(), path)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			return err
@@ -1589,8 +1589,8 @@ func cmdSkillEdit(st Store, cfg Config, name string, library, local bool, out, e
 		dir = src.dir
 	}
 	path := filepath.Join(dir, "SKILL.md")
-	fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.editor())
-	cmd := exec.Command(cfg.editor(), path)
+	fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.EditorCommand())
+	cmd := exec.Command(cfg.EditorCommand(), path)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return err

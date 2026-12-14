@@ -358,15 +358,15 @@ func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
 	}
 	byHarness := map[string][]use{}
 	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
-		settings, err := cfg.agentSettings(class)
-		if err != nil || settings.model == "" || !adapterModelCatalogs[settings.name].local {
+		settings, err := cfg.AgentSettings(class)
+		if err != nil || settings.Model == "" || !adapterModelCatalogs[settings.Name].local {
 			continue
 		}
-		if scope == checkGlobal && settings.modelSetting.path != globalConfigPath() {
+		if scope == checkGlobal && settings.ModelSetting.Path != globalConfigPath() {
 			continue
 		}
 		key := "agents." + structuredClassName(class) + ".model"
-		byHarness[settings.name] = append(byHarness[settings.name], use{key, settings.model, settings.modelSetting})
+		byHarness[settings.Name] = append(byHarness[settings.Name], use{key, settings.Model, settings.ModelSetting})
 	}
 	for harness, uses := range byHarness {
 		models, err := discoverAdapterModels(harness)
@@ -382,7 +382,7 @@ func checkAgentModelCatalogs(cfg Config, scope checkScope, out io.Writer) {
 		}
 		for _, use := range uses {
 			if !known[use.model] {
-				fmt.Fprintf(out, "WARN  %s: %q not in local %s model catalog (%s)\n", use.key, use.model, harness, use.setting.source())
+				fmt.Fprintf(out, "WARN  %s: %q not in local %s model catalog (%s)\n", use.key, use.model, harness, use.setting.Source())
 			}
 		}
 	}
@@ -399,7 +399,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	}
 	problems := 0
 	checkCfg := loadConfig(st.Root)
-	for _, issue := range checkCfg.configIssues {
+	for _, issue := range checkCfg.ConfigIssues {
 		if scope == checkGlobal && issue.Path != globalConfigPath() {
 			continue
 		}

@@ -35,21 +35,6 @@ func configParseIssue(path string, line int, format string, args ...any) ConfigI
 	return ConfigIssue{Path: path, Line: line, Msg: fmt.Sprintf(format, args...)}
 }
 
-func configIndent(line string) (int, bool) {
-	spaces := 0
-	for _, r := range line {
-		switch r {
-		case ' ':
-			spaces++
-		case '\t':
-			return spaces, true
-		default:
-			return spaces, false
-		}
-	}
-	return spaces, false
-}
-
 type verifyConfigLine struct {
 	text   string
 	number int
@@ -450,14 +435,6 @@ func verifyGlobSearch(aLen, bLen int, tokens func(i, j int) (starA, starB, compa
 		}
 	}
 	return visit(0, 0)
-}
-
-// unquote strips one pair of matching surrounding quotes.
-func unquote(v string) string {
-	if n := len(v); n >= 2 && (v[0] == '"' || v[0] == '\'') && v[n-1] == v[0] {
-		return v[1 : n-1]
-	}
-	return v
 }
 
 // splitArgs splits a command line into argv using POSIX-shell quoting rules

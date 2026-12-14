@@ -14,7 +14,7 @@ import (
 // all configured active statuses are before that boundary.
 func refinesCoverage(cfg Config, s Spec) bool {
 	status := s.Status()
-	if s.Type() != "feature" || s.Archived || cfg.isDone(status) || status == "deprecated" || status == "rejected" {
+	if s.Type() != "feature" || s.Archived || cfg.IsDone(status) || status == "deprecated" || status == "rejected" {
 		return false
 	}
 	for _, candidate := range cfg.Statuses {

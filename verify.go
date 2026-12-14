@@ -9,8 +9,6 @@ import (
 	config "github.com/blindly/spec/internal/config"
 )
 
-type verifyCheck = config.VerifyCheck
-
 func verifyCommands(checks []verifyCheck) []string {
 	return config.VerifyCommands(checks)
 }
@@ -24,8 +22,8 @@ func cmdVerify(args []string, out, errOut io.Writer) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	if cfg.verifyErr != nil {
-		return cfg.verifyErr
+	if cfg.VerifyErr != nil {
+		return cfg.VerifyErr
 	}
 
 	var inputs []string
@@ -104,8 +102,8 @@ func cmdVerify(args []string, out, errOut io.Writer) error {
 
 // runVerify is the full gate used by apply, commit --verify, and done --verify.
 func runVerify(root string, cfg Config, out, errOut io.Writer) error {
-	if cfg.verifyErr != nil {
-		return cfg.verifyErr
+	if cfg.VerifyErr != nil {
+		return cfg.VerifyErr
 	}
 	if len(cfg.Verify) == 0 {
 		return nil

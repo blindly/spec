@@ -234,7 +234,7 @@ func appendID(ids []string, id string) []string {
 // side. A missing/invalid status or a type/directory mismatch is malformed
 // metadata and cannot satisfy governing correlation.
 func validGoverningDiffSpecUpdate(u diffSpecUpdateInfo, cfg Config) bool {
-	if u.ID == "" || !governingSpecType(u.Type) || u.Status == "" || !cfg.validStatusFor(u.Type, u.Status) {
+	if u.ID == "" || !governingSpecType(u.Type) || u.Status == "" || !cfg.ValidStatusFor(u.Type, u.Status) {
 		return false
 	}
 	parts := strings.Split(filepath.ToSlash(u.Path), "/")

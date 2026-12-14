@@ -570,8 +570,8 @@ func TestDriftReviewAutoApplyConfigPrecedence(t *testing.T) {
 					want = repo
 				}
 				cfg := loadConfig(st.Root)
-				if cfg.DriftReview != want || cfg.configError() != nil {
-					t.Fatalf("want %s, got %s: %v", want, cfg.DriftReview, cfg.configError())
+				if cfg.DriftReview != want || cfg.ConfigError() != nil {
+					t.Fatalf("want %s, got %s: %v", want, cfg.DriftReview, cfg.ConfigError())
 				}
 				if !strings.Contains(cfg.String(), "drift_review: "+want) {
 					t.Fatal("effective config missing policy")

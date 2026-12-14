@@ -1,5 +1,5 @@
 ---
-covers: [config.go, commands.go, help.go, spec_test.go]
+covers: [config.go, commands.go, help.go, spec_test.go, internal/config/config.go]
 id: FEAT-043
 type: feature
 status: implemented

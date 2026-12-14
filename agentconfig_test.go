@@ -54,11 +54,11 @@ func TestAgentClassResolution(t *testing.T) {
 			st := setupRepo(t)
 			writeAgentConfigs(t, st, tc.repo, tc.global)
 			cfg := loadConfig(st.Root)
-			s, err := cfg.agentSettings(designAgent)
+			s, err := cfg.AgentSettings(designAgent)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if s.name != tc.name || s.command != tc.cmd || !reflect.DeepEqual(s.grants, tc.grants) || s.minimal != tc.minimal || s.timeout != tc.timeout {
+			if s.Name != tc.name || s.Command != tc.cmd || !reflect.DeepEqual(s.Grants, tc.grants) || s.Minimal != tc.minimal || s.Timeout != tc.timeout {
 				t.Fatalf("unexpected settings: %+v", s)
 			}
 			if strings.Contains(tc.global, "commit_agent: false") && cfg.CommitAgent {
@@ -362,21 +362,21 @@ agents:
     model: design-model
 `)
 	cfg := loadConfig(st.Root)
-	imp, err := cfg.agentSettings(implementationAgent)
+	imp, err := cfg.AgentSettings(implementationAgent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if imp.name != "codex" || imp.model != "repo-model" || imp.effort != "base-effort" {
+	if imp.Name != "codex" || imp.Model != "repo-model" || imp.Effort != "base-effort" {
 		t.Fatalf("implementation settings: %+v", imp)
 	}
-	if imp.launch.key != "agents.implementation.harness" || imp.modelSetting.key != "agents.implementation.model" || imp.effortSetting.key != "agents.base.effort" {
-		t.Fatalf("structured sources: launch=%q model=%q effort=%q", imp.launch.key, imp.modelSetting.key, imp.effortSetting.key)
+	if imp.Launch.Key != "agents.implementation.harness" || imp.ModelSetting.Key != "agents.implementation.model" || imp.EffortSetting.Key != "agents.base.effort" {
+		t.Fatalf("structured sources: launch=%q model=%q effort=%q", imp.Launch.Key, imp.ModelSetting.Key, imp.EffortSetting.Key)
 	}
-	design, err := cfg.agentSettings(designAgent)
+	design, err := cfg.AgentSettings(designAgent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if design.name != "codex" || design.model != "design-model" || design.effort != "base-effort" {
+	if design.Name != "codex" || design.Model != "design-model" || design.Effort != "base-effort" {
 		t.Fatalf("design settings: %+v", design)
 	}
 }
@@ -393,11 +393,11 @@ agents:
     model: base-model
 `)
 	cfg := loadConfig(st.Root)
-	s, err := cfg.agentSettings(implementationAgent)
+	s, err := cfg.AgentSettings(implementationAgent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.model != "" || !s.modelSetting.isNull() {
+	if s.Model != "" || !s.ModelSetting.IsNull() {
 		t.Fatalf("null model reset: %+v", s)
 	}
 	writeAgentConfigs(t, st, `implementation_agent_cmd: sh implement
@@ -406,7 +406,7 @@ agents:
     model: explicit-model
 `, "")
 	cfg = loadConfig(st.Root)
-	if _, err := cfg.agentSettings(implementationAgent); err == nil || !strings.Contains(err.Error(), "custom command") {
+	if _, err := cfg.AgentSettings(implementationAgent); err == nil || !strings.Contains(err.Error(), "custom command") {
 		t.Fatalf("custom command should reject model: %v", err)
 	}
 }
@@ -425,7 +425,7 @@ func TestStructuredAgentOverlayConfigErrors(t *testing.T) {
 			st := setupRepo(t)
 			writeAgentConfigs(t, st, tc.config, "")
 			cfg := loadConfig(st.Root)
-			if _, err := cfg.agentSettings(designAgent); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if _, err := cfg.AgentSettings(designAgent); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error %q does not contain %q", err, tc.want)
 			}
 		})
@@ -439,11 +439,11 @@ func TestStructuredAgentCommandAndDuplicateOverlay(t *testing.T) {
     cmd: sh implement
 `, "")
 	cfg := loadConfig(st.Root)
-	s, err := cfg.agentSettings(implementationAgent)
+	s, err := cfg.AgentSettings(implementationAgent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.command != "sh implement" || s.name != "none" {
+	if s.Command != "sh implement" || s.Name != "none" {
 		t.Fatalf("structured cmd resolution: %+v", s)
 	}
 
@@ -455,15 +455,15 @@ agents:
     model: two
 `, "")
 	cfg = loadConfig(st.Root)
-	if _, err := cfg.agentSettings(designAgent); err == nil || !strings.Contains(err.Error(), "duplicate top-level agents block") {
+	if _, err := cfg.AgentSettings(designAgent); err == nil || !strings.Contains(err.Error(), "duplicate top-level agents block") {
 		t.Fatalf("duplicate agents block accepted: %v", err)
 	}
 }
 
 func TestStructuredAdapterOptionInjection(t *testing.T) {
-	setting := agentSetting{path: "cfg", key: "agents.implementation.model", value: "m"}
-	effort := agentSetting{path: "cfg", key: "agents.implementation.effort", value: "high"}
-	argv, err := adapterArgvWithStructuredOptions(agentSettings{name: "freehand", model: "m", effort: "high", modelSetting: setting, effortSetting: effort}, knownAdapters["freehand"])
+	setting := agentSetting{Path: "cfg", Key: "agents.implementation.model", Value: "m"}
+	effort := agentSetting{Path: "cfg", Key: "agents.implementation.effort", Value: "high"}
+	argv, err := adapterArgvWithStructuredOptions(agentSettings{Name: "freehand", Model: "m", Effort: "high", ModelSetting: setting, EffortSetting: effort}, knownAdapters["freehand"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +471,7 @@ func TestStructuredAdapterOptionInjection(t *testing.T) {
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("freehand argv %v want %v", argv, want)
 	}
-	argv, err = adapterArgvWithStructuredOptions(agentSettings{name: "codex", model: "m", modelSetting: setting}, knownAdapters["codex"])
+	argv, err = adapterArgvWithStructuredOptions(agentSettings{Name: "codex", Model: "m", ModelSetting: setting}, knownAdapters["codex"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,10 +484,10 @@ func TestStructuredAdapterOptionInjection(t *testing.T) {
 	if idx < 0 || idx+1 >= len(argv) || argv[idx+1] != "m" || strings.Contains(argv[idx+2], "{prompt}") == false {
 		t.Fatalf("codex model not immediately before prompt: %v", argv)
 	}
-	if _, err := adapterArgvWithStructuredOptions(agentSettings{name: "codex", effort: "high", effortSetting: effort}, knownAdapters["codex"]); err == nil || !strings.Contains(err.Error(), "does not support structured effort") {
+	if _, err := adapterArgvWithStructuredOptions(agentSettings{Name: "codex", Effort: "high", EffortSetting: effort}, knownAdapters["codex"]); err == nil || !strings.Contains(err.Error(), "does not support structured effort") {
 		t.Fatalf("codex effort should be unsupported: %v", err)
 	}
-	if _, err := adapterArgvWithStructuredOptions(agentSettings{name: "gemini", model: "m", modelSetting: setting}, knownAdapters["gemini"]); err == nil || !strings.Contains(err.Error(), "does not support structured model") {
+	if _, err := adapterArgvWithStructuredOptions(agentSettings{Name: "gemini", Model: "m", ModelSetting: setting}, knownAdapters["gemini"]); err == nil || !strings.Contains(err.Error(), "does not support structured model") {
 		t.Fatalf("gemini model should be unsupported: %v", err)
 	}
 }
@@ -563,7 +563,7 @@ func TestStructuredAgentOptionRequiresHarness(t *testing.T) {
     model: orphan-model
 `, "")
 	cfg := loadConfig(st.Root)
-	if _, err := cfg.agentSettings(baseAgent); err == nil || !strings.Contains(err.Error(), "requires a named harness") {
+	if _, err := cfg.AgentSettings(baseAgent); err == nil || !strings.Contains(err.Error(), "requires a named harness") {
 		t.Fatalf("model without harness accepted: %v", err)
 	}
 }

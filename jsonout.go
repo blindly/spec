@@ -241,7 +241,7 @@ func buildInventoryRoadmapJSON(st Store, cfg Config) roadmapJSON {
 	order = append(order, cfg.Statuses...)
 	var extra []string
 	for s := range groups {
-		if !cfg.validStatus(s) {
+		if !cfg.ValidStatus(s) {
 			extra = append(extra, s)
 		}
 	}

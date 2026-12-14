@@ -523,8 +523,8 @@ func configuredValue(cfg Config, key string) string {
 		if v := list(cfg.Clean); v != "" {
 			return v
 		}
-		for _, file := range cfg.agentFiles {
-			if _, ok := file.raw[key]; ok {
+		for _, file := range cfg.AgentFiles {
+			if _, ok := file.Raw[key]; ok {
 				return "[]"
 			}
 		}
@@ -839,8 +839,8 @@ func suggestAgentHarnesses(cfg Config, sugs []suggestion) []string {
 		}
 	}
 	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
-		if s, err := cfg.agentSettings(class); err == nil {
-			add(s.name)
+		if s, err := cfg.AgentSettings(class); err == nil {
+			add(s.Name)
 		}
 	}
 	if len(names) == 0 {
@@ -894,22 +894,22 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 	}
 	var implementationHarness string
 	for _, class := range []agentClass{baseAgent, designAgent, implementationAgent, reviewAgent} {
-		settings, err := cfg.agentSettings(class)
+		settings, err := cfg.AgentSettings(class)
 		if err != nil {
 			continue
 		}
 		if class == implementationAgent {
-			implementationHarness = settings.name
+			implementationHarness = settings.Name
 		}
 		prefix := "agents." + structuredClassName(class)
-		if settings.name != "" && settings.name != "none" {
-			fmt.Fprintf(out, "  already configured: %s.harness: %s\n", prefix, settings.name)
+		if settings.Name != "" && settings.Name != "none" {
+			fmt.Fprintf(out, "  already configured: %s.harness: %s\n", prefix, settings.Name)
 		}
-		if settings.model != "" {
-			fmt.Fprintf(out, "  already configured: %s.model: %s\n", prefix, settings.model)
+		if settings.Model != "" {
+			fmt.Fprintf(out, "  already configured: %s.model: %s\n", prefix, settings.Model)
 		}
-		if settings.effort != "" && adapterStructuredOptionFlags[settings.name].effortFlag != "" {
-			fmt.Fprintf(out, "  already configured: %s.effort: %s\n", prefix, settings.effort)
+		if settings.Effort != "" && adapterStructuredOptionFlags[settings.Name].effortFlag != "" {
+			fmt.Fprintf(out, "  already configured: %s.effort: %s\n", prefix, settings.Effort)
 		}
 	}
 	if implementationHarness == "" && len(names) == 1 {

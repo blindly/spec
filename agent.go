@@ -127,8 +127,8 @@ func parseAdapterModels(name, data string) []string {
 // a named agent. Used where the agent is a default (commit messages),
 // distinct from an explicit request which errors via resolveAgent.
 func agentConfigured(cfg Config) bool {
-	s, err := cfg.agentSettings(baseAgent)
-	return err != nil || s.command != "" || (s.name != "" && s.name != "none")
+	s, err := cfg.AgentSettings(baseAgent)
+	return err != nil || s.Command != "" || (s.Name != "" && s.Name != "none")
 }
 
 func resolveAgent(cfg Config) (*agent, error) {
@@ -154,58 +154,58 @@ func injectAdapterOption(argv []string, flag, value string) []string {
 }
 
 func adapterArgvWithStructuredOptions(s agentSettings, argv []string) ([]string, error) {
-	if s.model == "" && s.effort == "" {
+	if s.Model == "" && s.Effort == "" {
 		return argv, nil
 	}
-	flags := adapterStructuredOptionFlags[s.name]
+	flags := adapterStructuredOptionFlags[s.Name]
 	out := append([]string{}, argv...)
-	if s.model != "" {
+	if s.Model != "" {
 		if flags.modelFlag == "" {
-			return nil, fmt.Errorf("%s: agent %q does not support structured model settings", s.modelSetting.source(), s.name)
+			return nil, fmt.Errorf("%s: agent %q does not support structured model settings", s.ModelSetting.Source(), s.Name)
 		}
-		out = injectAdapterOption(out, flags.modelFlag, s.model)
+		out = injectAdapterOption(out, flags.modelFlag, s.Model)
 	}
-	if s.effort != "" {
+	if s.Effort != "" {
 		if flags.effortFlag == "" {
-			return nil, fmt.Errorf("%s: agent %q does not support structured effort settings", s.effortSetting.source(), s.name)
+			return nil, fmt.Errorf("%s: agent %q does not support structured effort settings", s.EffortSetting.Source(), s.Name)
 		}
-		out = injectAdapterOption(out, flags.effortFlag, s.effort)
+		out = injectAdapterOption(out, flags.effortFlag, s.Effort)
 	}
 	return out, nil
 }
 
 func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
-	s, err := cfg.agentSettings(class)
+	s, err := cfg.AgentSettings(class)
 	if err != nil {
 		return nil, err
 	}
-	a := &agent{name: s.name, env: s.grants, minimalEnv: s.minimal}
+	a := &agent{name: s.Name, env: s.Grants, minimalEnv: s.Minimal}
 	if class != baseAgent {
-		a.timeout = s.timeout
-		if (s.environment.key == string(class)+"_agent_env" || s.environment.key == "agents."+string(class)+".env") && cfg.agentFiles[0].path != "" {
-			a.envRoot = filepath.Dir(filepath.Dir(cfg.agentFiles[0].path))
+		a.timeout = s.Timeout
+		if (s.Environment.Key == string(class)+"_agent_env" || s.Environment.Key == "agents."+string(class)+".env") && cfg.AgentFiles[0].Path != "" {
+			a.envRoot = filepath.Dir(filepath.Dir(cfg.AgentFiles[0].Path))
 		}
 	}
-	if s.command != "" {
-		argv, err := splitArgs(s.command)
+	if s.Command != "" {
+		argv, err := splitArgs(s.Command)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", s.launch.source(), err)
+			return nil, fmt.Errorf("%s: %w", s.Launch.Source(), err)
 		}
 		if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
-			return nil, fmt.Errorf("%s: expected a non-empty executable", s.launch.source())
+			return nil, fmt.Errorf("%s: expected a non-empty executable", s.Launch.Source())
 		}
 		a.name, a.argv = "custom", argv
 		return a, nil
 	}
-	if s.name == "" || s.name == "none" {
+	if s.Name == "" || s.Name == "none" {
 		return nil, nil
 	}
-	argv, ok := knownAdapters[s.name]
+	argv, ok := knownAdapters[s.Name]
 	if !ok {
-		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe, freehand)", s.launch.source(), s.name)
+		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe, freehand)", s.Launch.Source(), s.Name)
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
-		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.launch.source(), s.name, argv[0])
+		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.Launch.Source(), s.Name, argv[0])
 	}
 	argv, err = adapterArgvWithStructuredOptions(s, argv)
 	if err != nil {

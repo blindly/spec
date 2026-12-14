@@ -1,12 +1,12 @@
 ---
-covers: [agent.go, agentconfig.go, agentconfig_test.go, commands.go, config.go, persona.go, role.go, skill.go, worktree.go]
+covers: [agent.go, agentconfig.go, agentconfig_test.go, commands.go, config.go, persona.go, role.go, skill.go, worktree.go, internal/config/agent.go, internal/config/config.go]
 created: 2026-12-05
 id: FEAT-068
 promoted_from: IDEA-004
 status: implemented
 title: Per-operation agent/model configuration
 type: feature
-verified: e08d0c504094d3f808e9be6191d75e677559c1d9
+verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
 ---
 
 # Per-operation agent/model configuration

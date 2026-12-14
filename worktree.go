@@ -14,8 +14,8 @@ import (
 // imports only the proven diff back into the main work tree (FEAT-059).
 func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, opts applyOpts, out, errOut io.Writer) (string, bool, []string) {
 	model := ""
-	if settings, err := cfg.agentSettings(implementationAgent); err == nil {
-		model = settings.model
+	if settings, err := cfg.AgentSettings(implementationAgent); err == nil {
+		model = settings.Model
 	}
 	dir, base, err := newApplyWorktree(st.Root)
 	if err != nil {

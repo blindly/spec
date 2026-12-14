@@ -504,7 +504,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 			if len(byStatus[s]) == 0 {
 				return
 			}
-			if cfg.isDone(s) && !showAll {
+			if cfg.IsDone(s) && !showAll {
 				hidden += len(byStatus[s])
 				return
 			}
@@ -692,7 +692,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 		fmt.Fprintf(&b, `<h1>Edit %s — %s</h1>
 <form method="post" action="/edit/%s"><input type="hidden" name="token" value="%s">
 <p><label for="status">status</label> <select id="status" name="status">`, s.ID(), html.EscapeString(s.Title()), s.ID(), token)
-		for _, status := range cfg.statusesFor(s.Type()) {
+		for _, status := range cfg.StatusesFor(s.Type()) {
 			sel := ""
 			if s.Status() == status {
 				sel = " selected"
@@ -749,7 +749,7 @@ autoDownloadFontAwesome: false, spellChecker: false, status: ['lines','words','c
 		// any submitted "type" is ignored and the current one is kept
 		status := r.FormValue("status")
 		body := r.FormValue("body")
-		if !cfg.validStatusFor(s.Type(), status) {
+		if !cfg.ValidStatusFor(s.Type(), status) {
 			renderEdit(w, *s, "invalid status")
 			return
 		}

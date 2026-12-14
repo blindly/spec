@@ -508,8 +508,8 @@ func cmdEdit(out, errOut io.Writer, id string) error {
 		return fmt.Errorf("no spec with id %s", id)
 	}
 	cfg := loadConfig(st.Root)
-	fmt.Fprintf(out, "Opening %s with %s\n", s.Path, cfg.editor())
-	cmd := exec.Command(cfg.editor(), s.Path)
+	fmt.Fprintf(out, "Opening %s with %s\n", s.Path, cfg.EditorCommand())
+	cmd := exec.Command(cfg.EditorCommand(), s.Path)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -576,8 +576,8 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			} else {
 				return fmt.Errorf("usage: spec config edit [global|repo]")
 			}
-			fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.editor())
-			cmd := exec.Command(cfg.editor(), path)
+			fmt.Fprintf(out, "Opening %s with %s\n", path, cfg.EditorCommand())
+			cmd := exec.Command(cfg.EditorCommand(), path)
 			cmd.Stdin = os.Stdin
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
@@ -613,13 +613,13 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 		case "keys":
 			width := len("key")
 			for _, k := range configKeys {
-				if len(k.name) > width {
-					width = len(k.name)
+				if len(k.Name) > width {
+					width = len(k.Name)
 				}
 			}
 			fmt.Fprintf(out, "%-*s %-11s %s\n", width, "key", "scope", "description")
 			for _, k := range configKeys {
-				fmt.Fprintf(out, "%-*s %-11s %s\n", width, k.name, k.scope, k.description())
+				fmt.Fprintf(out, "%-*s %-11s %s\n", width, k.Name, k.Scope, k.Description())
 			}
 			return nil
 		case "suggest":
@@ -631,7 +631,7 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 	st, _ := mustStore()
 	cfg := loadConfig(st.Root)
 	fmt.Fprintf(out, "global config: %s\n", globalConfigPath())
-	report, err := cfg.report()
+	report, err := cfg.Report()
 	fmt.Fprintln(out, report)
 	return err
 }
@@ -1013,7 +1013,7 @@ func inFlightSpecs(st Store, cfg Config) []Spec {
 		if s.Archived || s.IsIdea() {
 			continue
 		}
-		if cfg.isDone(s.Status()) || s.Status() == "implemented" {
+		if cfg.IsDone(s.Status()) || s.Status() == "implemented" {
 			continue
 		}
 		if s.Type() != "feature" && s.Type() != "task" && s.Status() == "accepted" {
@@ -1151,19 +1151,19 @@ func statusReport(out, errOut io.Writer, asJSON bool) error {
 	fmt.Fprintln(out, "By status:")
 	printStatuses := func(done bool, indent string) {
 		for _, status := range cfg.Statuses {
-			if byStatus[status] > 0 && cfg.isDone(status) == done {
+			if byStatus[status] > 0 && cfg.IsDone(status) == done {
 				fmt.Fprintf(out, "%s%-12s %d\n", indent, status, byStatus[status])
 			}
 		}
 	}
 	printStatuses(false, "  ")
 	for status, n := range byStatus {
-		if !cfg.validStatus(status) {
+		if !cfg.ValidStatus(status) {
 			fmt.Fprintf(out, "  %-12s %d (not in config)\n", status, n)
 		}
 	}
 	for _, status := range cfg.Statuses {
-		if byStatus[status] > 0 && cfg.isDone(status) {
+		if byStatus[status] > 0 && cfg.IsDone(status) {
 			fmt.Fprintln(out, "  finished:")
 			printStatuses(true, "    ")
 			break
@@ -1401,8 +1401,8 @@ func cmdValidate(out, errOut io.Writer) error {
 					rel, s.ID(), s.Type(), top, typeDir(s.Type()), archiveDirName, typeDir(s.Type()))
 			}
 		}
-		if !cfg.validStatusFor(s.Type(), s.Status()) {
-			fail("%s (%s): unknown status %q (valid for %s: %s)", rel, s.ID(), s.Status(), s.Type(), strings.Join(cfg.statusesFor(s.Type()), ", "))
+		if !cfg.ValidStatusFor(s.Type(), s.Status()) {
+			fail("%s (%s): unknown status %q (valid for %s: %s)", rel, s.ID(), s.Status(), s.Type(), strings.Join(cfg.StatusesFor(s.Type()), ", "))
 		}
 		if s.Type() == "task" {
 			kinds := s.Field("kind")
@@ -1550,9 +1550,9 @@ func roadmapDependencyState(cfg Config, byID map[string]Spec, id string) roadmap
 	case "adr":
 		d.satisfied = s.Status() == "accepted" && !s.Archived
 	case "imported":
-		d.satisfied = !s.Archived && !cfg.isDone(s.Status())
+		d.satisfied = !s.Archived && !cfg.IsDone(s.Status())
 	}
-	if cfg.isDone(s.Status()) || s.IsIdea() {
+	if cfg.IsDone(s.Status()) || s.IsIdea() {
 		d.satisfied = false
 	}
 	return d
@@ -1585,7 +1585,7 @@ func crossRepoRoadmapDependency(cfg Config, ref crossRepoRef) roadmapDependency 
 // activeRoadmapSpec reports whether s is forward-looking typed work for the
 // operational roadmap. ADRs settle by acceptance rather than implementation.
 func activeRoadmapSpec(cfg Config, s Spec) bool {
-	if s.Archived || s.IsIdea() || cfg.isDone(s.Status()) {
+	if s.Archived || s.IsIdea() || cfg.IsDone(s.Status()) {
 		return false
 	}
 	switch s.Type() {
@@ -1749,7 +1749,7 @@ func writeInventoryRoadmap(st Store, cfg Config) string {
 	// configured statuses first, then any others found in the wild
 	order := append([]string{}, cfg.Statuses...)
 	for s := range groups {
-		if !cfg.validStatus(s) {
+		if !cfg.ValidStatus(s) {
 			order = append(order, s)
 		}
 	}
@@ -2055,8 +2055,8 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 	var results []result
 	var affected []string
 	journalModel := ""
-	if s, err := cfg.agentSettings(implementationAgent); err == nil {
-		journalModel = s.model
+	if s, err := cfg.AgentSettings(implementationAgent); err == nil {
+		journalModel = s.Model
 	}
 	for _, s := range targets {
 		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
@@ -2191,7 +2191,7 @@ func applyOutcome(st Store, cfg Config, id string, runErr error, opts applyOpts,
 		}
 		return fmt.Sprintf("not implemented: agent finished but %s is still %s", id, s.Status()), false
 	}
-	if !opts.NoVerify && (len(cfg.Verify) > 0 || cfg.verifyErr != nil) {
+	if !opts.NoVerify && (len(cfg.Verify) > 0 || cfg.VerifyErr != nil) {
 		fmt.Fprintf(out, "\nVerifying %s…\n", id)
 		if verr := runVerify(st.Root, cfg, out, errOut); verr != nil {
 			return "verify failed: " + verr.Error(), false
@@ -2319,12 +2319,12 @@ func cmdAccept(out, errOut io.Writer, ids []string) error {
 		case s.IsIdea():
 			fmt.Fprintf(out, "%s: an idea — spec promote %s <type> first\n", id, id)
 			failed++
-		case !cfg.validStatusFor(s.Type(), "accepted"):
+		case !cfg.ValidStatusFor(s.Type(), "accepted"):
 			fmt.Fprintf(out, "%s: %s specs have no 'accepted' status in this repo's config\n", id, s.Type())
 			failed++
 		case s.Status() == "accepted":
 			fmt.Fprintf(out, "%s: already accepted\n", id)
-		case cfg.isDone(s.Status()) || s.Status() == "implemented":
+		case cfg.IsDone(s.Status()) || s.Status() == "implemented":
 			fmt.Fprintf(out, "%s: %s — can't accept a finished spec\n", id, s.Status())
 			failed++
 		default:
@@ -2350,12 +2350,12 @@ func cmdAccept(out, errOut io.Writer, ids []string) error {
 		case s.IsIdea():
 			fmt.Fprintf(out, "%s: an idea after pre-accept hook — can't accept\n", id)
 			failed++
-		case !cfg.validStatusFor(s.Type(), "accepted"):
+		case !cfg.ValidStatusFor(s.Type(), "accepted"):
 			fmt.Fprintf(out, "%s: %s specs have no 'accepted' status in this repo's config\n", id, s.Type())
 			failed++
 		case s.Status() == "accepted":
 			fmt.Fprintf(out, "%s: already accepted\n", id)
-		case cfg.isDone(s.Status()) || s.Status() == "implemented":
+		case cfg.IsDone(s.Status()) || s.Status() == "implemented":
 			fmt.Fprintf(out, "%s: %s — can't accept a finished spec\n", id, s.Status())
 			failed++
 		default:

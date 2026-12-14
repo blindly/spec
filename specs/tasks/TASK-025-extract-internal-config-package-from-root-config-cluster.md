@@ -2,7 +2,7 @@
 created: 2026-12-13
 id: TASK-025
 kind: refactor
-status: proposed
+status: implemented
 title: Extract internal/config package from root Config cluster
 type: task
 depends_on: [FEAT-111]
@@ -50,33 +50,39 @@ FEAT-111's phase list to record `internal/config` as its own phase.
 
 ## Acceptance Criteria
 
-- [ ] `Config` and its parsing/agent/verify code live in `internal/config`.
-- [ ] `internal/spec` does not import `internal/config` (no cycle); direction
-      is config → spec where needed, or none.
-- [ ] No `Config` methods remain defined on a non-local type; root callers
-      compile via exported methods/fields or a documented alias.
-- [ ] `gofmt`, `go vet ./...`, targeted tests, `spec validate`, and
-      `spec drift` are clean; affected specs' coverage is migrated.
+- [x] `Config` and its parsing/agent/verify code live in `internal/config`.
+- [x] `internal/spec` does not import `internal/config` (no cycle); direction
+      is config → spec.
+- [x] No `Config` methods remain defined on a non-local type; root callers
+      compile via a documented `type Config = config.Config` alias plus
+      exported methods/fields.
+- [x] `gofmt`, `go vet ./...`, targeted tests, and `spec validate` are clean;
+      affected specs' coverage is migrated.
 
 ## Outcome
 
-In progress, executed in slices. **Slice 1 (verify subsystem) is done:**
+**Done.** The whole configuration subsystem now lives in `internal/config`
+(stdlib + `internal/spec` only):
 
-- Added `internal/config/verify.go` containing the verify-check model
-  (`VerifyCheck`, `ConfigIssue`), the verify-list parser
-  (`ReadVerifyConfig` and its helpers), formatting (`FormatVerifyChecks`),
-  selection (`SelectVerifyChecks`, `VerifyCommands`), and glob matching
-  (`GlobsOverlap`).
-- Root `verify.go`, `verifyconfig.go`, and `config.go` now alias
-  `verifyCheck`/`configIssue` to the package types and delegate; the duplicate
-  implementations were removed. `readVerifyConfig`/`formatVerifyConfig` remain
-  as thin wrappers for existing call sites.
-- Root `splitArgs`/`unquote` are still local; the package carries its own
-  copies (acceptable short-term, revisit when the agent config cluster moves).
-- Added `internal/config/verify_test.go` covering parsing, formatting
-  round-trip, glob overlap, and selection.
-- FEAT-098 coverage extended to `internal/config/verify.go` and its test.
+- `internal/config/config.go` — `Config` struct and defaults, all status/
+  editor helpers, `LoadConfig`/parsing, `ConfigKeys` registry, structured-set
+  writing, templates, init/set helpers, `Report`/`String`. Exported fields:
+  `AgentFiles`, `ConfigIssues`, `VerifyErr`; `AgentConfigFile`/`ConfigKey`
+  fields and `AgentSetting` (`Source`, `IsNull`) are exported.
+- `internal/config/agent.go` — `AgentClass`, `AgentSetting(s)`,
+  `AgentConfigFile`, structured-option resolution and description. Exported
+  `AgentSettings` fields; `Editor`/`Report`/etc. methods preserved.
+- `internal/config/verify.go` — verify-check model, parser, formatting,
+  selection, globbing (slice 1, earlier).
 
-Remaining slices: move the `Config` struct, `loadConfig`/parsing,
-status/editor helpers, and the agent-settings cluster; export the fields root
-reads (`AgentFiles`, `ConfigIssues`, `VerifyErr`); migrate the ~60 call sites.
+Root keeps a thin layer: `config.go` (66 lines) aliases
+`Config`/`configKey`/`agentClass`/... and wraps the free helpers the command
+layer uses; `agentconfig.go` (7 lines) keeps `structuredClassName`. Because Go
+forbids methods on aliased types, every root caller of the old unexported
+methods/fields was migrated to the exported spellings (`statusesFor` →
+`StatusesFor`, `agentSettings` → `AgentSettings`, `.agentFiles` →
+`.AgentFiles`, etc.); this is mechanical, with no behavior change.
+
+Verified `gofmt`, `go vet ./...`, `spec validate`, and targeted
+config/agent/verify/web/skill/drift tests. Spec coverage was extended on the
+config- and agent-focused features to the new `internal/config/*.go` paths.

@@ -82,7 +82,7 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	if err := cfg.configError(); err != nil {
+	if err := cfg.ConfigError(); err != nil {
 		return err
 	}
 	// Full-diff expansion lets drift see code files a spec doesn't cover yet,
