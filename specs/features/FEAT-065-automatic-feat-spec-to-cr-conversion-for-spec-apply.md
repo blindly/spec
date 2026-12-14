@@ -6,7 +6,7 @@ promoted_from: IDEA-007
 status: implemented
 title: Automatic FEAT spec to CR conversion for spec apply
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # Automatic FEAT spec to CR conversion for spec apply

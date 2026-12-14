@@ -5,7 +5,7 @@ id: FEAT-015
 status: implemented
 title: spec fact discover
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # spec fact discover

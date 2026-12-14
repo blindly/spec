@@ -6,7 +6,7 @@ promoted_from: IDEA-007
 status: implemented
 title: Targeted verification
 type: feature
-verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # Targeted verification

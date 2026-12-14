@@ -5,7 +5,7 @@ id: FEAT-079
 status: implemented
 title: devin model catalog and injection support
 type: feature
-verified: a1f3125c412a303c6955366e30b874da584ac7a7
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # devin model catalog and injection support

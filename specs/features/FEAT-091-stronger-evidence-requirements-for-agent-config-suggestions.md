@@ -7,7 +7,7 @@ promoted_from: IDEA-027
 status: implemented
 title: Stronger evidence requirements for agent config suggestions
 type: feature
-verified: a1f3125c412a303c6955366e30b874da584ac7a7
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # Stronger evidence requirements for agent config suggestions

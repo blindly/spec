@@ -1,12 +1,13 @@
 ---
+covers: [suggest.go, suggest_test.go, devin_models_test.go]
 created: 2026-12-10
+depends_on: [FEAT-051, FEAT-091]
 id: FEAT-092
 promoted_from: IDEA-022
 status: implemented
 title: Evidence-preserving config suggestion apply
 type: feature
-depends_on: [FEAT-051, FEAT-091]
-covers: [suggest.go, suggest_test.go, devin_models_test.go]
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # Evidence-preserving config suggestion apply

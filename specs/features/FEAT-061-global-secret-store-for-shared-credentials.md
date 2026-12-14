@@ -6,6 +6,7 @@ promoted_from: IDEA-001
 status: implemented
 title: Global secret store for shared credentials
 type: feature
+verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
 ---
 
 # Global secret store for shared credentials
