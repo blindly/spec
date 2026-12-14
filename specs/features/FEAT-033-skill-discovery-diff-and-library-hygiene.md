@@ -5,7 +5,7 @@ id: FEAT-033
 status: implemented
 title: Skill discovery, diff, and library hygiene
 type: feature
-verified: 4389a5e811a62022ff1b93dda1baf2c23456eb6b
+verified: d90627494af110189fcf7bce017cd02a80eced83
 ---
 
 # Skill discovery, diff, and library hygiene
