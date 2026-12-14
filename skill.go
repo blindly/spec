@@ -279,22 +279,7 @@ type skillSource = skillpkg.Source
 // embedded fallback (managed operational skills only). A name in skills: whose library entry is
 // gone resolves to no source (orphaned).
 func resolveSkill(st Store, cfg Config, name string) skillSource {
-	if d := repoSkillDir(st.Root, name); isDir(d) {
-		return skillSource{Dir: d, Kind: "repo", Name: name}
-	}
-	if isManagedGlobalSkill(name) {
-		if d := librarySkillDir(name); isDir(d) {
-			return skillSource{Dir: d, Kind: "library", Name: name}
-		}
-		return skillSource{Kind: "built-in", Name: name}
-	}
-	if contains(cfg.Skills, name) {
-		if d := librarySkillDir(name); isDir(d) {
-			return skillSource{Dir: d, Kind: "library", Name: name}
-		}
-		return skillSource{Name: name}
-	}
-	return skillSource{Name: name}
+	return skillResolver(st, cfg).Resolve(name)
 }
 
 // resolveGlobalSkill is the global-scope resolution: user-level installs
@@ -303,29 +288,29 @@ func resolveSkill(st Store, cfg Config, name string) skillSource {
 // context, so the library is the canonical source at global scope, and a
 // same-named repo-owned skill must not rewrite the expectation.
 func resolveGlobalSkill(name string) skillSource {
-	if d := librarySkillDir(name); isDir(d) {
-		return skillSource{Dir: d, Kind: "library", Name: name}
-	}
-	if isManagedGlobalSkill(name) {
-		return skillSource{Kind: "built-in", Name: name}
-	}
-	return skillSource{Name: name}
+	return skillpkg.Resolver{
+		RepoSkillDir: func(string) string { return "" },
+		LibraryDir:   librarySkillDir,
+		Managed:      isManagedGlobalSkill,
+		Enabled:      func(string) bool { return false },
+	}.Global(name)
 }
 
 // readableSkill resolves for view/edit/refine: .spec/skills → library →
 // built-in, ignoring skills: membership (a library skill needn't be
 // enabled to be read or refined).
 func readableSkill(st Store, name string) skillSource {
-	if d := repoSkillDir(st.Root, name); isDir(d) {
-		return skillSource{Dir: d, Kind: "repo", Name: name}
+	return skillResolver(st, Config{}).Readable(name)
+}
+
+// skillResolver wires root layout/policy into the packaged resolution chain.
+func skillResolver(st Store, cfg Config) skillpkg.Resolver {
+	return skillpkg.Resolver{
+		RepoSkillDir: func(name string) string { return repoSkillDir(st.Root, name) },
+		LibraryDir:   librarySkillDir,
+		Managed:      isManagedGlobalSkill,
+		Enabled:      func(name string) bool { return contains(cfg.Skills, name) },
 	}
-	if d := librarySkillDir(name); isDir(d) {
-		return skillSource{Dir: d, Kind: "library", Name: name}
-	}
-	if isManagedGlobalSkill(name) {
-		return skillSource{Kind: "built-in", Name: name}
-	}
-	return skillSource{Name: name}
 }
 
 // skillNames resolves every skill name known to the repo: .spec/skills

@@ -250,6 +250,14 @@ resolution chain and call sites stay stable. FEAT-025/026,
 FEAT-030–FEAT-034, FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077,
 FEAT-083/085, FEAT-094, and FEAT-101 cover the destination file.
 
+Eighteenth slice: moved the source resolution chains to
+`internal/skills/resolve.go` — install-time, global-scope, and readable
+resolution behind a Resolver struct that takes repo/library dir lookup,
+managed-name policy, and enabled-name policy as hooks. Root keeps the
+policy/config wiring and thin wrappers. FEAT-025/026, FEAT-030–FEAT-034,
+FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077, FEAT-083/085, FEAT-094,
+and FEAT-101 cover the destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a
