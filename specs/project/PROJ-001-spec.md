@@ -261,6 +261,13 @@ and implement specs. A local web UI provides browsing and editing.
   matches none of them, `spec check` warns that the persona may be a poor fit.
   Applicability is advisory (presence is the only hard failure); semantic
   "does this role fit this work" judgment stays out of the deterministic gate.
+- REQ-042: `spec init --preset <name>` bootstraps a repo in one step: it
+  initializes as plain `spec init` does, applies a named preset's config keys
+  (same merge, risk-gating, and package-manager rules as `spec config preset
+  apply`), installs the preset's skills before repo skill sync, and writes any
+  scaffold files the built-in preset declares only where missing (unless
+  `--force`). `spec config preset apply` stays config-only and points at
+  `spec init --preset` when a preset declares scaffolds.
 
 ## Architecture
 

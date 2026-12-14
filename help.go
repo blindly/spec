@@ -328,7 +328,11 @@ type commandDoc struct {
 }
 
 var commandDocs = []commandDoc{
-	{"init", `  spec init                          Initialize repository`},
+	{"init", `  spec init                          Initialize repository
+  spec init --preset <name> [--include-risky] [--force]
+                                       Initialize, apply a built-in preset's config,
+                                       and scaffold its files (e.g. scripts/deploy.sh);
+                                       existing files are kept unless --force`},
 	{"idea", `  spec idea <title>                  Capture an untyped idea in the inbox (not sure of the type yet)`},
 	{"promote", `  spec promote <id> [type] [--force] Turn an idea into a project|feature|task|adr spec (deletes the idea)`},
 	{"demote", `  spec demote <id>...                 Return a draft/proposed/accepted spec to the inbox as an
@@ -620,6 +624,7 @@ var commandDocs = []commandDoc{
                                        never runs the commands it writes
   spec config preset save <name>     Save this repo's build/verify/... settings as a
                                        preset (--keys a,b; --global; --force)
+  (spec init --preset <name> applies a preset and writes its scaffold files)
   spec config suggest [--apply [--include-risky]]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends

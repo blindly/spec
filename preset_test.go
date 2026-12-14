@@ -161,3 +161,108 @@ func TestPresetSaveRoundTrip(t *testing.T) {
 		t.Fatalf("--force should overwrite: %v", err)
 	}
 }
+
+// FEAT-115: spec init --preset scaffolds files and seeds fact hints.
+
+func TestInitPresetOrbitScaffolds(t *testing.T) {
+	st := setupRepo(t)
+	var buf bytes.Buffer
+	if err := cmdInitArgs(&buf, io.Discard, []string{"--preset", "orbit", "--include-risky"}); err != nil {
+		t.Fatal(err)
+	}
+	shim := filepath.Join(st.Root, "scripts", "deploy.sh")
+	info, err := os.Stat(shim)
+	if err != nil {
+		t.Fatalf("deploy shim not created: %v", err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Fatalf("shim not executable: %v", info.Mode())
+	}
+	cfg := config.ParseConfigFile(config.RepoConfigPath(st.Root))
+	for _, key := range []string{"skills", "verify", "deploy"} {
+		if cfg[key] == "" {
+			t.Fatalf("preset key %q not applied: %v", key, cfg)
+		}
+	}
+	facts, _ := os.ReadFile(filepath.Join(st.Root, ".spec", "facts.yml"))
+	for _, key := range []string{"orbit_dest", "orbit_sources", "orbit_stamp"} {
+		if !strings.Contains(string(facts), "# "+key+":") {
+			t.Fatalf("missing fact hint %q in:\n%s", key, facts)
+		}
+	}
+}
+
+func TestInitPresetKeepsExistingShim(t *testing.T) {
+	st := setupRepo(t)
+	shim := filepath.Join(st.Root, "scripts", "deploy.sh")
+	if err := os.MkdirAll(filepath.Dir(shim), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	custom := "#!/bin/sh\necho custom\n"
+	if err := os.WriteFile(shim, []byte(custom), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "orbit", "--include-risky"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(shim)
+	if string(got) != custom {
+		t.Fatalf("shim overwritten without --force:\n%s", got)
+	}
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "orbit", "--include-risky", "--force"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(shim); string(got) == custom {
+		t.Fatal("--force did not replace the shim")
+	}
+}
+
+func TestInitPresetRiskGatingSkipsScaffold(t *testing.T) {
+	st := setupRepo(t)
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "orbit"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "scripts", "deploy.sh")); !os.IsNotExist(err) {
+		t.Fatal("shim written despite gated deploy key")
+	}
+	cfg := config.ParseConfigFile(config.RepoConfigPath(st.Root))
+	if cfg["deploy"] != "" {
+		t.Fatalf("gated deploy key was written: %v", cfg)
+	}
+}
+
+func TestInitPresetFactHintsRespectExisting(t *testing.T) {
+	st := setupRepo(t)
+	facts := filepath.Join(st.Root, ".spec", "facts.yml")
+	if err := os.WriteFile(facts, []byte("orbit_dest: Games/Mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "orbit"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(facts)
+	if !strings.Contains(string(got), "orbit_dest: Games/Mine") {
+		t.Fatalf("existing fact changed:\n%s", got)
+	}
+	if strings.Contains(string(got), "# orbit_dest:") {
+		t.Fatalf("hint written for an existing fact:\n%s", got)
+	}
+}
+
+func TestInitPresetVite(t *testing.T) {
+	st := setupRepo(t)
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "orbit-vite", "--include-risky"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParseConfigFile(config.RepoConfigPath(st.Root))
+	if !strings.Contains(cfg["build"], "npm run build") {
+		t.Fatalf("orbit-vite build not applied: %v", cfg)
+	}
+	if _, err := os.Stat(filepath.Join(st.Root, "scripts", "deploy.sh")); err != nil {
+		t.Fatalf("orbit-vite shim missing: %v", err)
+	}
+	facts, _ := os.ReadFile(filepath.Join(st.Root, ".spec", "facts.yml"))
+	if !strings.Contains(string(facts), `["dist"]`) {
+		t.Fatalf("orbit-vite fact hint missing dist: \n%s", facts)
+	}
+}

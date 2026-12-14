@@ -19,6 +19,25 @@ type preset struct {
 	Description string
 	Values      []config.ConfigValue
 	Source      string // built-in, repo, or global
+	// Scaffolds and FactHints are populated only by built-in presets; repo and
+	// global preset files stay flat config fragments (FEAT-115).
+	Scaffolds []scaffold
+	FactHints []factHint
+}
+
+// scaffold is a file a preset writes at init time when it is missing.
+type scaffold struct {
+	Path       string
+	Body       string
+	Executable bool
+	Gate       string // config key that must be eligible; empty always writes
+}
+
+// factHint seeds a commented example into .spec/facts.yml without clobbering
+// an existing fact.
+type factHint struct {
+	Key   string
+	Value string
 }
 
 // presetKeys is the default key set `preset save` captures.
@@ -34,11 +53,33 @@ var presetRiskyKeys = map[string]bool{
 var builtinPresets = map[string]preset{
 	"orbit": {
 		Name:        "orbit",
-		Description: "Orbit static app — spec check plus a scripts/deploy.sh shim to the fact-driven orbit-deploy helper (facts: orbit_folder, orbit_files, orbit_stamp)",
+		Description: "Orbit static app — spec check plus a scripts/deploy.sh shim to the fact-driven orbit-deploy helper (facts: orbit_dest, orbit_sources, orbit_stamp)",
 		Values: []config.ConfigValue{
 			{Key: "skills", Value: "[orbit-html-apps]"},
 			{Key: "verify", Value: "[spec check]"},
 			{Key: "deploy", Value: "[scripts/deploy.sh]"},
+		},
+		Scaffolds: []scaffold{deployShim},
+		FactHints: []factHint{
+			{"orbit_dest", `"Games/My App"`},
+			{"orbit_sources", `["app.orbit","assets"]`},
+			{"orbit_stamp", `app.orbit`},
+		},
+		Source: "built-in",
+	},
+	"orbit-vite": {
+		Name:        "orbit-vite",
+		Description: "Orbit Vite app — build to dist/, then deploy the build output via the scripts/deploy.sh shim",
+		Values: []config.ConfigValue{
+			{Key: "skills", Value: "[orbit-html-apps]"},
+			{Key: "build", Value: "[npm run build]"},
+			{Key: "verify", Value: "[npm test, npm run build]"},
+			{Key: "deploy", Value: "[scripts/deploy.sh]"},
+		},
+		Scaffolds: []scaffold{deployShim},
+		FactHints: []factHint{
+			{"orbit_dest", `"Games/My App"`},
+			{"orbit_sources", `["dist"]`},
 		},
 		Source: "built-in",
 	},
@@ -63,6 +104,17 @@ var builtinPresets = map[string]preset{
 		},
 		Source: "built-in",
 	},
+}
+
+// deployShim is the portable 2-line shim every orbit preset deploys through.
+var deployShim = scaffold{
+	Path: "scripts/deploy.sh",
+	Body: "#!/usr/bin/env bash\n" +
+		"# Portable shim to the shared, fact-driven Orbit deploy front-end.\n" +
+		"# Deploy intent lives in .spec/facts.yml: orbit_dest, orbit_sources, orbit_stamp.\n" +
+		`exec "$HOME/.config/spec/skills/orbit-files/bin/orbit-deploy" "$@"` + "\n",
+	Executable: true,
+	Gate:       "deploy",
 }
 
 func cmdConfigPreset(out, errOut io.Writer, args []string) error {
@@ -254,16 +306,12 @@ func cmdPresetApply(out io.Writer, args []string) error {
 		fmt.Fprintln(out, "note:", note)
 	}
 
-	var eligible []config.ConfigValue
-	for _, v := range vals {
-		if presetRiskyKeys[v.Key] && !includeRisky {
-			fmt.Fprintf(out, "Skipped higher-risk key %s; include with spec config preset apply %s --include-risky\n", v.Key, name)
-			continue
-		}
-		eligible = append(eligible, v)
-	}
+	eligible, _ := partitionPresetValues(out, vals, name, "spec config preset apply", includeRisky)
 	if len(eligible) == 0 {
 		fmt.Fprintln(out, "No eligible keys to apply.")
+		if len(p.Scaffolds) > 0 {
+			fmt.Fprintln(out, "This preset also scaffolds files; apply everything with: spec init --preset "+name+" --include-risky")
+		}
 		return nil
 	}
 	applied, skipped, err := config.ApplyConfigValues(target, eligible, force, "applied by spec config preset "+p.Name)
@@ -276,12 +324,135 @@ func cmdPresetApply(out io.Writer, args []string) error {
 	if len(skipped) > 0 {
 		fmt.Fprintf(out, "Left existing key(s) untouched (use --force to replace): %s\n", strings.Join(skipped, ", "))
 	}
+	if len(p.Scaffolds) > 0 {
+		fmt.Fprintln(out, "This preset also scaffolds files; run spec init --preset "+name+" to write them.")
+	}
 	fmt.Fprintln(out, "Configuration only — no build, clean, deploy, or skill install was run.")
 	return nil
 }
 
+// partitionPresetValues splits values into those to apply and those held back
+// by risk gating, reporting the skipped risky keys. caller is the command name
+// used in the remediation hint.
+func partitionPresetValues(out io.Writer, vals []config.ConfigValue, name, caller string, includeRisky bool) (eligible []config.ConfigValue, skippedRisk []string) {
+	for _, v := range vals {
+		if presetRiskyKeys[v.Key] && !includeRisky {
+			fmt.Fprintf(out, "Skipped higher-risk key %s; include with %s %s --include-risky\n", v.Key, caller, name)
+			skippedRisk = append(skippedRisk, v.Key)
+			continue
+		}
+		eligible = append(eligible, v)
+	}
+	return eligible, skippedRisk
+}
+
 // normalizePresetValues rewrites npm-family command lists to the repo's
 // pinned package manager, reusing spec config suggest's normalization.
+// applyInitPreset runs the preset half of `spec init --preset` (FEAT-115):
+// apply config keys, write missing scaffolds, seed missing fact hints.
+func applyInitPreset(out io.Writer, opts initOptions) error {
+	root := "."
+	p, err := loadPreset(root, opts.Preset)
+	if err != nil {
+		return err
+	}
+	vals, notes := normalizePresetValues(root, p.Values)
+	for _, note := range notes {
+		fmt.Fprintln(out, "note:", note)
+	}
+	eligible, skippedRisk := partitionPresetValues(out, vals, p.Name, "spec init --preset", opts.IncludeRisky)
+	if len(eligible) > 0 {
+		target := config.RepoConfigPath(root)
+		applied, skipped, err := config.ApplyConfigValues(target, eligible, opts.Force, "applied by spec init --preset "+p.Name)
+		if err != nil {
+			return err
+		}
+		if len(applied) > 0 {
+			fmt.Fprintf(out, "Applied %d key(s) from preset %s: %s\n", len(applied), p.Name, strings.Join(applied, ", "))
+		}
+		if len(skipped) > 0 {
+			fmt.Fprintf(out, "Left existing key(s) untouched (use --force to replace): %s\n", strings.Join(skipped, ", "))
+		}
+	}
+	gated := map[string]bool{}
+	for _, k := range skippedRisk {
+		gated[k] = true
+	}
+	if err := writePresetScaffolds(out, root, p, opts, gated); err != nil {
+		return err
+	}
+	if err := seedFactHints(out, root, p.FactHints); err != nil {
+		return err
+	}
+	return nil
+}
+
+// writePresetScaffolds writes each scaffold that is missing. An existing file
+// is kept unless force is set.
+func writePresetScaffolds(out io.Writer, root string, p *preset, opts initOptions, gated map[string]bool) error {
+	for _, sc := range p.Scaffolds {
+		if sc.Gate != "" && gated[sc.Gate] {
+			fmt.Fprintf(out, "skipped %s (preset key %s is gated)\n", sc.Path, sc.Gate)
+			continue
+		}
+		path := filepath.Join(root, filepath.FromSlash(sc.Path))
+		if _, err := os.Stat(path); err == nil && !opts.Force {
+			fmt.Fprintf(out, "kept existing %s (use --force to replace)\n", sc.Path)
+			continue
+		} else if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		mode := os.FileMode(0o644)
+		if sc.Executable {
+			mode = 0o755
+		}
+		if err := os.WriteFile(path, []byte(sc.Body), mode); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "created %s\n", sc.Path)
+	}
+	return nil
+}
+
+// seedFactHints appends commented hint lines for facts that have no
+// uncommented value. It never overwrites an existing fact.
+func seedFactHints(out io.Writer, root string, hints []factHint) error {
+	if len(hints) == 0 {
+		return nil
+	}
+	path := factsPath(root)
+	existing := map[string]bool{}
+	for _, f := range readFacts(path) {
+		existing[f.Key] = true
+	}
+	var added []string
+	var buf strings.Builder
+	for _, h := range hints {
+		if existing[h.Key] {
+			continue
+		}
+		fmt.Fprintf(&buf, "# %s: %s\n", h.Key, h.Value)
+		added = append(added, h.Key)
+		existing[h.Key] = true
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.WriteString(buf.String()); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Added fact hints to .spec/facts.yml: %s\n", strings.Join(added, ", "))
+	return nil
+}
+
 func normalizePresetValues(root string, vals []config.ConfigValue) ([]config.ConfigValue, []string) {
 	var sugs []suggestion
 	for _, v := range vals {

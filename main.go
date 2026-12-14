@@ -12,7 +12,7 @@ import (
 var version = "dev" // overridden by -ldflags "-X main.version=x.y.z"
 
 var commands = map[string]func(args []string, out, errOut io.Writer) error{
-	"init":      func(a []string, o, e io.Writer) error { return cmdInit(o, e) },
+	"init":      func(a []string, o, e io.Writer) error { return cmdInitArgs(o, e, a) },
 	"bootstrap": func(a []string, o, e io.Writer) error { return cmdBootstrap(o, e) },
 	"analyze":   func(a []string, o, e io.Writer) error { return cmdAnalyze(o, e) },
 	"validate":  func(a []string, o, e io.Writer) error { return cmdValidate(o, e) },
