@@ -102,9 +102,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    install measurement, and path canonicalization live in
    `internal/skills/inventory.go`; and filesystem-only skill/tree helpers
    (file-set read/compare/write, install permissions, directory listing,
-   target path resolution) live in `internal/skills/files.go`. Root keeps
-   embedded `VERSION` and payload lookup, load/save wiring, reconciliation,
-   and command composition.
+   target path resolution) live in `internal/skills/files.go`. Pure agent
+   directory maps and user-level target resolution live in
+   `internal/skills/agents.go`. Root keeps embedded `VERSION` and payload
+   lookup, config-reading target selection, load/save wiring,
+   reconciliation, and command composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per

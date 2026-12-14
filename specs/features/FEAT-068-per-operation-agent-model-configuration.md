@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, agentconfig.go, agentconfig_test.go, commands.go, config.go, persona.go, role.go, skill.go, worktree.go, internal/config/agent.go, internal/config/config.go]
+covers: [agent.go, agentconfig.go, agentconfig_test.go, commands.go, config.go, persona.go, role.go, skill.go, worktree.go, internal/config/agent.go, internal/config/config.go, internal/skills/agents.go]
 created: 2026-12-05
 id: FEAT-068
 promoted_from: IDEA-004

@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, config.go, commands.go, skill_test.go, spec_test.go, help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go]
+covers: [skill.go, config.go, commands.go, skill_test.go, spec_test.go, help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go, internal/skills/agents.go]
 id: FEAT-045
 type: feature
 status: implemented

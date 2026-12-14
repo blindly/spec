@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 )
@@ -21,92 +20,39 @@ import (
 // Global installs have a versioned ownership inventory. The embedded
 // payloads bootstrap and update the managed operational library sources.
 
-// agentSkillDirs maps agent names to their repo-level skill dir; agents not
-// listed have no known skill-dir convention.
-var agentSkillDirs = map[string]string{
-	"claude":   ".claude/skills",
-	"devin":    ".devin/skills",
-	"codex":    ".agents/skills",
-	"freehand": ".agents/skills",
-	"cline":    ".agents/skills",
-}
+var agentSkillDirs = skillpkg.AgentSkillDirs
 
-// agentGlobalSkillDirs maps agent names to their user-level skill dir
-// relative to the home directory. Devin is resolved separately because its
-// config home is platform-specific.
-var agentGlobalSkillDirs = map[string]string{
-	"claude":   ".claude/skills",
-	"codex":    filepath.Join(".agents", "skills"),
-	"freehand": filepath.Join(".freehand", "skills"),
-	"cline":    filepath.Join(".agents", "skills"),
-}
+var agentGlobalSkillDirs = skillpkg.AgentGlobalSkillDirs
 
 // devinConfigDirFor resolves Devin's user config directory. Devin follows
 // XDG on Linux/macOS and %APPDATA% on Windows.
 func devinConfigDirFor(goos, home string, getenv func(string) string) string {
-	if goos == "windows" {
-		if appdata := getenv("APPDATA"); appdata != "" {
-			return filepath.Join(appdata, "devin")
-		}
-		return filepath.Join(home, "AppData", "Roaming", "devin")
-	}
-	if xdg := getenv("XDG_CONFIG_HOME"); xdg != "" {
-		return filepath.Join(xdg, "devin")
-	}
-	return filepath.Join(home, ".config", "devin")
+	return skillpkg.DevinConfigDirFor(goos, home, getenv)
 }
 
 func devinGlobalSkillDirFor(goos, home string, getenv func(string) string) string {
-	return filepath.Join(devinConfigDirFor(goos, home, getenv), "skills")
+	return skillpkg.DevinGlobalSkillDirFor(goos, home, getenv)
 }
 
-func devinGlobalSkillDir(home string) string {
-	return devinGlobalSkillDirFor(runtime.GOOS, home, os.Getenv)
-}
+func devinGlobalSkillDir(home string) string { return skillpkg.DevinGlobalSkillDir(home) }
 
 func agentGlobalSkillDir(name, home string) (string, bool) {
-	if name == "devin" {
-		return devinGlobalSkillDir(home), true
-	}
-	if d, ok := agentGlobalSkillDirs[name]; ok {
-		return filepath.Join(home, d), true
-	}
-	return "", false
+	return skillpkg.AgentGlobalSkillDir(name, home)
 }
 
-func knownAgentGlobalSkillDir(name string) bool {
-	if name == "devin" {
-		return true
-	}
-	_, ok := agentGlobalSkillDirs[name]
-	return ok
-}
+func knownAgentGlobalSkillDir(name string) bool { return skillpkg.KnownAgentGlobalSkillDir(name) }
 
 // agentGlobalSkillDirsFor returns absolute user-level skill dirs for the
 // named agents — deduped, skipping names spec doesn't know.
 func agentGlobalSkillDirsFor(home string, names ...string) []string {
-	var dirs []string
-	for _, n := range names {
-		if d, ok := agentGlobalSkillDir(n, home); ok && !contains(dirs, d) {
-			dirs = append(dirs, d)
-		}
-	}
-	return dirs
+	return skillpkg.AgentGlobalSkillDirsFor(home, names...)
 }
 
 // allAgentGlobalSkillDirs returns every known user-level target, including
 // Devin's platform-specific dir, for scanning former targets.
-func allAgentGlobalSkillDirs(home string) []string {
-	var dirs []string
-	for _, d := range mapValues(agentGlobalSkillDirs) {
-		dirs = append(dirs, filepath.Join(home, d))
-	}
-	dirs = append(dirs, devinGlobalSkillDir(home))
-	sort.Strings(dirs)
-	return dirs
-}
+func allAgentGlobalSkillDirs(home string) []string { return skillpkg.AllAgentGlobalSkillDirs(home) }
 
-var defaultSkillTargets = []string{".agents/skills", ".devin/skills", ".claude/skills"}
+var defaultSkillTargets = skillpkg.DefaultSkillTargets
 
 func skillLibraryDir() string {
 	p := globalConfigPath()
@@ -132,24 +78,11 @@ func isDir(p string) bool {
 // agentSkillDirsFor returns the skill dirs each named agent maps to —
 // deduped, skipping names spec doesn't know.
 func agentSkillDirsFor(m map[string]string, names ...string) []string {
-	var dirs []string
-	for _, n := range names {
-		if d, ok := m[n]; ok && !contains(dirs, d) {
-			dirs = append(dirs, d)
-		}
-	}
-	return dirs
+	return skillpkg.AgentSkillDirsFor(m, names...)
 }
 
 // mapValues returns m's values, sorted, for deterministic scans.
-func mapValues(m map[string]string) []string {
-	var out []string
-	for _, d := range m {
-		out = append(out, d)
-	}
-	sort.Strings(out)
-	return out
-}
+func mapValues(m map[string]string) []string { return skillpkg.MapValues(m) }
 
 // skillTargets are additive: the configured agent's own dir plus every
 // skill_agents dir, plus any raw dirs in skill_targets. When nothing is

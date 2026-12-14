@@ -221,6 +221,13 @@ FEAT-026, FEAT-030–FEAT-033, FEAT-044, FEAT-045, FEAT-052, FEAT-053,
 FEAT-070, FEAT-077, FEAT-083, FEAT-085, FEAT-094, and FEAT-101 cover the
 destination file.
 
+Fourteenth slice: moved the pure agent-directory layer to
+`internal/skills/agents.go` — repo/global agent skill-dir maps, the default
+target set, Devin's platform-specific config resolution, and user-level
+dir expansion/dedup/sorted scans. Root keeps thin wrappers and the
+config-reading target selection. FEAT-026, FEAT-045, FEAT-068, FEAT-071,
+and FEAT-094 cover the destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a
