@@ -188,8 +188,8 @@ Your reply is written verbatim to the file, so output ONLY the file contents: a 
 
 Current persona:
 %s`, args[1], loadPersona(args[1]))
-		fmt.Fprintf(out, "Refining persona %q via %s…\n", args[1], ag.name)
-		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		fmt.Fprintf(out, "Refining persona %q via %s…\n", args[1], ag.Name)
+		output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
 			return err
 		}
@@ -205,7 +205,7 @@ Current persona:
 		if err := writeFileAtomic(path, []byte(body+"\n"), 0o644); err != nil {
 			return err
 		}
-		fmt.Fprintln(out, "Refined", path, "via", ag.name)
+		fmt.Fprintln(out, "Refined", path, "via", ag.Name)
 		return nil
 	}
 	return fmt.Errorf("usage: spec persona [new|edit|refine <name>|use <name|none>|view [name]]")

@@ -133,14 +133,14 @@ func cmdAdvise(out, errOut io.Writer, args []string) error {
 			}
 			fmt.Fprintf(errOut, "spec advise: agent unavailable, using deterministic fallback: %v\n", resolveErr)
 		case ag != nil:
-			fmt.Fprintf(errOut, "Advising via %s…\n", ag.name)
-			response, runErr := ag.run(adviceAgentPrompt(report), st.Root, cfg.AgentTimeout)
+			fmt.Fprintf(errOut, "Advising via %s…\n", ag.Name)
+			response, runErr := ag.Run(adviceAgentPrompt(report), st.Root, cfg.AgentTimeout)
 			if runErr == nil {
 				text := strings.TrimSpace(response)
 				if text == "" {
 					text = "(empty agent response)"
 				}
-				renderAdviceReport(out, report, "agent("+ag.name+")", opts.all, text)
+				renderAdviceReport(out, report, "agent("+ag.Name+")", opts.all, text)
 				return nil
 			}
 			if opts.agent {

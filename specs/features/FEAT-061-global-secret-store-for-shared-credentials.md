@@ -1,5 +1,5 @@
 ---
-covers: [facts.go, globalsecrets.go, globalsecrets_test.go, factcheck.go, factdiscover.go, agent.go, internal/agent/output.go]
+covers: [facts.go, globalsecrets.go, globalsecrets_test.go, factcheck.go, factdiscover.go, agent.go, internal/agent/output.go, internal/agent/run.go]
 created: 2026-12-03
 id: FEAT-061
 promoted_from: IDEA-001

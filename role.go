@@ -130,8 +130,8 @@ Current role:
 %s
 
 %s`, configDir, role, repoContext(st, 50))
-	fmt.Fprintf(out, "Refining role via %s…\n", ag.name)
-	output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+	fmt.Fprintf(out, "Refining role via %s…\n", ag.Name)
+	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return err
 	}
@@ -149,6 +149,6 @@ Current role:
 	if err := ensureRolePointer(st.Root); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "Refined", path, "via", ag.name)
+	fmt.Fprintln(out, "Refined", path, "via", ag.Name)
 	return nil
 }

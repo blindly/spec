@@ -31,27 +31,27 @@ func applyInWorktree(st Store, cfg Config, ag *agent, s Spec, opts applyOpts, ou
 	}
 	prompt := applyPrompt(wt, *fresh, applyVerifyNote(wt, cfg))
 	start := time.Now()
-	_, runErr := ag.runLive(prompt, dir, cfg.AgentTimeout, out)
+	_, runErr := ag.RunLive(prompt, dir, cfg.AgentTimeout, out)
 	end := time.Now()
 	outcome, ok := applyOutcome(wt, cfg, s.ID(), runErr, opts, out, errOut)
 	if !ok {
-		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, outcome, false)
+		recordApplyJournal(st, s.ID(), ag.Name, model, prompt, start, end, true, dir, nil, outcome, false)
 		return outcome, false, nil
 	}
 	patch, changed, err := worktreePatch(dir, base)
 	if err != nil {
-		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, "failed: "+err.Error(), false)
+		recordApplyJournal(st, s.ID(), ag.Name, model, prompt, start, end, true, dir, nil, "failed: "+err.Error(), false)
 		return "failed: " + err.Error(), false, nil
 	}
 	if strings.TrimSpace(patch) == "" {
-		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, nil, "failed: no file changes", false)
+		recordApplyJournal(st, s.ID(), ag.Name, model, prompt, start, end, true, dir, nil, "failed: no file changes", false)
 		return "failed: agent marked the target implemented without changing files", false, nil
 	}
 	if err := applyPatch(st.Root, patch); err != nil {
-		recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, changed, "failed: "+err.Error(), false)
+		recordApplyJournal(st, s.ID(), ag.Name, model, prompt, start, end, true, dir, changed, "failed: "+err.Error(), false)
 		return "failed: could not apply worktree diff: " + err.Error(), false, nil
 	}
-	recordApplyJournal(st, s.ID(), ag.name, model, prompt, start, end, true, dir, changed, outcome, true)
+	recordApplyJournal(st, s.ID(), ag.Name, model, prompt, start, end, true, dir, changed, outcome, true)
 	return outcome, true, changed
 }
 

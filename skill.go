@@ -1341,8 +1341,8 @@ Your reply is written verbatim to the file, so output ONLY the file contents: a 
 Current skill:
 %s`, name, current)
 	}
-	fmt.Fprintf(out, "Refining skill %q via %s…\n", name, ag.name)
-	output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+	fmt.Fprintf(out, "Refining skill %q via %s…\n", name, ag.Name)
+	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return err
 	}
@@ -1363,7 +1363,7 @@ Current skill:
 	if err := writeFileAtomic(path, []byte(body+"\n"), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "Refined", path, "via", ag.name)
+	fmt.Fprintln(out, "Refined", path, "via", ag.Name)
 	if src.Kind == "repo" {
 		_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, errOut)
 		return err

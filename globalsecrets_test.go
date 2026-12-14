@@ -192,7 +192,7 @@ func TestGlobalSecretRepositoryOptInAndRotation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		probe, err := ag.run(prompt, a.Root, cfg.AgentTimeout)
+		probe, err := ag.Run(prompt, a.Root, cfg.AgentTimeout)
 		if err != nil || probe != rotated+"\n"+prompt {
 			t.Fatalf("subprocess did not receive the credential separately from its prompt: %v", err)
 		}

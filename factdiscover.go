@@ -76,7 +76,7 @@ func discoverFacts(st Store, in io.Reader, out, errOut io.Writer, yes bool) erro
 	}
 	if ag != nil && err == nil {
 		prompt := "Scan the repository for definite project values: domains, phone numbers, emails, project names and other stable values. Read files only; do not modify files or read repository or user-level secret stores. Never invent values. Return only lines in this exact format: key: value — source (file path). Keys must match [a-zA-Z0-9_.-]+. Omit existing fact keys. Return no lines if none are found.\n" + repoContext(st, 50)
-		output, runErr := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		output, runErr := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if runErr != nil {
 			fmt.Fprintln(errOut, "warning:", runErr, "— falling back to heuristic fact discovery")
 			fallback = true

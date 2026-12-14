@@ -309,9 +309,9 @@ func TestAgentClassTimeoutEnforced(t *testing.T) {
 	if err != nil || ag == nil {
 		t.Fatalf("resolve agent: %v", err)
 	}
-	_, err = ag.run("prompt", st.Root, cfg.AgentTimeout)
+	_, err = ag.Run("prompt", st.Root, cfg.AgentTimeout)
 	var timeout *agentTimeoutError
-	if !errors.As(err, &timeout) || timeout.secs != 1 {
+	if !errors.As(err, &timeout) || timeout.Secs != 1 {
 		t.Fatalf("expected class timeout: %v", err)
 	}
 }
@@ -340,7 +340,7 @@ printf '%s %s' "$EXTRA" "$GRANT"
 			if err != nil || ag == nil {
 				t.Fatalf("resolve agent: %v", err)
 			}
-			if got, err := ag.run("prompt", st.Root, cfg.AgentTimeout); err != nil || got != tc.want {
+			if got, err := ag.Run("prompt", st.Root, cfg.AgentTimeout); err != nil || got != tc.want {
 				t.Fatalf("harness environment = %q, %v, want %q", got, err, tc.want)
 			}
 		})
@@ -531,7 +531,7 @@ agents:
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := a.run("test prompt", st.Root, 5)
+			got, err := a.Run("test prompt", st.Root, 5)
 			want := "-p\n--model\n" + tc.model + "\n--effort\n" + tc.effort + "\ntest prompt\n"
 			if err != nil || got != want {
 				t.Fatalf("Claude launch: output = %q, want %q, err = %v", got, want, err)

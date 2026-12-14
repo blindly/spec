@@ -53,7 +53,7 @@ cat "$7"
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := ag.run("test prompt", st.Root, 5)
+		got, err := ag.Run("test prompt", st.Root, 5)
 		if err != nil || strings.TrimSpace(got) != model+"\ntest prompt" {
 			t.Fatalf("Devin launch for %q: output = %q, err = %v", model, got, err)
 		}

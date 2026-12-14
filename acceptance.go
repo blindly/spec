@@ -119,9 +119,9 @@ acceptance: failed
 // A reviewer or agent failure is reported but never panics; the returned
 // result always carries a verdict (failed on inconclusive outcomes).
 func runAcceptanceReview(st Store, cfg Config, ag *agent, s Spec, diff string, changed []string, verifyOutcome string) acceptanceResult {
-	res := acceptanceResult{Spec: s, Agent: ag.name}
+	res := acceptanceResult{Spec: s, Agent: ag.Name}
 	prompt := acceptancePrompt(st, s, diff, changed, verifyOutcome)
-	output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		res.Verdict = acceptanceFailed
 		res.Detail = "review agent failed: " + err.Error()
@@ -142,7 +142,7 @@ func runAcceptanceReview(st Store, cfg Config, ag *agent, s Spec, diff string, c
 	if err := setSpecMeta(&s, map[string][]string{
 		metaAcceptance:      {res.Verdict},
 		metaAcceptanceAt:    {now},
-		metaAcceptanceAgent: {ag.name},
+		metaAcceptanceAgent: {ag.Name},
 	}); err != nil && res.Detail == "" {
 		res.Detail = err.Error()
 	}
@@ -179,7 +179,7 @@ func maybeAcceptanceReview(in io.Reader, out, errOut io.Writer, st Store, cfg Co
 			fmt.Fprintln(errOut, "acceptance review skipped: not interactive (set acceptance_review: auto)")
 			return nil
 		}
-		fmt.Fprintf(out, "Review acceptance criteria for %d spec(s) via %s? [y/N] ", len(implemented), ag.name)
+		fmt.Fprintf(out, "Review acceptance criteria for %d spec(s) via %s? [y/N] ", len(implemented), ag.Name)
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			return nil
@@ -191,7 +191,7 @@ func maybeAcceptanceReview(in io.Reader, out, errOut io.Writer, st Store, cfg Co
 	}
 	var results []acceptanceResult
 	for _, s := range implemented {
-		fmt.Fprintf(out, "Reviewing acceptance criteria for %s via %s…\n", s.ID(), ag.name)
+		fmt.Fprintf(out, "Reviewing acceptance criteria for %s via %s…\n", s.ID(), ag.Name)
 		res := runAcceptanceReview(st, cfg, ag, s, diff, changedFor(s.ID()), verifyOutcome)
 		printAcceptanceResult(out, res)
 		results = append(results, res)
@@ -287,7 +287,7 @@ func cmdAcceptance(in io.Reader, out, errOut io.Writer, args []string) error {
 		if asJSON {
 			progress = errOut
 		}
-		fmt.Fprintf(progress, "Reviewing acceptance criteria for %s via %s…\n", id, ag.name)
+		fmt.Fprintf(progress, "Reviewing acceptance criteria for %s via %s…\n", id, ag.Name)
 		res := runAcceptanceReview(st, cfg, ag, *s, diff, changed, verifyOutcome)
 		if res.Verdict != acceptanceSatisfied {
 			failed++

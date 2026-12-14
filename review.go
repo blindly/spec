@@ -102,7 +102,7 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 
 	printReviewScope(out, rd, scope, ag)
-	output, err := ag.run(reviewPrompt(st, cfg, rd, scope), st.Root, cfg.AgentTimeout)
+	output, err := ag.Run(reviewPrompt(st, cfg, rd, scope), st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return reviewOpFailure("review agent failed: %v", err)
 	}
@@ -238,7 +238,7 @@ func isProcessArtifact(rel string) bool {
 }
 
 func printReviewScope(out io.Writer, rd reviewDiff, scope reviewScope, ag *agent) {
-	fmt.Fprintf(out, "Reviewing %s — %d file(s) — via %s\n", rd.source, len(rd.files), ag.name)
+	fmt.Fprintf(out, "Reviewing %s — %d file(s) — via %s\n", rd.source, len(rd.files), ag.Name)
 	var ids []string
 	for _, s := range scope.specs {
 		ids = append(ids, s.ID())
@@ -337,7 +337,7 @@ func reviewReport(rd reviewDiff, scope reviewScope, ag *agent, output string) st
 	var b strings.Builder
 	b.WriteString("# spec review report\n\n")
 	fmt.Fprintf(&b, "- Source: %s\n", rd.source)
-	fmt.Fprintf(&b, "- Agent: %s\n", ag.name)
+	fmt.Fprintf(&b, "- Agent: %s\n", ag.Name)
 	fmt.Fprintf(&b, "- Specs: %s\n", specs)
 	fmt.Fprintf(&b, "- Files: %s\n", strings.Join(rd.files, ", "))
 	if len(scope.uncovered) > 0 {

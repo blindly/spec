@@ -1,5 +1,5 @@
 ---
-covers: [args.go, agent.go, config.go, internal/git/git.go]
+covers: [args.go, agent.go, config.go, internal/git/git.go, internal/agent/run.go]
 created: 2026-11-01
 id: FEAT-004
 status: implemented

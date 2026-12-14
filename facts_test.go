@@ -245,7 +245,7 @@ func TestAgentEnvironmentGrants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ag.run("prompt", st.Root, 5)
+		return ag.Run("prompt", st.Root, 5)
 	}
 	output, err := run("agent_env: [FEAT027_ALLOWED, FEAT027_INJECTED=k, FEAT027_MISSING]\n")
 	if err != nil {

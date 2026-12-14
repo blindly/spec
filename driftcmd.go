@@ -228,8 +228,8 @@ func reviewDrift(in io.Reader, out, errOut io.Writer, st Store, cfg Config, g *g
 		if loadRole(st.Root) != "" {
 			prompt += "\n" + repoContext(st, 50)
 		}
-		fmt.Fprintf(out, "Reviewing %s against %d change(s) via %s…\n", s.ID(), len(d.Commits)+len(d.Uncommitted), ag.name)
-		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		fmt.Fprintf(out, "Reviewing %s against %d change(s) via %s…\n", s.ID(), len(d.Commits)+len(d.Uncommitted), ag.Name)
+		output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
 			fmt.Fprintf(errOut, "%s: review failed: %v\n", s.ID(), err)
 			failed = append(failed, s.ID())

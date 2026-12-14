@@ -1,77 +1,33 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	agentpkg "github.com/blindly/spec/internal/agent"
 	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 )
 
-// agent is a resolved LLM CLI invocation: argv may contain {prompt} (replaced
-// by the prompt) or {prompt-file} (replaced by the path of a temp file
-// holding the prompt); otherwise the prompt is written to stdin.
-type agent struct {
-	name       string
-	argv       []string
-	env        []string
-	minimalEnv bool
-	envRoot    string // repository against which class grants are resolved
-	timeout    int
+type agent = agentpkg.Agent
+type agentTimeoutError = agentpkg.TimeoutError
+
+func adapterArgvWithStructuredOptions(s agentSettings, argv []string) ([]string, error) {
+	return agentpkg.AdapterArgvWithStructuredOptions(s, argv)
 }
 
-// knownAdapters maps a name to argv; {prompt} and {prompt-file} are the
-// prompt placeholders. Adapters whose non-interactive mode can't read the
-// prompt from stdin use {prompt-file} (devin, aider, vibe); gemini keeps
-// the flag fused to {prompt} so an oversized prompt drops the whole
-// argument and stdin becomes the prompt — bare `gemini` reads stdin.
-var knownAdapters = map[string][]string{
-	"claude":   {"claude", "-p", "{prompt}"},
-	"devin":    {"devin", "--print", "--permission-mode", "smart", "--prompt-file", "{prompt-file}"},
-	"gemini":   {"gemini", "--prompt={prompt}"},
-	"codex":    {"codex", "exec", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "{prompt}"},
-	"aider":    {"aider", "--message-file", "{prompt-file}"},
-	"opencode": {"opencode", "run", "{prompt}"},
-	"amp":      {"amp", "-x", "{prompt}"},
-	"cline":    {"cline", "{prompt}"},
-	"vibe":     {"vibe", "--auto-approve", "--prompt-file", "{prompt-file}"},
-	"freehand": {"freehand", "-p", "-"},
+var knownAdapters = agentpkg.KnownAdapters
+
+func agentConfigured(cfg Config) bool { return agentpkg.Configured(cfg) }
+
+func resolveAgent(cfg Config) (*agent, error) { return agentpkg.Resolve(cfg) }
+
+func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
+	return agentpkg.ResolveFor(cfg, class)
 }
 
-type adapterStructuredOptions struct {
-	modelFlag  string
-	effortFlag string
-}
-
-// adapterStructuredOptionFlags lists only flags verified against each CLI.
-// Unsupported adapters reject structured settings rather than guessing.
-var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
-	"claude":   {modelFlag: "--model", effortFlag: "--effort"},
-	"freehand": {modelFlag: "--model", effortFlag: "--effort"},
-	"codex":    {modelFlag: "--model"},
-	"devin":    {modelFlag: "--model"},
-}
-
-type adapterModelCatalog struct {
-	args  []string
-	local bool // safe to query during spec check
-}
-
-var adapterModelCatalogs = map[string]adapterModelCatalog{
-	"freehand": {args: []string{"models"}, local: true},
-	// The account catalog is suggest-only. Don't start or contact a daemon.
-	"devin": {args: []string{"models", "--process-model", "in-process"}},
-}
-
-// discoverAdapterModels runs a verified read-only listing. It does not sync
-// catalogs or inspect credentials; Devin's CLI queries its own account API.
 func discoverAdapterModels(name string) ([]string, error) {
 	catalog, ok := adapterModelCatalogs[name]
 	if !ok {
@@ -121,257 +77,41 @@ func parseAdapterModels(name, data string) []string {
 	return models
 }
 
-// resolveAgent picks an agent per config. Returns (nil, nil) when no agent is
-// configured, and (nil, err) when one is configured but unusable — callers can
-// then warn or fail rather than silently degrading.
-// agentConfigured reports whether an agent is configured — agent_cmd or
-// a named agent. Used where the agent is a default (commit messages),
-// distinct from an explicit request which errors via resolveAgent.
-func agentConfigured(cfg Config) bool {
-	s, err := cfg.AgentSettings(baseAgent)
-	return err != nil || s.Command != "" || (s.Name != "" && s.Name != "none")
+type adapterStructuredOptions struct {
+	modelFlag  string
+	effortFlag string
 }
 
-func resolveAgent(cfg Config) (*agent, error) {
-	return resolveAgentFor(cfg, baseAgent)
+// adapterStructuredOptionFlags lists only flags verified against each CLI.
+// Unsupported adapters reject structured settings rather than guessing.
+var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
+	"claude":   {modelFlag: "--model", effortFlag: "--effort"},
+	"freehand": {modelFlag: "--model", effortFlag: "--effort"},
+	"codex":    {modelFlag: "--model"},
+	"devin":    {modelFlag: "--model"},
 }
 
-func injectAdapterOption(argv []string, flag, value string) []string {
-	at := len(argv)
-	for i, arg := range argv {
-		if strings.Contains(arg, "{prompt}") || strings.Contains(arg, "{prompt-file}") {
-			at = i
-			// Insert before the flag/value pair, not between --prompt-file
-			// (or another adapter's prompt-file flag) and its argument.
-			if arg == "{prompt-file}" && i > 1 && strings.HasPrefix(argv[i-1], "-") {
-				at--
-			}
-			break
-		}
-	}
-	out := append(make([]string, 0, len(argv)+2), argv[:at]...)
-	out = append(out, flag, value)
-	return append(out, argv[at:]...)
+type adapterModelCatalog struct {
+	args  []string
+	local bool // safe to query during spec check
 }
 
-func adapterArgvWithStructuredOptions(s agentSettings, argv []string) ([]string, error) {
-	if s.Model == "" && s.Effort == "" {
-		return argv, nil
-	}
-	flags := adapterStructuredOptionFlags[s.Name]
-	out := append([]string{}, argv...)
-	if s.Model != "" {
-		if flags.modelFlag == "" {
-			return nil, fmt.Errorf("%s: agent %q does not support structured model settings", s.ModelSetting.Source(), s.Name)
-		}
-		out = injectAdapterOption(out, flags.modelFlag, s.Model)
-	}
-	if s.Effort != "" {
-		if flags.effortFlag == "" {
-			return nil, fmt.Errorf("%s: agent %q does not support structured effort settings", s.EffortSetting.Source(), s.Name)
-		}
-		out = injectAdapterOption(out, flags.effortFlag, s.Effort)
-	}
-	return out, nil
+var adapterModelCatalogs = map[string]adapterModelCatalog{
+	"freehand": {args: []string{"models"}, local: true},
+	// The account catalog is suggest-only. Don't start or contact a daemon.
+	"devin": {args: []string{"models", "--process-model", "in-process"}},
 }
-
-func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
-	s, err := cfg.AgentSettings(class)
-	if err != nil {
-		return nil, err
-	}
-	a := &agent{name: s.Name, env: s.Grants, minimalEnv: s.Minimal}
-	if class != baseAgent {
-		a.timeout = s.Timeout
-		if (s.Environment.Key == string(class)+"_agent_env" || s.Environment.Key == "agents."+string(class)+".env") && cfg.AgentFiles[0].Path != "" {
-			a.envRoot = filepath.Dir(filepath.Dir(cfg.AgentFiles[0].Path))
-		}
-	}
-	if s.Command != "" {
-		argv, err := splitArgs(s.Command)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", s.Launch.Source(), err)
-		}
-		if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
-			return nil, fmt.Errorf("%s: expected a non-empty executable", s.Launch.Source())
-		}
-		a.name, a.argv = "custom", argv
-		return a, nil
-	}
-	if s.Name == "" || s.Name == "none" {
-		return nil, nil
-	}
-	argv, ok := knownAdapters[s.Name]
-	if !ok {
-		return nil, fmt.Errorf("%s: unknown agent %q (want one of: claude, devin, gemini, codex, aider, opencode, amp, cline, vibe, freehand)", s.Launch.Source(), s.Name)
-	}
-	if _, err := exec.LookPath(argv[0]); err != nil {
-		return nil, fmt.Errorf("%s: agent %q configured but %q not found on PATH", s.Launch.Source(), s.Name, argv[0])
-	}
-	argv, err = adapterArgvWithStructuredOptions(s, argv)
-	if err != nil {
-		return nil, err
-	}
-	a.argv = argv
-	return a, nil
-}
-
-// agentTimeoutError is returned when the agent is killed by agent_timeout;
-// apply checks for it because a timed-out agent may still have finished.
-type agentTimeoutError struct {
-	name string
-	secs int
-}
-
-func (e *agentTimeoutError) Error() string {
-	return fmt.Sprintf("agent %s timed out after %ds", e.name, e.secs)
-}
-
-// run sends prompt to the agent and returns its stdout. dir is the cwd.
-func (a *agent) run(prompt, dir string, timeoutSecs int) (string, error) {
-	return a.runLive(prompt, dir, timeoutSecs, nil)
-}
-
-// maxArgBytes is the largest prompt passed as one argv entry; a bigger
-// prompt drops the {prompt} placeholder and is written to the agent's
-// stdin — the same delivery used when {prompt} is absent. Linux caps a
-// single argv entry at MAX_ARG_STRLEN (128 KiB → E2BIG); Windows
-// CreateProcess caps the entire command line at 32767 UTF-16 chars ("The
-// filename or extension is too long"), so the limit is lower there. len
-// in bytes is a conservative proxy for the char count — every UTF-8 char
-// takes ≥1 byte.
-var maxArgBytes = 120 * 1024
-
-func init() {
-	if runtime.GOOS == "windows" {
-		maxArgBytes = 30 * 1024
-	}
-}
-
-var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func agentEnvironment(root string, grants []string) ([]string, error) {
-	if grants == nil {
-		return nil, nil
-	}
-	env := []string{}
-	inherit := func(name string) {
-		if value, ok := os.LookupEnv(name); ok {
-			env = append(env, name+"="+value)
-		}
-	}
-	for _, name := range []string{"PATH", "HOME", "TMPDIR"} {
-		inherit(name)
-	}
-	if runtime.GOOS == "windows" {
-		for _, name := range []string{"USERPROFILE", "TEMP", "TMP", "SYSTEMROOT", "COMSPEC", "PATHEXT"} {
-			inherit(name)
-		}
-	}
-	if len(grants) == 0 {
-		return env, nil
-	}
-	secrets := factsMap(loadSecretFacts(root))
-	for _, grant := range grants {
-		name, key, inject := strings.Cut(unquote(grant), "=")
-		if !envNamePattern.MatchString(name) {
-			return nil, fmt.Errorf("agent_env: expected NAME or NAME=secret_key")
-		}
-		if !inject {
-			inherit(name)
-			continue
-		}
-		value, ok := secrets[key]
-		if !ok {
-			return nil, fmt.Errorf("agent_env: %s refers to undefined secret fact %q", name, key)
-		}
-		if strings.ContainsRune(value, 0) {
-			return nil, fmt.Errorf("agent_env: secret fact %q contains a NUL byte", key)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
+	return agentpkg.Environment(root, grants, factsMap(loadSecretFacts(root)), unquote)
 }
 
-// runLive is run plus optional live streaming: when live is non-nil the
-// agent's stdout is tee'd to it while also being captured for the caller.
-func (a *agent) runLive(prompt, dir string, timeoutSecs int, live io.Writer) (string, error) {
-	grants := a.env
-	if a.minimalEnv && grants == nil {
-		grants = []string{}
+// wireAgentSecrets supplies secret facts to the packaged executor without
+// making it depend on the repo's fact files.
+func init() {
+	agentpkg.SecretLoader = func(root string) map[string]string {
+		return factsMap(loadSecretFacts(root))
 	}
-	envRoot := dir
-	if a.envRoot != "" {
-		envRoot = a.envRoot
-	}
-	env, err := agentEnvironment(envRoot, grants)
-	if err != nil {
-		return "", err
-	}
-	var argv []string
-	usesPlaceholder := false
-	var promptFile string
-	defer func() {
-		if promptFile != "" {
-			os.Remove(promptFile)
-		}
-	}()
-	for _, arg := range a.argv {
-		switch {
-		case strings.Contains(arg, "{prompt}"):
-			if sub := strings.ReplaceAll(arg, "{prompt}", prompt); len(sub) <= maxArgBytes {
-				usesPlaceholder = true
-				argv = append(argv, sub)
-			}
-		case strings.Contains(arg, "{prompt-file}"):
-			if promptFile == "" {
-				f, err := os.CreateTemp("", "spec-prompt-*")
-				if err != nil {
-					return "", fmt.Errorf("prompt file: %w", err)
-				}
-				if _, err := f.WriteString(prompt); err != nil {
-					f.Close()
-					return "", fmt.Errorf("prompt file: %w", err)
-				}
-				if err := f.Close(); err != nil {
-					return "", fmt.Errorf("prompt file: %w", err)
-				}
-				promptFile = f.Name()
-			}
-			usesPlaceholder = true
-			argv = append(argv, strings.ReplaceAll(arg, "{prompt-file}", promptFile))
-		default:
-			argv = append(argv, arg)
-		}
-	}
-	if len(argv) == 0 {
-		return "", fmt.Errorf("agent %s has no executable in argv", a.name)
-	}
-	if a.timeout > 0 {
-		timeoutSecs = a.timeout
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSecs)*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = dir
-	cmd.Env = env
-	if !usesPlaceholder {
-		cmd.Stdin = strings.NewReader(prompt)
-	}
-	var out, errOut bytes.Buffer
-	if live != nil {
-		cmd.Stdout = io.MultiWriter(&out, live)
-	} else {
-		cmd.Stdout = &out
-	}
-	cmd.Stderr = &errOut
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			return "", &agentTimeoutError{name: a.name, secs: timeoutSecs}
-		}
-		return "", fmt.Errorf("agent %s failed: %v: %s", a.name, err, strings.TrimSpace(errOut.String()))
-	}
-	return out.String(), nil
 }
 
 // dumpAgentOutput writes captured agent output to w for diagnosing failures,

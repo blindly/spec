@@ -223,8 +223,8 @@ func refineIdea(out, errOut io.Writer, st Store, cfg Config, ag *agent, s *Spec,
 		}
 	} else {
 		prompt := fmt.Sprintf(ideaRefinePromptFmt, s.ID(), s.Title(), s.Body, repoContext(st, 50))
-		fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.name)
-		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.Name)
+		output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func refineIdea(out, errOut io.Writer, st Store, cfg Config, ag *agent, s *Spec,
 		return err
 	}
 	if ag != nil {
-		fmt.Fprintln(out, "Refined", s.Path, "via", ag.name)
+		fmt.Fprintln(out, "Refined", s.Path, "via", ag.Name)
 	}
 	if suggested == "" {
 		fmt.Fprintln(out, "No type suggestion from agent"+previousSuggestion(s))

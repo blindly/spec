@@ -399,7 +399,7 @@ func buildStatusJSON(st Store, cfg Config) jsonStatus {
 	}
 
 	if ag, err := resolveAgent(cfg); err == nil && ag != nil {
-		res.Agent = ag.name
+		res.Agent = ag.Name
 	}
 	return res
 }

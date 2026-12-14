@@ -196,7 +196,7 @@ func agentCommitMessage(st Store, files []string, covered bool) (string, error) 
 		strings.Join(files, "\n"),
 		mustGit(st.Root, "diff", "--cached", "--numstat"),
 		note, diff, coverage)
-	raw, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+	raw, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return "", err
 	}

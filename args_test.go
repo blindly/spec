@@ -62,7 +62,7 @@ func TestAgentCmdQuotedArgs(t *testing.T) {
 	if err != nil || ag == nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	out, err := ag.run("hello", st.Root, 10)
+	out, err := ag.Run("hello", st.Root, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

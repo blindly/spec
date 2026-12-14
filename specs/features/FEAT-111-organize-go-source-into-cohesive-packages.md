@@ -121,7 +121,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    In progress: the LLM-output adapters (markdown body and SKILL.md
    extraction, type-suggestion stripping, agent-output diagnostics, and
    case-insensitive doc lookup for README/AGENTS excerpts) live in
-   `internal/agent/output.go`; root keeps thin wrappers and the rest of the
+   `internal/agent/output.go`. Adapter tables, per-class resolution,
+   structured model/effort injection, prompt delivery (argv/stdin/prompt
+   file), bounded execution with timeout, and minimal-env/secret-grant
+   construction live in `internal/agent/run.go`, with the repo's secret
+   loader injected via a hook. Root keeps thin wrappers and the rest of the
    agent/apply/review command flow.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per

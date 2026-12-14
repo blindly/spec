@@ -332,8 +332,8 @@ func cmdBootstrap(out, errOut io.Writer) error {
 		ctx.WriteString(repoContext(st, 50))
 		prompt := fmt.Sprintf(bootstrapPromptFmt, title,
 			fmt.Sprintf(projectTemplate, title), ctx.String())
-		fmt.Fprintf(out, "Bootstrapping project spec via %s…\n", ag.name)
-		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		fmt.Fprintf(out, "Bootstrapping project spec via %s…\n", ag.Name)
+		output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
 			fmt.Fprintln(errOut, "warning:", err, "— falling back to heuristic bootstrap")
 		} else {
@@ -342,7 +342,7 @@ func cmdBootstrap(out, errOut io.Writer) error {
 				fmt.Fprintln(errOut, "warning: agent returned no markdown body — falling back to heuristic bootstrap")
 				dumpAgentOutput(errOut, output)
 			} else {
-				return writeResult(body, "via "+ag.name)
+				return writeResult(body, "via "+ag.Name)
 			}
 		}
 	}
@@ -409,8 +409,8 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		coverageRules = coverageRefineInstructions
 	}
 	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, s.Type(), coverageRules, repo)
-	fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.name)
-	output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+	fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.Name)
+	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
 		return err
 	}
@@ -431,7 +431,7 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 	if err := writeFileAtomic(s.Path, []byte(dumpFrontmatter(s.Meta, body)), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "Refined", s.Path, "via", ag.name)
+	fmt.Fprintln(out, "Refined", s.Path, "via", ag.Name)
 	if withCoverage {
 		if proposalErr != nil {
 			fmt.Fprintf(errOut, "warning: %s ignored malformed SPEC-COVERS proposal: %v\n", s.ID(), proposalErr)
@@ -1219,7 +1219,7 @@ func statusReport(out, errOut io.Writer, asJSON bool) error {
 	case aerr != nil:
 		fmt.Fprintf(out, "Agent: error: %s\n", aerr)
 	case ag != nil:
-		fmt.Fprintf(out, "Agent: %s\n", ag.name)
+		fmt.Fprintf(out, "Agent: %s\n", ag.Name)
 	default:
 		fmt.Fprintln(out, "Agent: none configured")
 	}
@@ -2009,13 +2009,13 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		// implicit scope starts agent runs nobody named — confirm first
 		if len(ids) == 0 && !opts.Yes {
 			if !stdinIsTerminal() {
-				return fmt.Errorf("spec apply with no ids would run %s on %d spec(s); pass ids or --yes when not interactive", ag.name, len(targets))
+				return fmt.Errorf("spec apply with no ids would run %s on %d spec(s); pass ids or --yes when not interactive", ag.Name, len(targets))
 			}
 			fmt.Fprintln(out, "Specs to apply:")
 			for _, s := range targets {
 				fmt.Fprintf(out, "  %s  %s\n", s.ID(), s.Title())
 			}
-			fmt.Fprintf(out, "Apply %d spec(s) via %s? [y/N] ", len(targets), ag.name)
+			fmt.Fprintf(out, "Apply %d spec(s) via %s? [y/N] ", len(targets), ag.Name)
 			answer, _ := bufio.NewReader(in).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 				return fmt.Errorf("aborted; no agent was run")
@@ -2059,7 +2059,7 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		journalModel = s.Model
 	}
 	for _, s := range targets {
-		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.name)
+		fmt.Fprintf(out, "Applying %s via %s…\n", s.ID(), ag.Name)
 		var outcome string
 		var changed []string
 		var ok bool
@@ -2069,11 +2069,11 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 			prompt := applyPrompt(st, s, verifyNote)
 			snap := snapshotTree(st.Root)
 			start := time.Now()
-			_, runErr := ag.runLive(prompt, st.Root, cfg.AgentTimeout, out)
+			_, runErr := ag.RunLive(prompt, st.Root, cfg.AgentTimeout, out)
 			end := time.Now()
 			outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
 			changed = changedSince(st.Root, snap)
-			recordApplyJournal(st, s.ID(), ag.name, journalModel, prompt, start, end, false, "", changed, outcome, ok)
+			recordApplyJournal(st, s.ID(), ag.Name, journalModel, prompt, start, end, false, "", changed, outcome, ok)
 		}
 		fmt.Fprintf(out, "\n%s: %s\n", s.ID(), outcome)
 		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)
@@ -2187,7 +2187,7 @@ func applyOutcome(st Store, cfg Config, id string, runErr error, opts applyOpts,
 	}
 	if s.Status() != "implemented" {
 		if timedOut {
-			return fmt.Sprintf("timed out after %ds (status still %s)", timeout.secs, s.Status()), false
+			return fmt.Sprintf("timed out after %ds (status still %s)", timeout.Secs, s.Status()), false
 		}
 		return fmt.Sprintf("not implemented: agent finished but %s is still %s", id, s.Status()), false
 	}
@@ -2198,7 +2198,7 @@ func applyOutcome(st Store, cfg Config, id string, runErr error, opts applyOpts,
 		}
 	}
 	if timedOut {
-		return fmt.Sprintf("implemented (warning: agent timed out after %ds, but had already finished)", timeout.secs), true
+		return fmt.Sprintf("implemented (warning: agent timed out after %ds, but had already finished)", timeout.Secs), true
 	}
 	return "implemented", true
 }
@@ -2220,8 +2220,8 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 	if ag != nil {
 		prompt := fmt.Sprintf(draftPromptFmt, title,
 			template, repoContext(st, 50))
-		fmt.Fprintf(out, "Drafting %q via %s…\n", title, ag.name)
-		output, err := ag.run(prompt, st.Root, cfg.AgentTimeout)
+		fmt.Fprintf(out, "Drafting %q via %s…\n", title, ag.Name)
+		output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 		if err != nil {
 			fmt.Fprintln(errOut, "warning:", err, "— falling back to heuristic draft")
 		} else {
@@ -2234,7 +2234,7 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 				if err != nil {
 					return err
 				}
-				fmt.Fprintln(out, "Drafted", s.Path, "via", ag.name)
+				fmt.Fprintln(out, "Drafted", s.Path, "via", ag.Name)
 				return nil
 			}
 		}

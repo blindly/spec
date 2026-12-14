@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	agentpkg "github.com/blindly/spec/internal/agent"
 	testutil "github.com/blindly/spec/internal/testutil"
 	"io"
 	"os"
@@ -479,15 +480,15 @@ func TestAgentOversizedPromptFallsBackToStdin(t *testing.T) {
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "agent.sh")
 	os.WriteFile(fake, []byte("#!/bin/sh\ncat > /dev/null\nprintf 'ok\\n'\n"), 0o755)
-	ag := &agent{name: "fake", argv: []string{"sh", fake, "{prompt}"}}
+	ag := &agent{Name: "fake", Argv: []string{"sh", fake, "{prompt}"}}
 	// bigger than one argv entry may legally be (128 KiB) → prompt must go
 	// via stdin instead of failing with E2BIG
-	out, err := ag.run(strings.Repeat("x", 200*1024), dir, 30)
+	out, err := ag.Run(strings.Repeat("x", 200*1024), dir, 30)
 	if err != nil || out != "ok\n" {
 		t.Fatalf("oversized prompt: out=%q err=%v", out, err)
 	}
 	// a small prompt still travels in argv; stdin is left empty for the script
-	out, err = ag.run("hello", dir, 30)
+	out, err = ag.Run("hello", dir, 30)
 	if err != nil || out != "ok\n" {
 		t.Fatalf("small prompt: out=%q err=%v", out, err)
 	}
@@ -497,22 +498,22 @@ func TestAgentOversizedPromptFallsBackToStdin(t *testing.T) {
 	// flips to stdin, then back to argv when the prompt fits again
 	probe := filepath.Join(dir, "probe.sh")
 	os.WriteFile(probe, []byte("#!/bin/sh\ncat > /dev/null\nif [ -z \"$1\" ]; then printf 'stdin\\n'; else printf 'argv\\n'; fi\n"), 0o755)
-	ag = &agent{name: "probe", argv: []string{"sh", probe, "{prompt}"}}
-	old := maxArgBytes
-	t.Cleanup(func() { maxArgBytes = old })
-	maxArgBytes = 4
-	if out, err = ag.run("hello", dir, 30); err != nil || out != "stdin\n" {
+	ag = &agent{Name: "probe", Argv: []string{"sh", probe, "{prompt}"}}
+	old := agentpkg.MaxArgBytes
+	t.Cleanup(func() { agentpkg.MaxArgBytes = old })
+	agentpkg.MaxArgBytes = 4
+	if out, err = ag.Run("hello", dir, 30); err != nil || out != "stdin\n" {
 		t.Fatalf("over-limit prompt: out=%q err=%v", out, err)
 	}
-	maxArgBytes = 1024
-	if out, err = ag.run("hello", dir, 30); err != nil || out != "argv\n" {
+	agentpkg.MaxArgBytes = 1024
+	if out, err = ag.Run("hello", dir, 30); err != nil || out != "argv\n" {
 		t.Fatalf("under-limit prompt: out=%q err=%v", out, err)
 	}
 
 	// {prompt-file} delivers via a temp file — the channel used by CLIs
 	// that can't read a prompt from stdin (e.g. devin --print)
-	ag = &agent{name: "cat", argv: []string{"cat", "{prompt-file}"}}
-	if out, err = ag.run("file-prompt", dir, 30); err != nil || out != "file-prompt" {
+	ag = &agent{Name: "cat", Argv: []string{"cat", "{prompt-file}"}}
+	if out, err = ag.Run("file-prompt", dir, 30); err != nil || out != "file-prompt" {
 		t.Fatalf("prompt-file delivery: out=%q err=%v", out, err)
 	}
 }
@@ -565,7 +566,7 @@ func TestFreehandAdapterUsesHeadlessStdin(t *testing.T) {
 	if err != nil || ag == nil {
 		t.Fatalf("resolve freehand: %v", err)
 	}
-	out, err := ag.run("prompt on stdin", t.TempDir(), 10)
+	out, err := ag.Run("prompt on stdin", t.TempDir(), 10)
 	if err != nil || out != "prompt on stdin" {
 		t.Fatalf("freehand stdin delivery: out=%q err=%v", out, err)
 	}

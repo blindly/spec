@@ -261,6 +261,17 @@ FEAT-017, FEAT-019/020, FEAT-023, FEAT-027, FEAT-038, FEAT-055, FEAT-061,
 FEAT-068, FEAT-071, FEAT-073, FEAT-075/076, FEAT-078–FEAT-081, and FEAT-086
 cover the destination file.
 
+Twenty-second slice: moved agent resolution and execution from `agent.go`
+to `internal/agent/run.go` — adapter tables, base/class resolution with
+structured model/effort injection, argv/stdin/prompt-file delivery, bounded
+execution with timeout errors, and minimal-env/secret-grant construction.
+The repo secret loader is injected through a package hook so executor code
+stays independent of fact files; secrets resolve against the class env root
+as before. Root keeps thin wrappers, the adapter catalog discovery helpers,
+and command orchestration. FEAT-004, FEAT-027, FEAT-061, FEAT-068,
+FEAT-071, FEAT-073, FEAT-075/076, and FEAT-079–FEAT-081 cover the
+destination file.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —
