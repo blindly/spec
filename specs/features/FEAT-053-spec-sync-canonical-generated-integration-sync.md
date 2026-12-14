@@ -1,5 +1,5 @@
 ---
-covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go, hooks.go, hooks_test.go, internal/skills/files.go]
+covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go, hooks.go, hooks_test.go, internal/skills/files.go, internal/skills/registry.go]
 created: 2026-12-02
 depends_on: [FEAT-036, FEAT-052]
 id: FEAT-053

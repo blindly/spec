@@ -1,5 +1,5 @@
 ---
-covers: [templates.go, skill.go, skilldiff.go, skill_test.go, spec_test.go, preapply.go, preapply_test.go, commands.go, config.go, update.go, help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, .spec/config.yml, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
+covers: [templates.go, skill.go, skilldiff.go, skill_test.go, spec_test.go, preapply.go, preapply_test.go, commands.go, config.go, update.go, help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, .spec/config.yml, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-12-05
 depends_on: [FEAT-052, FEAT-065]
 id: FEAT-070

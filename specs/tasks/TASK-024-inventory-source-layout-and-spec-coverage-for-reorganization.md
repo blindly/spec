@@ -251,6 +251,14 @@ git runner. Root keeps the git-wrapper binding. FEAT-025/026,
 FEAT-031–FEAT-033, FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077,
 FEAT-083/085, and FEAT-101 cover the destination file.
 
+Twentieth slice: moved the advisory cross-repo registry to
+`internal/skills/registry.go` — registry path derivation, idempotent
+best-effort registration with dead-entry pruning, and live-entry lookup —
+parameterized by the global config path and config dir. Root keeps the
+config-path binding and skill-usage queries. FEAT-026, FEAT-034, FEAT-036,
+FEAT-044/045, FEAT-052/053, FEAT-070, FEAT-077, FEAT-083, FEAT-094, and
+FEAT-101 cover the destination file.
+
 Seventeenth slice: moved the resolved-source record to
 `internal/skills/source.go` as an exported struct, aliased in root so the
 resolution chain and call sites stay stable. FEAT-025/026,

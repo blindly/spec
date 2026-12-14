@@ -465,58 +465,19 @@ func lintSkillDir(dir string) []string { return skillpkg.LintDir(dir) }
 // repoRegistryPath is the advisory list of known spec-managed repos —
 // one absolute root per line, under the global config dir.
 func repoRegistryPath() string {
-	p := globalConfigPath()
-	if p == "" {
-		return ""
-	}
-	return filepath.Join(filepath.Dir(p), "repos")
+	return skillpkg.RegistryPath(globalConfigPath())
 }
 
 // registerRepo records root in the registry; best-effort and idempotent.
 // Entries whose repo no longer holds a .spec dir are pruned on write.
 func registerRepo(root string) {
-	p := repoRegistryPath()
-	if p == "" {
-		return
-	}
-	abs, err := filepath.Abs(root)
-	if err != nil {
-		return
-	}
-	raw, _ := os.ReadFile(p)
-	var lines []string
-	for _, l := range outputLines(string(raw)) {
-		if isDir(filepath.Join(l, configDir)) {
-			lines = append(lines, l)
-		}
-	}
-	if !contains(lines, abs) {
-		lines = append(lines, abs)
-	}
-	content := strings.Join(lines, "\n") + "\n"
-	if string(raw) == content {
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return
-	}
-	os.WriteFile(p, []byte(content), 0o644)
+	skillpkg.Register(repoRegistryPath(), root, configDir)
 }
 
 // registeredRepos returns the registry entries that still hold a spec
 // dir — stale entries are silently pruned from the result.
 func registeredRepos() []string {
-	data, err := os.ReadFile(repoRegistryPath())
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range outputLines(string(data)) {
-		if isDir(filepath.Join(line, configDir)) {
-			out = append(out, line)
-		}
-	}
-	return out
+	return skillpkg.Registered(repoRegistryPath(), configDir)
 }
 
 // reposUsingSkill returns registered repo roots whose repo-level
