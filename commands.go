@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	clipkg "github.com/blindly/spec/internal/cli"
@@ -892,94 +891,23 @@ func cmdPs(out, errOut io.Writer) error {
 }
 
 func cmdPsArgs(out, errOut io.Writer, args []string) error {
-	asJSON := false
-	for _, arg := range args {
-		switch arg {
-		case "--json":
-			asJSON = true
-		default:
-			return fmt.Errorf("unknown flag %s (usage: spec ps [--json])", arg)
-		}
-	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
-	flight := inFlightSpecs(st, loadConfig(st.Root))
-	lastRuns := lastJournalByTarget(st.Root)
-	if asJSON {
-		return writeJSON(out, buildPsJSON(st, flight, lastRuns))
-	}
-	fmt.Fprintf(out, "Repository: %s\n", st.Root)
-	if len(flight) == 0 {
-		fmt.Fprintln(out, "\nIn flight: none")
-		return nil
-	}
-	fmt.Fprintf(out, "\nIn flight: %d\n", len(flight))
-	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	for _, s := range flight {
-		line := fmt.Sprintf("  %s\t%s\t%s\t%s", s.ID(), s.Type(), s.Status(), s.Title())
-		if e, ok := lastRuns[s.ID()]; ok {
-			state := "ok"
-			if !e.OK {
-				state = "failed"
-			}
-			line += fmt.Sprintf("\tlast apply %s (%s)", e.FinishedAt, state)
-		}
-		fmt.Fprintln(w, line)
-	}
-	return w.Flush()
+	return clipkg.Ps(st, loadConfig(st.Root), out, errOut, args)
 }
 
 // lastJournalByTarget returns the newest journal entry per target id.
 func lastJournalByTarget(root string) map[string]applyJournalEntry {
-	out := map[string]applyJournalEntry{}
-	for _, e := range readApplyJournal(root) { // newest first
-		if _, ok := out[e.Target]; !ok {
-			out[e.Target] = e
-		}
-	}
-	return out
+	return clipkg.LastJournalByTarget(root)
 }
 
 // inFlightSpecs returns non-idea, non-archived specs whose status is
 // neither done nor settled, sorted by configured status order then id.
 // Accepted features and tasks are in flight until implemented. Other types
 // are settled once accepted for queue purposes.
-func inFlightSpecs(st Store, cfg Config) []Spec {
-	var flight []Spec
-	for _, s := range st.Specs() {
-		if s.Archived || s.IsIdea() {
-			continue
-		}
-		if cfg.IsDone(s.Status()) || s.Status() == "implemented" {
-			continue
-		}
-		if s.Type() != "feature" && s.Type() != "task" && s.Status() == "accepted" {
-			continue
-		}
-		flight = append(flight, s)
-	}
-	order := map[string]int{}
-	for i, status := range cfg.Statuses {
-		order[status] = i
-	}
-	sort.Slice(flight, func(i, j int) bool {
-		oi, ok := order[flight[i].Status()]
-		if !ok {
-			oi = len(cfg.Statuses)
-		}
-		oj, ok := order[flight[j].Status()]
-		if !ok {
-			oj = len(cfg.Statuses)
-		}
-		if oi != oj {
-			return oi < oj
-		}
-		return flight[i].ID() < flight[j].ID()
-	})
-	return flight
-}
+func inFlightSpecs(st Store, cfg Config) []Spec { return clipkg.InFlightSpecs(st, cfg) }
 
 func statusReport(out, errOut io.Writer, asJSON bool) error {
 	st, err := mustStore()

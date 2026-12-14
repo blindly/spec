@@ -159,6 +159,18 @@ Proposed phase order (each compiles, tests, and verifies independently):
    themselves. The pilot is a template for later families; further splits
    proceed only where the boundary stays this clean, otherwise the finding
    is recorded rather than forced.
+   Probe (queue family): `ps` moved to `internal/cli/ps.go` cleanly —
+   `InFlightSpecs`, `LastJournalByTarget`, and the `spec ps --json`
+   projection take `Store`/`Config`/journal entries, all importable. `status`
+   was deliberately left in root: it reaches into seven root-only helpers
+   (`roleFor`, `gitStatusLines`, `writerIsTerminal`, `colorGitState`,
+   `specHooksSummary`, `statusSkillTargetProblems`, `findCycle`) plus the
+   skill-resolution stack, so moving it would need facades over most of the
+   root command layer. Finding: further `commands.go` splits are only
+   worthwhile where the family already depends on `Store`/`Config`/git/agent
+   packages (like `ps`); orchestration-heavy status/apply/review families
+   stay in root. Phase 6 is treated as pilot-complete rather than forcing the
+   remaining 60+ specs through a facade-heavy split; see the follow-up ADR.
 
 ### Package-boundary mechanics
 

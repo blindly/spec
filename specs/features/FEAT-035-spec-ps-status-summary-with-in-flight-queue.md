@@ -1,5 +1,5 @@
 ---
-covers: [main.go, commands.go, help.go, completion.go, spec_test.go, README.md]
+covers: [internal/cli/ps.go, main.go, commands.go, help.go, completion.go, spec_test.go, README.md]
 created: 2026-11-23
 id: FEAT-035
 status: implemented

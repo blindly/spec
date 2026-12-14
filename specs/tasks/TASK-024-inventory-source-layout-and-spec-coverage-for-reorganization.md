@@ -330,6 +330,23 @@ cover the destination file. Boundary finding: commands receive a
 `Store`/writers and never discover the root themselves — the pattern later
 families must follow to stay clean.
 
+Twenty-eighth slice (phase 6 probe): moved the queue family — `ps`
+(`InFlightSpecs`, `LastJournalByTarget`, and the `spec ps --json` projection
+`JSONPsSpec`/`JSONPsLastRun`/`PsJSON`/`BuildPsJSON`) to
+`internal/cli/ps.go`. It takes `Store`, `Config`, and packaged journal
+entries, so it moved without facades; root keeps thin `cmdPs`/`cmdPsArgs`/
+`inFlightSpecs`/`lastJournalByTarget`/`buildPsJSON` wrappers and `jsonout.go`
+type aliases. FEAT-035 and FEAT-104 cover the destination file.
+
+Probe conclusion: `status` was left in root. It depends on seven root-only
+helpers (`roleFor`, `gitStatusLines`, `writerIsTerminal`, `colorGitState`,
+`specHooksSummary`, `statusSkillTargetProblems`, `findCycle`) plus the
+skill-resolution stack; moving it would require facades over most of the
+command layer. Decision: split `commands.go` only where a family already
+depends on `Store`/`Config`/git/agent packages; orchestration-heavy
+status/apply/review/validate/new families stay in root. Phase 6 is
+pilot-complete, with the rationale captured for a follow-up ADR.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —
