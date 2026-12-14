@@ -185,6 +185,14 @@ Root `prepush.go` retains `cmdHook` plus aliases/wrappers so hook
 installation and tests are unchanged. FEAT-036/FEAT-041/FEAT-054 now cover
 the destination file. `commit`/`push`/`worktree` remain.
 
+Tenth slice: moved the push coverage gate from `push.go` to
+`internal/git/coverage.go` (shared by push, release, and the pre-push hook)
+and the temporary-worktree create/remove/patch/apply helpers from
+`worktree.go` to `internal/git/worktree.go`. Root keeps the command flow,
+store/config/agent wiring, and lowercase wrappers. FEAT-042/FEAT-036 and
+the worktree specs (FEAT-059/FEAT-065/FEAT-104/TASK-003) now cover the
+destination files. Only the `commit.go` orchestration remains from phase 2.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

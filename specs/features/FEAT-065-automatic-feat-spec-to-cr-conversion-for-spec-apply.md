@@ -1,5 +1,5 @@
 ---
-covers: [preapply.go, preapply_test.go, commands.go, worktree.go, config.go, apply_test.go, spec_test.go, help.go, README.md, skills/spec/SKILL.md, internal/config/config.go]
+covers: [preapply.go, preapply_test.go, commands.go, worktree.go, config.go, apply_test.go, spec_test.go, help.go, README.md, skills/spec/SKILL.md, internal/config/config.go, internal/git/worktree.go]
 created: 2026-12-04
 id: FEAT-065
 promoted_from: IDEA-007

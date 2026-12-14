@@ -1,5 +1,5 @@
 ---
-covers: worktree.go
+covers: [worktree.go, internal/git/worktree.go]
 created: 2026-12-03
 id: TASK-003
 kind: bug

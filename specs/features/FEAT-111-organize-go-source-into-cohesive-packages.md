@@ -91,8 +91,10 @@ Proposed phase order (each compiles, tests, and verifies independently):
    push-command parsing, attestation predicates) is in `internal/git/git.go`;
    the drift engine (`drift.go`) is in `internal/git/drift.go` and the
    hook scripts, pre-push/commit-msg checks, and hooks-dir resolution
-   (`prepush.go`) are in `internal/git/hooks.go`, each with a thin root
-   delegation layer; commit/push/worktree remain. Tracked in TASK-024.
+   (`prepush.go`) are in `internal/git/hooks.go`; the push coverage gate
+   and worktree patch helpers are in `internal/git/{coverage,worktree}.go`.
+   Each keeps a thin root delegation layer; `commit.go` remains. Tracked
+   in TASK-024.
 3. `internal/skills` (`skill*.go` + embedded skill dirs).
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).

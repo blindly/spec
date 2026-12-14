@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, worktree.go, apply_test.go, main.go, help.go, completion.go, README.md]
+covers: [commands.go, worktree.go, apply_test.go, main.go, help.go, completion.go, README.md, internal/git/worktree.go]
 created: 2026-12-03
 id: FEAT-059
 status: implemented

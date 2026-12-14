@@ -1,5 +1,5 @@
 ---
-covers: [push.go, commands.go, main.go, help.go, completion.go, internal/git/git.go]
+covers: [push.go, commands.go, main.go, help.go, completion.go, internal/git/git.go, internal/git/coverage.go]
 created: 2026-11-25
 depends_on: [FEAT-036, FEAT-037]
 id: FEAT-042

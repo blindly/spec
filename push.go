@@ -72,25 +72,7 @@ func gateRemote(pushCommand string) string { return gitpkg.GateRemote(pushComman
 // Callers bypass it for SPEC_SKIP=1 — same contract as the pre-push
 // hook — or for spec push's explicit --force one-shot escape.
 func specCoverageGate(root, rangeSpec, command, bypass string, errOut io.Writer) error {
-	changed := outputLines(mustGit(root, append([]string{"log", "--format=", "--name-only"}, strings.Fields(rangeSpec)...)...))
-	outside, covered := coveragePathFlags(changed)
-	if !outside || covered {
-		return nil
-	}
-	shas := strings.Fields(mustGit(root, append([]string{"rev-list", "--no-merges"}, strings.Fields(rangeSpec)...)...))
-	unmarked := unattestedCommits(root, shas)
-	if len(unmarked) == 0 {
-		return nil
-	}
-	fmt.Fprintf(errOut, "%s: code changed without a spec update, and these commits\n", command)
-	fmt.Fprintln(errOut, "           lack a 'Spec-Exempt: <reason>' trailer or non-feat: prefix:")
-	for _, c := range unmarked {
-		fmt.Fprintln(errOut, "            "+c)
-	}
-	fmt.Fprintln(errOut, "           add or amend a spec under specs/ (see: spec new feature),")
-	fmt.Fprintln(errOut, "           re-commit a defect fix with a Spec-Exempt: trailer or")
-	fmt.Fprintln(errOut, "           non-feat: prefix, or "+bypass)
-	return fmt.Errorf("push blocked — %d unattested commit(s)", len(unmarked))
+	return gitpkg.SpecCoverageGate(root, rangeSpec, command, bypass, errOut)
 }
 
 // outputLines splits newline-delimited command output.
@@ -104,15 +86,7 @@ func coveragePathFlags(files []string) (outside, covered bool) {
 // unattestedCommits returns display strings for non-merge commits lacking
 // a Spec-Exempt trailer or non-feat conventional-commit subject.
 func unattestedCommits(root string, shas []string) []string {
-	var unmarked []string
-	for _, sha := range shas {
-		body := mustGit(root, "log", "-1", "--format=%B", sha)
-		if specExemptMessage(body) {
-			continue
-		}
-		unmarked = append(unmarked, strings.TrimSpace(mustGit(root, "log", "-1", "--format=%h %s", sha)))
-	}
-	return unmarked
+	return gitpkg.UnattestedCommits(root, shas)
 }
 
 // pushArgv renders the configured push_command into argv.
