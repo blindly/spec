@@ -228,6 +228,13 @@ dir expansion/dedup/sorted scans. Root keeps thin wrappers and the
 config-reading target selection. FEAT-026, FEAT-045, FEAT-068, FEAT-071,
 and FEAT-094 cover the destination file.
 
+Fifteenth slice: moved SKILL.md inspection to `internal/skills/inspect.go` —
+frontmatter description extraction/truncation and the skill lint checks
+(missing SKILL.md, missing description). Root keeps thin wrappers and the
+embedded payload lookup. FEAT-025/026, FEAT-030–FEAT-034, FEAT-044/045,
+FEAT-052, FEAT-070/071, FEAT-083/FEAT-085, FEAT-094, and FEAT-101 cover the
+destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

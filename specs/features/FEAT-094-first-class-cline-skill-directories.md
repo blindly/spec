@@ -4,7 +4,7 @@ id: FEAT-094
 status: implemented
 title: First-class cline skill directories
 type: feature
-covers: [skill.go, skill_test.go, internal/skills/files.go, internal/skills/agents.go]
+covers: [skill.go, skill_test.go, internal/skills/files.go, internal/skills/agents.go, internal/skills/inspect.go]
 ---
 
 # First-class cline skill directories

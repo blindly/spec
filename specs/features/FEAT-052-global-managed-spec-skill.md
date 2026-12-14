@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, skill_test.go, spec_test.go, commands.go, update.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go]
+covers: [skill.go, skill_test.go, spec_test.go, commands.go, update.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go]
 created: 2026-12-02
 id: FEAT-052
 status: implemented

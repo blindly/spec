@@ -229,13 +229,7 @@ func skillDescForSource(src skillSource) string {
 		if err != nil {
 			return ""
 		}
-		meta, _ := parseFrontmatter(string(files["SKILL.md"]))
-		d, _, _ := strings.Cut(metaGet(meta, "description", ""), "\n")
-		const max = 80
-		if len(d) > max {
-			return d[:max-1] + "…"
-		}
-		return d
+		return skillpkg.Description(string(files["SKILL.md"]))
 	}
 	return skillDesc(src.dir)
 }
@@ -537,31 +531,14 @@ func skillDesc(dir string) string {
 		}
 		data = string(b)
 	}
-	meta, _ := parseFrontmatter(data)
-	d, _, _ := strings.Cut(metaGet(meta, "description", ""), "\n")
-	const max = 80
-	if len(d) > max {
-		d = d[:max-1] + "…"
-	}
-	return d
+	return skillpkg.Description(data)
 }
 
 // lintSkillDir reports how a skill dir falls short of the SKILL.md
 // contract: missing file or missing description. name: is display
 // metadata and need not match the directory, which remains the identity.
 // Notes, never hard failures.
-func lintSkillDir(dir string) []string {
-	data, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
-	if err != nil {
-		return []string{"no SKILL.md"}
-	}
-	meta, _ := parseFrontmatter(string(data))
-	var problems []string
-	if metaGet(meta, "description", "") == "" {
-		problems = append(problems, "SKILL.md has no description:")
-	}
-	return problems
-}
+func lintSkillDir(dir string) []string { return skillpkg.LintDir(dir) }
 
 // repoRegistryPath is the advisory list of known spec-managed repos —
 // one absolute root per line, under the global config dir.

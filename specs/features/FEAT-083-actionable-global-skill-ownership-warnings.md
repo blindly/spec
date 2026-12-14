@@ -1,5 +1,5 @@
 ---
-covers: [skillownership.go, skillownership_test.go, skill_legacy_test.go, skill.go, update.go, update_test.go, facts.go, facts_test.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/inventory.go, internal/skills/files.go]
+covers: [skillownership.go, skillownership_test.go, skill_legacy_test.go, skill.go, update.go, update_test.go, facts.go, facts_test.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/inventory.go, internal/skills/files.go, internal/skills/inspect.go]
 created: 2026-12-07
 id: FEAT-083
 status: implemented

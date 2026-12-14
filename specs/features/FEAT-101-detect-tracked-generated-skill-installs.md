@@ -1,6 +1,6 @@
 ---
 created: 2026-12-11
-covers: [skill.go, facts.go, skill_tracked_test.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go]
+covers: [skill.go, facts.go, skill_tracked_test.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go]
 id: FEAT-101
 promoted_from: IDEA-016
 status: implemented
