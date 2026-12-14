@@ -141,7 +141,7 @@ func TestNewManagedSkillMigrationAfterInventoryAdoptsExactInstall(t *testing.T) 
 		t.Run(form, func(t *testing.T) {
 			target := globalSkillTestHome(t)
 			empty := skillInventory{Format: skillInventoryFormat, Sources: map[string]managedSkillProof{}, Installs: map[string]skillInstallProof{}}
-			if err := empty.save(nil); err != nil {
+			if err := saveSkillInventory(empty, nil); err != nil {
 				t.Fatal(err)
 			}
 			files, err := embeddedSkillFiles("patterns")
@@ -179,7 +179,7 @@ func TestNewManagedSkillMigrationAfterInventoryRejectsDivergentInstall(t *testin
 		t.Run(form, func(t *testing.T) {
 			target := globalSkillTestHome(t)
 			empty := skillInventory{Format: skillInventoryFormat, Sources: map[string]managedSkillProof{}, Installs: map[string]skillInstallProof{}}
-			if err := empty.save(nil); err != nil {
+			if err := saveSkillInventory(empty, nil); err != nil {
 				t.Fatal(err)
 			}
 			files, err := embeddedSkillFiles("patterns")
@@ -559,8 +559,8 @@ func TestSkillOwnershipProtectsNewerPayloadAndRefreshesOlder(t *testing.T) {
 		t.Fatal(err)
 	}
 	inv.Installs[dst] = proof
-	inv.Sources[name] = managedSkillProof{"9999.26.12-build-071111", embeddedSkillDigest(oldFiles)}
-	if err := inv.save(raw); err != nil {
+	inv.Sources[name] = managedSkillProof{Stamp: "9999.26.12-build-071111", Digest: embeddedSkillDigest(oldFiles)}
+	if err := saveSkillInventory(inv, raw); err != nil {
 		t.Fatal(err)
 	}
 	writeLibrarySkill(t, "other", simpleSkill("other", "works"))
@@ -576,8 +576,8 @@ func TestSkillOwnershipProtectsNewerPayloadAndRefreshesOlder(t *testing.T) {
 		}
 	}
 	inv, raw = readSkillTestInventory(t)
-	inv.Sources[name] = managedSkillProof{"0.01.01-build-010000", embeddedSkillDigest(oldFiles)}
-	if err := inv.save(raw); err != nil {
+	inv.Sources[name] = managedSkillProof{Stamp: "0.01.01-build-010000", Digest: embeddedSkillDigest(oldFiles)}
+	if err := saveSkillInventory(inv, raw); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
@@ -603,8 +603,8 @@ func TestSkillOwnershipPreservesUnrecognizedOperationalSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inv.Sources["future"] = managedSkillProof{skillStamp(), digest}
-	if err := inv.save(raw); err != nil {
+	inv.Sources["future"] = managedSkillProof{Stamp: skillStamp(), Digest: digest}
+	if err := saveSkillInventory(inv, raw); err != nil {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(target, "future")

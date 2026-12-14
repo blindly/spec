@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	skillpkg "github.com/blindly/spec/internal/skills"
 	"io"
 	"io/fs"
 	"os"
@@ -412,7 +413,7 @@ func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
 		return "", false
 	}
 	absRoot, err := filepath.Abs(root)
-	if err != nil || !withinRoot(absRoot, absDstDir) {
+	if err != nil || !skillpkg.Contains(absRoot, absDstDir) {
 		return absSrc, true
 	}
 	rel, err := filepath.Rel(absDstDir, absSrc)
@@ -1987,7 +1988,7 @@ func cmdSkillImport(st Store, cfg Config, targets []string, source, sel string, 
 			}
 			if srcDir == "" {
 				srcDir = cand
-			} else if withinRoot(st.Root, cand) {
+			} else if skillpkg.Contains(st.Root, cand) {
 				extraInRepo = append(extraInRepo, cand)
 			}
 		}
@@ -2022,7 +2023,7 @@ func cmdSkillImport(st Store, cfg Config, targets []string, source, sel string, 
 	// a source inside the repo is a migration: remove it (git rm when
 	// tracked) and let sync regenerate the installed copy from .spec/skills
 	for _, d := range append([]string{srcDir}, extraInRepo...) {
-		if !withinRoot(st.Root, d) {
+		if !skillpkg.Contains(st.Root, d) {
 			continue // ~/ copies stay put
 		}
 		if d != srcDir {
@@ -2090,14 +2091,6 @@ func cmdSkillImportAll(st Store, cfg Config, targets []string, out, errOut io.Wr
 	}
 	_, err := syncSkills(st, cfg, targets, false, true, errOut)
 	return err
-}
-
-// withinRoot reports whether dir is inside the repo.
-func withinRoot(root, dir string) bool {
-	absRoot, _ := filepath.Abs(root)
-	absDir, _ := filepath.Abs(dir)
-	rel, err := filepath.Rel(absRoot, absDir)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // removeSkillSource deletes an imported skill's old location: git rm when

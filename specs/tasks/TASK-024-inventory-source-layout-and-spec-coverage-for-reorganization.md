@@ -204,6 +204,14 @@ rendering, the capped line LCS, and binary detection. Root `skilldiff.go`
 keeps `cmdSkillDiff` composition and thin wrappers. FEAT-033/FEAT-070/
 FEAT-077 now cover `internal/skills/diff.go`.
 
+Twelfth slice: moved the store-independent ownership primitives from
+`skillownership.go` to `internal/skills/inventory.go` — inventory/proof
+types, digest validation, skill-tree inspection and hashing, embedded
+payload digests, legacy evidence checks, install measurement, canonical
+path resolution, and containment checks. Root keeps the embedded `VERSION`
+stamp, inventory load/save, reconciliation, and command glue. FEAT-077 and
+FEAT-083 cover the destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

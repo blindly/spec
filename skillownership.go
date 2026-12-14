@@ -1,10 +1,10 @@
 package main
 
 import (
+	skillpkg "github.com/blindly/spec/internal/skills"
+
 	"bytes"
-	"crypto/sha256"
 	_ "embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,8 +15,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-const skillInventoryFormat = 1
 
 // Use the stamped release version even for builds without release ldflags.
 // Two different payloads built from the same stamp cannot be ordered safely.
@@ -57,31 +55,16 @@ func olderSkillStamp(a, b string) bool {
 	return false
 }
 
-type skillInventory struct {
-	Format   int                          `json:"format"`
-	Sources  map[string]managedSkillProof `json:"operational_sources"`
-	Installs map[string]skillInstallProof `json:"installs"` // keyed by absolute destination
-}
+type skillInventory = skillpkg.Inventory
+type managedSkillProof = skillpkg.ManagedProof
+type skillInstallProof = skillpkg.InstallProof
 
-type managedSkillProof struct {
-	Stamp  string `json:"stamp"`
-	Digest string `json:"digest"`
-}
+const skillInventoryFormat = skillpkg.InventoryFormat
 
-type skillInstallProof struct {
-	Name     string `json:"name"`
-	Scope    string `json:"scope"`
-	Form     string `json:"form"`
-	Identity string `json:"identity"` // exact link text or copy tree hash
-}
+func validSkillDigest(s string) bool { return skillpkg.ValidDigest(s) }
 
 func skillInventoryPath() string {
 	return filepath.Join(filepath.Dir(skillLibraryDir()), "skill-ownership.json")
-}
-
-func validSkillDigest(s string) bool {
-	b, err := hex.DecodeString(s)
-	return err == nil && len(b) == sha256.Size
 }
 
 func loadSkillInventory() (inv skillInventory, raw []byte, err error) {
@@ -91,7 +74,7 @@ func loadSkillInventory() (inv skillInventory, raw []byte, err error) {
 	}
 	info, err := os.Lstat(p)
 	if os.IsNotExist(err) {
-		return skillInventory{skillInventoryFormat, map[string]managedSkillProof{}, map[string]skillInstallProof{}}, nil, nil
+		return skillInventory{Format: skillInventoryFormat, Sources: map[string]managedSkillProof{}, Installs: map[string]skillInstallProof{}}, nil, nil
 	}
 	invalid := func(reason string) (skillInventory, []byte, error) {
 		return skillInventory{}, nil, fmt.Errorf("%s: %s; inspect the metadata before retrying", p, reason)
@@ -174,7 +157,7 @@ func checkInventoryObjectKeys(dec *json.Decoder, depth int) error {
 	return err
 }
 
-func (inv skillInventory) save(previous []byte) error {
+func saveSkillInventory(inv skillInventory, previous []byte) error {
 	data, err := json.MarshalIndent(inv, "", "  ")
 	if err != nil {
 		return err
@@ -190,85 +173,22 @@ func (inv skillInventory) save(previous []byte) error {
 	return writeFileAtomic(path, data, 0o600)
 }
 
-// Inspect a physical tree without following internal links or opening special
-// files. Include empty directories; include modes for installed copies, where
-// a permission-only edit is a local change too.
 func inspectSkillTree(dir string, modes bool) (map[string][]byte, string, error) {
-	files := map[string][]byte{}
-	dirs := map[string]bool{}
-	perms := map[string]fs.FileMode{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if path == dir {
-				return err
-			}
-			return fmt.Errorf("cannot inspect skill tree entry: %w", err)
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if modes {
-			info, err := d.Info()
-			if err != nil {
-				return err
-			}
-			perms[rel] = info.Mode()
-		}
-		if d.IsDir() {
-			dirs[rel] = true
-			return nil
-		}
-		if rel == "." || !d.Type().IsRegular() {
-			return fmt.Errorf("%s is not a regular skill tree entry", path)
-		}
-		files[rel], err = os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("cannot read skill tree entry: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, "", err
-	}
-	return files, hashSkillTree(files, dirs, perms), nil
+	return skillpkg.InspectTree(dir, modes)
 }
 
 func hashSkillTree(files map[string][]byte, dirs map[string]bool, modes map[string]fs.FileMode) string {
-	h := sha256.New()
-	for _, rel := range sortedKeys(dirs) {
-		fmt.Fprintf(h, "dir %q %o\n", rel, modes[rel])
-	}
-	for _, rel := range sortedKeys(files) {
-		fmt.Fprintf(h, "file %q %o %x\n", rel, modes[rel], sha256.Sum256(files[rel]))
-	}
-	return hex.EncodeToString(h.Sum(nil))
+	return skillpkg.HashTree(files, dirs, modes)
 }
 
-func embeddedSkillDigest(files map[string][]byte) string {
-	dirs := map[string]bool{".": true}
-	for rel := range files {
-		for parent := filepath.Dir(rel); parent != "."; parent = filepath.Dir(parent) {
-			dirs[filepath.ToSlash(parent)] = true
-		}
-	}
-	return hashSkillTree(files, dirs, nil)
-}
+func embeddedSkillDigest(files map[string][]byte) string { return skillpkg.EmbeddedDigest(files) }
 
-// The unchanged spec payload shipped immediately before FEAT-070. Other
-// differing pre-inventory sources cannot be reliably dated or attributed.
 func knownLegacySkillDigest(name, digest string) bool {
-	const preFEAT070Spec = "119d46d7bdc0b528758b94921a300e2964f7145c4ae71f4e0c1d065831b5a7e6"
-	return name == "spec" && digest == preFEAT070Spec
+	return skillpkg.KnownLegacyDigest(name, digest)
 }
 
 func possibleLegacyInstall(dst, source string, sourceDigest string) bool {
-	if link, err := os.Readlink(dst); err == nil {
-		return skillLinkUsesSource(dst, link, source)
-	}
-	_, digest, err := inspectSkillTree(dst, false)
-	return err == nil && sourceDigest != "" && sourceDigest == digest
+	return skillpkg.PossibleLegacyInstall(dst, source, sourceDigest)
 }
 
 // Byte equality alone would adopt a pre-inventory copy with local chmod
@@ -293,68 +213,19 @@ func legacyGlobalInstall(dst, source, digest string, actual skillInstallProof) b
 	return true
 }
 
-func absoluteSkillLink(dst, link string) string {
-	if !filepath.IsAbs(link) {
-		link = filepath.Join(filepath.Dir(dst), link)
-	}
-	return filepath.Clean(link)
-}
+func absoluteSkillLink(dst, link string) string { return skillpkg.AbsoluteSkillLink(dst, link) }
 
 func skillLinkUsesSource(dst, link, source string) bool {
-	link = absoluteSkillLink(dst, link)
-	if link == source {
-		return true
-	}
-	// The old installer used the lexical library path; the inventory uses
-	// physical target dirs, which may have been configured through aliases.
-	parent, err := canonicalSkillDir(filepath.Dir(link))
-	return err == nil && filepath.Join(parent, filepath.Base(link)) == source
+	return skillpkg.LinkUsesSource(dst, link, source)
 }
 
 func measureSkillInstall(dst, name string) (skillInstallProof, error) {
-	proof := skillInstallProof{Name: name, Scope: "global"}
-	info, err := os.Lstat(dst)
-	if err != nil {
-		return proof, err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		proof.Form = "link"
-		proof.Identity, err = os.Readlink(dst)
-	} else {
-		proof.Form = "copy"
-		_, proof.Identity, err = inspectSkillTree(dst, true)
-	}
-	return proof, err
+	return skillpkg.MeasureInstall(dst, name)
 }
 
-// Resolve target aliases, but never follow the skill entry being managed.
-// Missing parents are allowed (first sync or repair).
-func canonicalSkillDir(dir string) (string, error) {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(abs)
-	if err == nil {
-		return resolved, nil
-	}
-	if !os.IsNotExist(err) {
-		return "", err
-	}
-	if _, err := os.Lstat(abs); !os.IsNotExist(err) {
-		return "", fmt.Errorf("unresolved target directory %s", abs)
-	}
-	parent := filepath.Dir(abs)
-	if parent == abs {
-		return "", err
-	}
-	resolved, err = canonicalSkillDir(parent)
-	return filepath.Join(resolved, filepath.Base(abs)), err
-}
+func canonicalSkillDir(dir string) (string, error) { return skillpkg.CanonicalDir(dir) }
 
-func skillPathsOverlap(a, b string) bool {
-	return withinRoot(a, b) || withinRoot(b, a)
-}
+func skillPathsOverlap(a, b string) bool { return skillpkg.PathsOverlap(a, b) }
 
 // Only called after the path was established as missing or still owned.
 func installGlobalSkill(dst, source string, files map[string][]byte, copyOnly, missing bool, symlink func(string, string) error) error {
@@ -647,7 +518,7 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 				// Advance the writer stamp even when the bytes did not
 				// change: a future downgrade may carry an intermediate
 				// payload, e.g. after a subsequent payload revert.
-				inv.Sources[name] = managedSkillProof{skillStamp(), embeddedSkillDigest(files)}
+				inv.Sources[name] = managedSkillProof{Stamp: skillStamp(), Digest: embeddedSkillDigest(files)}
 			} else if refresh || repairPerms {
 				condition := "stale managed source"
 				if os.IsNotExist(sourceErr) {
@@ -682,7 +553,7 @@ func reconcileGlobalSkills(out io.Writer, apply, quiet bool, onlyRemove string, 
 			delete(inv.Installs, dst)
 			fmt.Fprintln(out, "removed", dst)
 		}
-		if err := inv.save(raw); err != nil {
+		if err := saveSkillInventory(inv, raw); err != nil {
 			return problems, err
 		}
 	}
