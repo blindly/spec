@@ -177,6 +177,14 @@ fields were updated only where root values are `*gitRepo`. `inSystem`
 delegates to `git.SystemSpec`, and FEAT-012/FEAT-055/FEAT-096/FEAT-109 now
 cover the destination file. `commit`/`prepush`/`worktree` remain.
 
+Ninth slice: moved the store-independent hook plumbing from `prepush.go`
+to `internal/git/hooks.go` — built-in hook script payloads, pre-push stdin
+parsing, pre-push and commit-msg coverage checks, unattested-commit
+reporting, null-device detection, and worktree-aware hooks-dir resolution.
+Root `prepush.go` retains `cmdHook` plus aliases/wrappers so hook
+installation and tests are unchanged. FEAT-036/FEAT-041/FEAT-054 now cover
+the destination file. `commit`/`push`/`worktree` remain.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

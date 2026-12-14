@@ -1,5 +1,5 @@
 ---
-covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md]
+covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md, internal/git/hooks.go]
 created: 2026-11-23
 id: FEAT-036
 status: implemented

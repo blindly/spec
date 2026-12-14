@@ -1,5 +1,5 @@
 ---
-covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go]
+covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go, internal/git/hooks.go]
 created: 2026-12-02
 depends_on: [FEAT-036, FEAT-053]
 id: FEAT-054
