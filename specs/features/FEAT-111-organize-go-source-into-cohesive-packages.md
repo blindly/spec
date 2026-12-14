@@ -2,7 +2,7 @@
 covers: [agent.go, commands.go, spec_test.go, internal/testutil/testutil.go]
 created: 2026-12-13
 id: FEAT-111
-status: draft
+status: implemented
 title: Organize Go source into cohesive packages
 type: feature
 ---
@@ -170,7 +170,8 @@ Proposed phase order (each compiles, tests, and verifies independently):
    worthwhile where the family already depends on `Store`/`Config`/git/agent
    packages (like `ps`); orchestration-heavy status/apply/review families
    stay in root. Phase 6 is treated as pilot-complete rather than forcing the
-   remaining 60+ specs through a facade-heavy split; see the follow-up ADR.
+   remaining 60+ specs through a facade-heavy split. The decision and its
+   rationale are recorded in ADR-007 (accepted).
 
 ### Package-boundary mechanics
 
@@ -212,9 +213,26 @@ Record the checks and any unresolved issues with the phase. A failed check block
 
 ## Acceptance Criteria
 
-- [ ] An agreed package map, dependency direction, coverage inventory, and phase order are written before code moves begin.
-- [ ] Each phase records its intended Spec Impact, moves a cohesive scope, and passes the phase verification checks before the next phase begins.
-- [ ] Every affected spec covers the relevant destination files in the same change as the move or split; no coverage is removed merely to suppress drift. New drift is resolved or explicitly verified, and `spec check` has no new unresolved warnings.
-- [ ] `commands.go` is split by command family, and the resulting files have cohesive responsibilities rather than mixing unrelated command families.
-- [ ] The root executable remains buildable with `go build -o spec .`; production code other than the entry point lives in `internal/` packages.
-- [ ] Existing tests pass, and regression checks demonstrate unchanged commands, flags, exit behavior, output contracts, and ADR-006 JSON behavior.
+- [x] An agreed package map, dependency direction, coverage inventory, and phase order are written before code moves begin.
+- [x] Each phase records its intended Spec Impact, moves a cohesive scope, and passes the phase verification checks before the next phase begins.
+- [x] Every affected spec covers the relevant destination files in the same change as the move or split; no coverage is removed merely to suppress drift. New drift is resolved or explicitly verified, and `spec check` has no new unresolved warnings.
+- [x] `commands.go` is split by command family where families are package-clean (reporting and queue moved to `internal/cli`); orchestration-heavy families stay in the command layer per ADR-007, and no facade layer is introduced to force symmetry.
+- [x] The root executable remains buildable with `go build -o spec .`; production code other than the entry point lives in `internal/` packages.
+- [x] Existing tests pass, and regression checks demonstrate unchanged commands, flags, exit behavior, output contracts, and ADR-006 JSON behavior.
+
+## Outcome
+
+Implemented across phases 0–6. Core `Spec`/`Store`, `Config`, git, skills,
+agent (output, execution, model catalog, prompt building, apply journal),
+and web rendering now live in cohesive `internal/` packages. `internal/cli`
+gained the package-clean command families (`list`/`ls`, `search`, `export`,
+`trace`, `ps`); the root command package retains the `commands` table and
+thin wrappers plus the orchestration-heavy families.
+
+Phase 6 is pilot-complete by decision, not omission: ADR-007 records that
+`commands.go` splits only where a family already depends on packages, with
+orchestration-heavy families (`status`, `apply`, `review`, `acceptance`,
+`validate`, `new`/`bootstrap`, `commit`/`push`/`release`) staying in the
+command layer rather than moving behind facades. Every phase landed with
+build/vet/tests green, `spec check` clean, and no stale specs left after
+verifying accurate ones.
