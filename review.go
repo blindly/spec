@@ -32,6 +32,16 @@ func reviewOpFailure(format string, args ...any) error {
 	return &exitCodeError{code: 2, err: fmt.Errorf(format, args...)}
 }
 
+// patternIndex returns the contents of .spec/patterns/README.md, trimmed,
+// or "" when the repo has no pattern index.
+func patternIndex(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, configDir, "patterns", "README.md"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 // reviewFileBudget caps one file's diff section; larger sections are
 // truncated with a visible marker disclosed to the reviewer.
 const reviewFileBudget = 64 * 1024
@@ -378,8 +388,8 @@ ground it, say so explicitly rather than inventing confidence.
 	for _, s := range scope.specs {
 		fmt.Fprintf(&b, "## Spec %s — %s (status: %s)\n\n%s\n\n", s.ID(), s.Title(), s.Status(), strings.TrimSpace(s.Body))
 	}
-	if index, err := os.ReadFile(filepath.Join(st.Root, configDir, "patterns", "README.md")); err == nil {
-		fmt.Fprintf(&b, "## Project pattern index (.spec/patterns/README.md)\n\n%s\n\nIf any indexed pattern is relevant to these changes, read the pattern file under .spec/patterns/ when your environment permits and check the changes against it.\n\n", strings.TrimSpace(string(index)))
+	if index := patternIndex(st.Root); index != "" {
+		fmt.Fprintf(&b, "## Project pattern index (.spec/patterns/README.md)\n\n%s\n\nIf any indexed pattern is relevant to these changes, read the pattern file under .spec/patterns/ when your environment permits and check the changes against it.\n\n", index)
 	}
 	b.WriteString(`## Output contract
 

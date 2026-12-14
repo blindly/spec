@@ -974,6 +974,55 @@ func TestRefineBadAgentOutputDumpsToStderr(t *testing.T) {
 	}
 }
 
+func TestRefineInjectsPatternIndex(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	st := setupRepo(t)
+	cmdNew(io.Discard, io.Discard, "feature", "accrual timing")
+	writeFile(t, st, ".spec/patterns/README.md", "# Patterns\n\n- [Accrual decoupled](accrual.md) — measurement tables never write behind a consumer flag\n")
+	promptPath := filepath.Join(st.Root, "prompt.txt")
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\ncat > "+promptPath+"\nprintf '# T\\n\\n## Summary\\n\\nS.\\n\\n## Design\\n\\nD.\\n\\n## Acceptance Criteria\\n\\n- [ ] x\\n'\n"), 0o755)
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
+		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
+	if err := cmdRefine(io.Discard, io.Discard, "FEAT-001"); err != nil {
+		t.Fatal(err)
+	}
+	prompt, err := os.ReadFile(promptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"## Project pattern index", "accrual.md", "align the spec's requirements and design"} {
+		if !strings.Contains(string(prompt), want) {
+			t.Fatalf("refine prompt missing %q:\n%s", want, prompt)
+		}
+	}
+}
+
+func TestRefineOmitsPatternIndexWhenAbsent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	st := setupRepo(t)
+	cmdNew(io.Discard, io.Discard, "feature", "x")
+	promptPath := filepath.Join(st.Root, "prompt.txt")
+	fake := filepath.Join(st.Root, "fakeagent.sh")
+	os.WriteFile(fake, []byte("#!/bin/sh\ncat > "+promptPath+"\nprintf '# T\\n\\n## Summary\\n\\nS.\\n\\n## Design\\n\\nD.\\n\\n## Acceptance Criteria\\n\\n- [ ] x\\n'\n"), 0o755)
+	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),
+		[]byte("agent_cmd: sh "+fake+"\n"), 0o644)
+	if err := cmdRefine(io.Discard, io.Discard, "FEAT-001"); err != nil {
+		t.Fatal(err)
+	}
+	prompt, err := os.ReadFile(promptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(prompt), "pattern index") {
+		t.Fatalf("refine prompt mentions patterns with no index file:\n%s", prompt)
+	}
+}
+
 func TestApplyPromptIncludesVerify(t *testing.T) {
 	st := setupRepo(t)
 	os.WriteFile(filepath.Join(st.Root, configDir, "config.yml"),

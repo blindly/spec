@@ -449,6 +449,9 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 	}
 	withCoverage := refinesCoverage(cfg, *s)
 	repo := repoContext(st, 50)
+	if index := patternIndex(st.Root); index != "" {
+		repo += fmt.Sprintf("## Project pattern index (.spec/patterns/README.md)\n\n%s\n\nIf an indexed pattern is relevant to this spec's domain, read the pattern file under .spec/patterns/ when your environment permits, and align the spec's requirements and design with it — cite the pattern or flag the conflict rather than contradicting it silently.\n\n", index)
+	}
 	coverageRules := ""
 	if withCoverage {
 		repo += refineFileInventory(st.Root)
