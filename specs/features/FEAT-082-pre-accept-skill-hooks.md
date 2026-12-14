@@ -5,6 +5,7 @@ id: FEAT-082
 status: implemented
 title: Pre-accept skill hooks
 type: feature
+verified: 39204da6777664d3d9a3403e830e4ec831e036d4
 ---
 
 # Pre-accept skill hooks

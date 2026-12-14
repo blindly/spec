@@ -6,7 +6,7 @@ promoted_from: IDEA-011
 status: implemented
 title: Stronger coverage inference
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 39204da6777664d3d9a3403e830e4ec831e036d4
 ---
 
 # Stronger coverage inference

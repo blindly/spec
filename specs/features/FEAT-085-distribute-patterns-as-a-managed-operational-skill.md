@@ -5,7 +5,7 @@ id: FEAT-085
 status: implemented
 title: Distribute patterns as a managed operational skill
 type: feature
-verified: 380ed4c22f08d566cd1fb9e7caf0219d544b5193
+verified: 39204da6777664d3d9a3403e830e4ec831e036d4
 ---
 
 # Distribute patterns as a managed operational skill
