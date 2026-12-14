@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+
+	gitpkg "github.com/blindly/spec/internal/git"
 )
 
 // inSystem reports whether s describes the current system (FEAT-011): an
@@ -10,18 +12,7 @@ import (
 // are never "implemented"), or a still-valid imported doc. These live on
 // the /system page; the board holds work in progress.
 func inSystem(cfg Config, s Spec) bool {
-	if s.Archived {
-		return false
-	}
-	switch s.Type() {
-	case "feature", "project":
-		return s.Status() == "implemented"
-	case "adr":
-		return s.Status() == "accepted"
-	case "imported":
-		return !cfg.IsDone(s.Status())
-	}
-	return false
+	return gitpkg.SystemSpec(cfg, s)
 }
 
 // lastChanged maps spec file paths to the date (YYYY-MM-DD) they last
@@ -31,7 +22,7 @@ func inSystem(cfg Config, s Spec) bool {
 func lastChanged(st Store, g *gitRepo, specs []Spec) map[string]string {
 	dates := map[string]string{}
 	if g != nil {
-		for _, c := range g.commits { // newest first: the first date seen wins
+		for _, c := range g.Commits { // newest first: the first date seen wins
 			for _, f := range c.Files {
 				p := filepath.Join(st.Root, filepath.FromSlash(f))
 				if _, seen := dates[p]; !seen {

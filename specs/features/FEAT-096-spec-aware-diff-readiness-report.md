@@ -1,5 +1,5 @@
 ---
-covers: [specdiff.go, specdiff_test.go, review.go, drift.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md, spec_test.go, review_test.go, diff.go, diff_test.go, help_topics.go, help_topics_test.go, completion_test.go, store.go, internal/spec/spec.go, internal/spec/store.go, internal/git/git.go]
+covers: [specdiff.go, specdiff_test.go, review.go, drift.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md, spec_test.go, review_test.go, diff.go, diff_test.go, help_topics.go, help_topics_test.go, completion_test.go, store.go, internal/spec/spec.go, internal/spec/store.go, internal/git/git.go, internal/git/drift.go]
 created: 2026-12-10
 id: FEAT-096
 status: implemented

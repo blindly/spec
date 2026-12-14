@@ -1,5 +1,5 @@
 ---
-covers: [drift.go, driftcmd.go, jsonout.go, drift_test.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+covers: [drift.go, driftcmd.go, jsonout.go, drift_test.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/drift.go]
 created: 2026-12-12
 id: FEAT-109
 promoted_from: IDEA-011

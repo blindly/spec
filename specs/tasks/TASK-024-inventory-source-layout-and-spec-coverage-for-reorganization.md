@@ -168,6 +168,15 @@ attestation predicates. Root keeps thin wrappers (`gitOut`, `mustGit`,
 `systemDrift`, inference) and `commit`/`prepush`/`worktree` remain for later
 git slices because they still depend on `Store`/`Config`/`agent`.
 
+Eighth slice: moved the drift engine from root `drift.go` to
+`internal/git/drift.go` (`Repo`, `Commit`, `Info`, `Candidate`, `Tier`,
+`Cache`, tree snapshots, inference, and system-drift checks). Root
+`drift.go` keeps type aliases and thin wrappers under the historical
+lowercase names, so most call sites were unchanged; methods and exported
+fields were updated only where root values are `*gitRepo`. `inSystem`
+delegates to `git.SystemSpec`, and FEAT-012/FEAT-055/FEAT-096/FEAT-109 now
+cover the destination file. `commit`/`prepush`/`worktree` remain.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

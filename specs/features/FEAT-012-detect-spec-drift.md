@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, drift.go, driftcmd.go, drift_test.go, facts.go, help.go, main.go, system.go, templates.go, web.go, internal/git/git.go]
+covers: [commands.go, drift.go, driftcmd.go, drift_test.go, facts.go, help.go, main.go, system.go, templates.go, web.go, internal/git/git.go, internal/git/drift.go]
 created: 2026-11-02
 depends_on: [FEAT-010, FEAT-011]
 id: FEAT-012

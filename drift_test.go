@@ -78,7 +78,7 @@ func driftOf(t *testing.T, st Store, id string) *driftInfo {
 	if g == nil {
 		t.Fatal("not a git repo")
 	}
-	return g.drift(*st.Get(id))
+	return g.Drift(*st.Get(id))
 }
 
 func TestDriftIgnoresSharedPlumbingFiles(t *testing.T) {
@@ -114,7 +114,7 @@ func TestDriftIgnoresSharedPlumbingFiles(t *testing.T) {
 	writeFile(t, st, "hub.go", "v3\n")
 	writeFile(t, st, "other.go", "v1\n")
 	commit("fresh spec + shared churn")
-	got := loadGitFull(st.Root).inferCovers(*st.Get(f.ID()))
+	got := loadGitFull(st.Root).InferCovers(*st.Get(f.ID()))
 	if containsStr(got, "hub.go") || !containsStr(got, "other.go") {
 		t.Fatalf("inferCovers: %v", got)
 	}
@@ -244,7 +244,7 @@ func TestSystemDriftScope(t *testing.T) {
 	commit("init")
 	writeFile(t, st, "app.go", "package app\n// v2\n")
 	commit("v2")
-	stale, _, uncovered := loadGit(st.Root).systemDrift(st, loadConfig(st.Root))
+	stale, _, uncovered := loadGit(st.Root).SystemDrift(st, loadConfig(st.Root))
 	if len(stale) != 1 || stale[0].Spec.ID() != live.ID() {
 		t.Fatalf("only the system spec should be checked, got %d stale", len(stale))
 	}
@@ -310,7 +310,7 @@ func TestInferCandidatesTiers(t *testing.T) {
 	editSpecBody(t, st, s)
 	writeFile(t, st, "moderate.go", "package x\n")
 	commit("spec + moderate")
-	cands := loadGitFull(st.Root).inferCandidates(*st.Get(s.ID()))
+	cands := loadGitFull(st.Root).InferCandidates(*st.Get(s.ID()))
 	tierOf := map[string]coverageTier{}
 	for _, c := range cands {
 		tierOf[c.Path] = c.Tier
@@ -844,7 +844,7 @@ func TestDriftProvenanceExplicitAndInferred(t *testing.T) {
 	writeFile(t, st, "app.go", "package app // 3\n")
 	writeFile(t, st, "inferred.go", "package app // 3\n")
 	commit("change both")
-	d := loadGitDrift(st.Root).drift(*st.Get(s.ID()))
+	d := loadGitDrift(st.Root).Drift(*st.Get(s.ID()))
 	if d == nil || !containsStr(d.Files, "app.go") {
 		t.Fatalf("explicit change not flagged: %+v", d)
 	}
@@ -903,7 +903,7 @@ func TestDriftReportsInferredGapNotStale(t *testing.T) {
 	// Only inferred.go changes; the explicit file stays put.
 	writeFile(t, st, "inferred.go", "package x // 3\n")
 	commit("inferred again")
-	stale, gaps, uncovered := loadGitDrift(st.Root).systemDrift(st, loadConfig(st.Root))
+	stale, gaps, uncovered := loadGitDrift(st.Root).SystemDrift(st, loadConfig(st.Root))
 	if len(uncovered) != 0 {
 		t.Fatalf("unexpected uncovered: %v", uncovered)
 	}
@@ -963,7 +963,7 @@ func TestDriftLoadIsScoped(t *testing.T) {
 	writeFile(t, st, "unrelated.go", "package x\n")
 	commit("unrelated churn, no spec")
 	g := loadGitDrift(st.Root)
-	for _, c := range g.commits {
+	for _, c := range g.Commits {
 		if containsStr(c.Files, "unrelated.go") {
 			t.Fatalf("scoped loader selected a commit that touches no spec or covered path: %v", c.Files)
 		}
@@ -972,7 +972,7 @@ func TestDriftLoadIsScoped(t *testing.T) {
 	editSpecBody(t, st, s)
 	writeFile(t, st, "cochanged.go", "package x\n")
 	commit("spec + uncovered code")
-	got := loadGitDrift(st.Root).inferCovers(*st.Get(s.ID()))
+	got := loadGitDrift(st.Root).InferCovers(*st.Get(s.ID()))
 	if !containsStr(got, "cochanged.go") {
 		t.Fatalf("scoped inference dropped an uncovered co-changed file: %v", got)
 	}

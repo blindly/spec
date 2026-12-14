@@ -102,7 +102,7 @@ func cmdDrift(in io.Reader, out, errOut io.Writer, args []string) error {
 		}
 	}
 	wanted := func(id string) bool { return len(ids) == 0 || containsStr(ids, id) }
-	all, gaps, uncovered := g.systemDrift(st, cfg)
+	all, gaps, uncovered := g.SystemDrift(st, cfg)
 	var stale []*driftInfo
 	for _, d := range all {
 		if wanted(d.Spec.ID()) {
@@ -246,12 +246,12 @@ func reviewDrift(in io.Reader, out, errOut io.Writer, st Store, cfg Config, g *g
 			continue
 		}
 		if strings.EqualFold(m[1], "accurate") {
-			if err := setSpecMeta(&s, map[string][]string{"verified": {g.head}}); err != nil {
+			if err := setSpecMeta(&s, map[string][]string{"verified": {g.Head}}); err != nil {
 				fmt.Fprintf(errOut, "%s: %v\n", s.ID(), err)
 				failed = append(failed, s.ID())
 				continue
 			}
-			fmt.Fprintf(out, "%s: ACCURATE — %s\n  stamped verified: %s\n", s.ID(), reason, short(g.head))
+			fmt.Fprintf(out, "%s: ACCURATE — %s\n  stamped verified: %s\n", s.ID(), reason, short(g.Head))
 			continue
 		}
 		fmt.Fprintf(out, "%s: STALE — %s\n", s.ID(), reason)
@@ -285,7 +285,7 @@ func reviewDrift(in io.Reader, out, errOut io.Writer, st Store, cfg Config, g *g
 			continue
 		}
 		s.Body = body
-		if err := setSpecMeta(&s, map[string][]string{"verified": {g.head}}); err != nil {
+		if err := setSpecMeta(&s, map[string][]string{"verified": {g.Head}}); err != nil {
 			fmt.Fprintf(errOut, "%s: %v\n", s.ID(), err)
 			failed = append(failed, s.ID())
 			continue
@@ -407,7 +407,7 @@ func cmdCovers(out io.Writer, args []string) error {
 			}
 			continue
 		}
-		cands := g.inferCandidates(s)
+		cands := g.InferCandidates(s)
 		if len(cands) == 0 {
 			fmt.Fprintf(out, "%-9s no code found in the commits that touched it — add covers: by hand\n", s.ID())
 			continue
@@ -418,7 +418,7 @@ func cmdCovers(out io.Writer, args []string) error {
 		// candidates as visible suggestions.
 		var files, shown, suggested []string
 		for _, c := range cands {
-			label := fmt.Sprintf("%s (%s, %d co-change(s))", c.Path, c.Tier.name(), c.CoChanges)
+			label := fmt.Sprintf("%s (%s, %d co-change(s))", c.Path, c.Tier.Name(), c.CoChanges)
 			if len(ids) == 0 && c.Tier != tierStrong {
 				suggested = append(suggested, label)
 				continue
@@ -451,7 +451,7 @@ func cmdVerified(out io.Writer, ids []string) error {
 		return err
 	}
 	g := loadGit(st.Root)
-	if g == nil || g.head == "" {
+	if g == nil || g.Head == "" {
 		return fmt.Errorf("spec verified needs a git repository with at least one commit")
 	}
 	for _, id := range ids {
@@ -459,10 +459,10 @@ func cmdVerified(out io.Writer, ids []string) error {
 		if s == nil {
 			return fmt.Errorf("no spec with id %s", id)
 		}
-		if err := setSpecMeta(s, map[string][]string{"verified": {g.head}}); err != nil {
+		if err := setSpecMeta(s, map[string][]string{"verified": {g.Head}}); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Verified %s at %s\n", id, short(g.head))
+		fmt.Fprintf(out, "Verified %s at %s\n", id, short(g.Head))
 	}
 	return nil
 }

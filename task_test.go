@@ -254,8 +254,8 @@ func TestTaskCoverageIsExecutionHistory(t *testing.T) {
 	if countCoverers(st, "parser.go") != 0 {
 		t.Fatal("task history affected living spec coverage")
 	}
-	g := &gitRepo{root: st.Root}
-	if stale, gaps, uncovered := g.systemDrift(st, defaultConfig()); len(stale)+len(gaps)+len(uncovered) != 0 {
+	g := &gitRepo{Root: st.Root}
+	if stale, gaps, uncovered := g.SystemDrift(st, defaultConfig()); len(stale)+len(gaps)+len(uncovered) != 0 {
 		t.Fatalf("task affected drift: %v, %v, %v", stale, gaps, uncovered)
 	}
 }

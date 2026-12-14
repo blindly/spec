@@ -397,7 +397,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 			return
 		}
 		b.WriteString(`<p class="muted">What the system does today. These specs are kept current as the system changes; work in progress is on the <a href="/board">board</a>.</p>`)
-		g := gits.get(st.Root)
+		g := gits.Get(st.Root)
 		dates := lastChanged(st, g, all)
 		for _, sec := range []struct{ typ, title string }{
 			{"project", "Project"}, {"feature", "Features"}, {"adr", "Decisions"}, {"imported", "Imported docs"},
@@ -420,7 +420,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 				}
 				stale := ""
 				if g != nil {
-					if d := g.drift(s); d != nil {
+					if d := g.Drift(s); d != nil {
 						stale = fmt.Sprintf(` <span class="badge stale" title="changed since last updated: %s">may be stale</span>`,
 							html.EscapeString(strings.Join(d.Files, ", ")))
 					}
@@ -644,8 +644,8 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 			html.EscapeString(s.ID()), html.EscapeString(heading),
 			html.EscapeString(s.Type()), html.EscapeString(s.Status()),
 			archivedNote, s.ID())
-		if g := gits.get(st.Root); g != nil && inSystem(cfg, *s) {
-			if d := g.drift(*s); d != nil {
+		if g := gits.Get(st.Root); g != nil && inSystem(cfg, *s) {
+			if d := g.Drift(*s); d != nil {
 				b.WriteString(driftHTML(d))
 			}
 		}
