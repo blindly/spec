@@ -75,3 +75,33 @@ func TestCheckWarnsOnTrackedGeneratedSkills(t *testing.T) {
 		t.Fatalf("check did not warn about tracked install:\n%s", buf.String())
 	}
 }
+
+func TestSkillWarnsOnTrackedGeneratedInstalls(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	p := filepath.Join(st.Root, ".agents", "skills", "spec", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("# skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runGit(st.Root, "add", "-f", "--", ".agents/skills/spec/SKILL.md"); err != nil {
+		t.Fatalf("git add: %v\n%s", err, out)
+	}
+	commit("track install")
+
+	// The default listing surfaces the advisory.
+	var buf bytes.Buffer
+	_ = cmdSkill(&buf, &bytes.Buffer{}, nil)
+	if !strings.Contains(buf.String(), "tracked file(s) under generated skill target") {
+		t.Fatalf("spec skill did not warn about tracked install:\n%s", buf.String())
+	}
+
+	// The advisory is not a failure: check exits only on non-current skills.
+	var checkBuf, checkErr bytes.Buffer
+	_ = cmdSkill(&checkBuf, &checkErr, []string{"check"})
+	if !strings.Contains(checkBuf.String(), "tracked file(s) under generated skill target") {
+		t.Fatalf("spec skill check did not warn about tracked install:\n%s", checkBuf.String())
+	}
+}

@@ -239,6 +239,11 @@ and implement specs. A local web UI provides browsing and editing.
   `specs/`), "changed since checkpoint" is one cached range diff per
   checkpoint, and commits that touch neither a spec nor covered code are
   never selected. Output and staleness semantics are unchanged.
+- REQ-039: `spec skill` surfaces the tracked-generated-install advisory that
+  `spec check`, `spec sync`, and `spec update` already emit, so users learn
+  from the skills view when generated install output under a skill target is
+  committed. The advisory is reused, stays advisory (does not change `spec
+  skill check`'s exit status), and appears only in a spec-managed repo.
 
 ## Architecture
 

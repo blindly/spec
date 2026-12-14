@@ -992,6 +992,9 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 				}
 			}
 		}
+		// Tracked generated installs (FEAT-101): install output under a skill
+		// target should not be committed. Advisory, matching spec check.
+		reportTrackedGeneratedSkills(st.Root, targets, out)
 		if sub == "check" {
 			n, err := reconcileGlobalSkills(out, false, true, "", os.Symlink)
 			if err != nil {
