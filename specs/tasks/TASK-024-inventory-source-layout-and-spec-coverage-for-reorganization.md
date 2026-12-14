@@ -198,6 +198,12 @@ command flow, which depends on `Store`, `Config`, the agent, pre-commit
 checks, version stamping, and review-report cleanup. It belongs with the
 CLI/agent phases rather than a forced move into `internal/git`.
 
+Eleventh slice: began `internal/skills` with the store-independent diff
+engine from `skilldiff.go` — file-set add/remove reporting, unified diff
+rendering, the capped line LCS, and binary detection. Root `skilldiff.go`
+keeps `cmdSkillDiff` composition and thin wrappers. FEAT-033/FEAT-070/
+FEAT-077 now cover `internal/skills/diff.go`.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

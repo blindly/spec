@@ -97,6 +97,8 @@ Proposed phase order (each compiles, tests, and verifies independently):
    orchestration over store/config/agent and moves with those layers.
    Tracked in TASK-024.
 3. `internal/skills` (`skill*.go` + embedded skill dirs).
+   In progress: the skill diff renderer and LCS engine live in
+   `internal/skills/diff.go`; root `skilldiff.go` keeps command composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per

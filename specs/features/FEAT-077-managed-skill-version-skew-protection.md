@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, skilldiff.go, skill_test.go, spec_test.go, commands.go, update.go, update_test.go, facts.go, facts_test.go, help.go, README.md, skillownership.go, skillownership_test.go, skill_legacy_test.go]
+covers: [skill.go, skilldiff.go, skill_test.go, spec_test.go, commands.go, update.go, update_test.go, facts.go, facts_test.go, help.go, README.md, skillownership.go, skillownership_test.go, skill_legacy_test.go, internal/skills/diff.go]
 created: 2026-12-07
 id: FEAT-077
 promoted_from: IDEA-004
