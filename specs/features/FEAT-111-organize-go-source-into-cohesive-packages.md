@@ -49,6 +49,45 @@ Before moving code, inventory package dependencies, shared test helpers, embedde
 
 Split `commands.go` by command family as a distinct phase. Keep each phase small enough to compile and verify independently. The agreed map may combine or adjust candidates where existing dependencies make that more cohesive.
 
+### Pre-move inventory (TASK-024, 2026-12-13 snapshot)
+
+The inventory below grounds the map and phase order. Re-check it at
+execution time; it is a snapshot, not a fixed plan.
+
+- **Shared core types are cycle-critical.** `Config` (`config.go`) and
+  `Store`/`Spec` (`store.go`) are used by nearly every cluster and must sit in
+  a bottom layer with no upward dependencies; `agent` depends on `Config`, and
+  the `main.go` `commands` map touches every command. The 586 exported root
+  funcs and 152 package-level vars mean visibility decisions are the main
+  work, not file moves.
+- **Test coupling breaks a naive split.** `setupRepo` is defined in
+  `spec_test.go` but called by 55 test files; other shared helpers
+  (`writeFile`, `slurp`, `writeGlobalConfig`, `setupWeb`) are similarly
+  cross-file. There is no `TestMain`. Extract these into `internal/testutil`
+  as phase 0, before moving any code.
+- **Four `go:embed` sites pin file placement.** `VERSION` (`skillownership.go`),
+  `skills/...` (`templates.go`), `assets/...` (`web.go`), and test data
+  (`devin_models_test.go`). Moving those files moves their embed trees or
+  requires rewriting the directives; treat skills and web as asset-owning.
+- **`commands.go` dominates coverage risk.** 64 of 114 `covers:`-bearing specs
+  describe code in `commands.go`, and a per-family split fans one path out to
+  many with different mappings per spec. Give the split its own phase(s) with
+  per-spec review. Most-referenced files overall: `help.go` (91), `commands.go`
+  (64), `main.go` (50), `spec_test.go` (40), `completion.go` (37).
+
+Proposed phase order (each compiles, tests, and verifies independently):
+
+0. Scaffold `internal/testutil` and repoint shared test helpers; establish a
+   green, drift-clean baseline.
+1. `internal/spec` core (store, frontmatter, templates + skills embed,
+   placeholders, specdiff, `Config`).
+2. `internal/git` (drift, commit, push, prepush, worktree plumbing).
+3. `internal/skills` (`skill*.go` + embedded skill dirs).
+4. `internal/agent` (agent, apply, review, acceptance, preapply).
+5. `internal/web` (`web.go`, `view.go`, `assets/`).
+6. `internal/cli` split of `commands.go` by command family, one family per
+   sub-phase, migrating the 64 affected specs per family.
+
 ### Package-boundary mechanics
 
 - Prefer `internal/` packages and narrow interfaces; export identifiers only where another package needs them. Do not introduce facades solely for appearance.

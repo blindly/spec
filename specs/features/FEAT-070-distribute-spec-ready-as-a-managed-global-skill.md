@@ -1,11 +1,12 @@
 ---
 covers: [templates.go, skill.go, skilldiff.go, skill_test.go, spec_test.go, preapply.go, preapply_test.go, commands.go, config.go, update.go, help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, .spec/config.yml]
 created: 2026-12-05
+depends_on: [FEAT-052, FEAT-065]
 id: FEAT-070
 status: implemented
 title: Distribute spec-ready as a managed global skill
 type: feature
-depends_on: [FEAT-052, FEAT-065]
+verified: 380ed4c22f08d566cd1fb9e7caf0219d544b5193
 ---
 
 # Distribute spec-ready as a managed global skill

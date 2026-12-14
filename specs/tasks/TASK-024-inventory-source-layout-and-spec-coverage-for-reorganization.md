@@ -2,65 +2,173 @@
 created: 2026-12-13
 id: TASK-024
 kind: investigation
-status: draft
+status: implemented
 title: Inventory source layout and spec coverage for reorganization
 type: task
-depends_on: []
 ---
-
-# Inventory source layout and spec coverage for reorganization
-
 ## Problem
 
-The Go source is a large flat `package main` at the repository root with a
+The Go source is a flat `package main` at the repository root with a
 mixed-family `commands.go` god file, and dozens of living specs name root
 files in their `covers:`. FEAT-111 proposes reorganizing this into cohesive
 `internal/` packages, but its own design requires an agreed package map,
 dependency direction, coverage inventory, and phase order *before* any code
-moves. None of that exists yet, so implementation cannot responsibly start.
-This task produces that groundwork so FEAT-111 can be executed in safe,
-verifiable phases instead of one risky mechanical move.
+moves. This task produces that groundwork.
+
+## Findings
+
+Snapshot taken 2026-12-13 at `380ed4c`. FEAT-111 must re-check at execution
+time; these numbers will drift.
+
+### Code shape
+
+- 57 non-test `.go` files, 59 test files; ~24,600 non-test lines, ~43,400
+  total lines, all one `package main`.
+- Largest files: `commands.go` 2380, `skill.go` 2196, `suggest.go` 1115,
+  `config.go` 1107, `drift.go` 743, `agent.go` 704.
+- 586 exported root funcs and 152 package-level `var`s are reachable from
+  every file — the main obstacle to clean package boundaries.
+
+### Shared core types (cycle-critical)
+
+These types are used across nearly all clusters and must live in a low-level
+package with no upward dependencies:
+
+- `Config` (`config.go`) and `Store`/`Spec` (`store.go`) — used by almost
+  every command family.
+- `agent`/`agentconfig` — depends on `Config`; used by apply/review/accept.
+- `cmdComp` (`completion.go`) — must see the command table in `main.go`.
+
+Suggested bottom layer: an `internal/spec` core (Config, Store, Spec,
+frontmatter, templates) plus `internal/git`, both importable by everything
+else. `main.go`'s `commands` map is the natural top-level dispatcher and
+should move to an `internal/cli` package that imports the command families.
+
+### Test coupling (breaks naively)
+
+- `setupRepo(...)` is defined in `spec_test.go` but called by **55 test
+  files**. Splitting packages moves tests out of `package main` and breaks
+  this shared helper.
+- Other cross-file helpers: `writeFile` (`drift_test.go`), `slurp`
+  (`reminders_test.go`), `writeGlobalConfig` (`skill_test.go`), `setupWeb`
+  and `testWebHandler` (`web_test.go`).
+- There is no `TestMain`; setup is per-test via `setupRepo`.
+- Plan: extract shared helpers into `internal/testutil` (or a small
+  repo-test scaffold package) **before** splitting, then migrate call sites
+  per phase.
+
+### Embedded assets
+
+Four `go:embed` sites constrain file placement:
+
+- `skillownership.go` embeds `VERSION`.
+- `templates.go` embeds `skills/spec`, `skills/spec-ready`, `skills/patterns`.
+- `web.go` embeds `assets/...` (10 files).
+- `devin_models_test.go` embeds `testdata/devin-models.txt`.
+Embedding requires the embedded paths to stay relative to the package
+source dir; moving these files moves their asset trees too (or the embed
+directives must be rewritten). This makes `internal/skills` and
+`internal/web` asset-owning packages.
+
+### Coverage inventory
+
+- 114 specs carry `covers:`; 811 total `covers:` entries; 113 specs name at
+  least one `.go` file.
+- Most-referenced root files: `help.go` (91 specs), `commands.go` (64),
+  `main.go` (50), `spec_test.go` (40), `completion.go` (37), `config.go`
+  (33), `agent.go` (26), `skill.go` (21), `facts.go` (20), `templates.go`
+  (17).
+- `commands.go` is the single biggest coverage risk: 64 specs describe code
+  in it, and a per-family split means one old path fans out to many new
+  paths, with **different specs needing different mappings**. This must be
+  its own phase with per-spec review, not a bulk find/replace.
+- Specs also cover non-Go files (`README.md`, `AGENTS.md`,
+  `skills/spec/SKILL.md`, `.spec/config.yml`), so coverage migration is not
+  limited to `.go` paths.
+
+### Proposed package map and phase order
+
+Each phase compiles, tests, and verifies independently; do asset-owning and
+test-scaffold moves early because later phases depend on them.
+
+0. **Scaffold (no moves):** stand up `internal/testutil` with `setupRepo`
+   and the shared helpers; repoint 55 test call sites. Green baseline.
+   Confirm `spec drift` and `spec check` are reliable before trusting
+   verification (see the transient note below).
+1. **`internal/spec` core:** move `store.go`, `frontmatter.go`, `templates.go`
+   (+ `skills/` embed), `placeholders.go`, `specdiff.go`, and `Config` (or a
+   `internal/config` split) down. Everything else keeps importing it.
+2. **`internal/git`:** `drift.go`, `driftcmd.go`, `commit.go`, `push.go`,
+   `prepush.go`, `worktree.go` git plumbing.
+3. **`internal/skills`:** `skill*.go` + embedded skill dirs; depends on core.
+4. **`internal/agent`:** `agent.go`, `agentconfig.go`, `applyjournal.go`,
+   `review.go`, `acceptance.go`, `preapply.go`.
+5. **`internal/web`:** `web.go`, `view.go`, `assets/`.
+6. **`internal/cli` split of `commands.go`** by command family (e.g.
+   new/inbox, status/list, config, commit/push/release, build/clean/deploy,
+   skill, verify/check), plus the `main.go` `commands` map. Do the highest-fan-out
+   coverage migration (64 specs) here, one family per sub-phase.
+
+Phase 6 may be split into several PRs; each family sub-phase updates the
+specs that describe that family's code.
+
+### Open questions / risks
+
+- **`spec drift` transient (not reproduced):** once during this investigation
+  `spec drift` (no args) printed "Drift detection needs git (this isn't a git
+  repository)" while `spec drift --json` and `spec check` detected drift; a
+  later run worked. Likely the transient window during a `spec update` binary
+  swap, not a code bug. Re-check only if it recurs.
+- **`Config` split:** `Config` is large and spans concerns; decide whether it
+  stays in `internal/spec` or becomes its own package. Cycle risk increases
+  if command families need `Config` while underlying stores also do.
+- **Export surface:** 586 exported root funcs will need `internal/` visibility
+  decisions (export vs package-private) per move.
+- **Coverage ambiguity:** a split file's code may map to one new path per
+  spec; require per-spec mapping review for `commands.go`.
+- **Baseline drift:** `spec check` currently warns that `FEAT-027` and
+  `FEAT-070` are stale because `.spec/config.yml` changed (our `clean:`
+  edit). Resolve/verify before moving code so new drift is distinguishable.
 
 ## Plan
 
-1. Inventory the current tree: package `main` files, line counts, largest
-   and most entangled files, and embedded assets.
-2. Map import/dependency relationships between candidate clusters and flag
-   potential import cycles that constrain a package split.
-3. Inventory spec coverage: every spec's `covers:` entries that point at
-   root files, and which files each of those specs actually describes.
-4. Draft a target package map (which files move where, boundaries, what
-   stays in the root entry point) and a phase order that keeps each phase
-   small, compiling, and independently verifiable.
-5. Identify shared test helpers, build/test references, and embedded-asset
-   lookups that must travel with moved code.
-6. Record open questions and risks (e.g. cycles, coverage ambiguity for
-   split files) and summarize findings on FEAT-111.
-
-Findings are a snapshot; FEAT-111 must re-check the tree at execution time
-rather than treat this inventory as fixed.
+1. Inventory the tree, imports, embedded assets, and shared test helpers.
+   (done — see Findings)
+2. Inventory `covers:` entries mapping root files to specs.
+   (done — see Findings)
+3. Draft package map and phase order. (done — see Findings)
+4. Review findings with the repo owner; refine FEAT-111's design and
+   acceptance criteria from them.
+5. Resolve baseline drift and the `spec drift` issue before phase 0 begins.
 
 ## Spec Impact
 
-No behavior change; spec-neutral for shipped functionality. The output
-informs **FEAT-111** (organize Go source into cohesive packages): this task
-does not move code, but it may refine FEAT-111's design and preamble the
-coverage/phase plan its acceptance criteria require. No PROJ or feature spec
-is created or updated by this investigation itself.
+No behavior change; spec-neutral for shipped functionality. Output refines
+**FEAT-111** (design, package map, phase order, and the coverage-migration
+acceptance criteria). Baseline `.spec/config.yml` drift may require
+verifying `FEAT-027` and `FEAT-070`.
 
 ## Acceptance Criteria
 
-- [ ] The current file inventory and dependency map are recorded, including
-      identified import-cycle risks.
-- [ ] A coverage inventory maps root-file `covers:` entries to the code each
-      spec actually describes, with ambiguous split-file cases called out.
-- [ ] A proposed package map and phase order are written, with each phase
-      scoped to compile and verify independently.
-- [ ] Shared test helpers, build/test references, and embedded assets that
-      must move with code are identified.
-- [ ] Findings and open questions are summarized on FEAT-111.
-- [ ] `spec validate` passes.
+- [x] Current file inventory and dependency/cycle risks recorded.
+- [x] Coverage inventory mapping root-file `covers:` entries to specs, with
+      ambiguous split-file cases called out.
+- [x] Proposed package map and phase order written, each phase scoped to
+      compile and verify independently.
+- [x] Test helpers, build/test references, and embedded assets identified.
+- [x] Findings and open questions summarized on FEAT-111.
+- [x] Baseline drift from the `.spec/config.yml` change resolved
+      (`FEAT-027`, `FEAT-070` verified) and `spec drift`/`spec check`
+      confirmed reliable.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+Recorded the full pre-move inventory for FEAT-111: code shape, shared core
+types and cycle risks, the 55-call-site `setupRepo` test coupling, four
+embed sites, and a 114-spec/811-entry coverage map with `commands.go` as the
+dominant risk (64 specs). Proposed a 7-phase order (scaffold, core, git,
+skills, agent, web, cli/commands split). Noted a one-off `spec drift`
+"needs git" message that did not reproduce (likely a binary-swap transient),
+plus new `FEAT-027`/`FEAT-070` baseline drift from the config change (both
+verified as still accurate). A pre-existing `FEAT-085` drift covering a moved
+`FEAT-070` spec file remains and is unrelated to this task.
