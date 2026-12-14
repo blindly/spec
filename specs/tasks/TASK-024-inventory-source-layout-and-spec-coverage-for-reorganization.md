@@ -150,6 +150,13 @@ helpers `SetHome`, `WriteFile`, and `Slurp`; root `setHome`/`writeFile`/
 into importable helpers is a later slice; until then `setupRepo` stays in
 `package main`.
 
+Fifth slice: moved `setupRepo`'s reusable scaffolding into
+`testutil.SetupRepoDir` (temp dir canonicalization, HOME/XDG, chdir). The
+root `setupRepo` now calls it then runs `cmdInit`; `cmdInit` stays in root
+because it seeds the managed skill library several tests read (e.g.
+`TestAdviseGlobalCheckIsAdvisory`). The `Config` cluster is carved out as
+TASK-025 (extract `internal/config`) because it cannot move piecemeal.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

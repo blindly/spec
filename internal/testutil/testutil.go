@@ -39,3 +39,23 @@ func Slurp(path string) string {
 	data, _ := os.ReadFile(path)
 	return string(data)
 }
+
+// SetupRepoDir creates a temp dir canonicalized for path comparisons, points
+// HOME/XDG at it, chdirs into it, and returns the root. It deliberately does
+// no spec initialization: callers in package main run cmdInit afterward,
+// which seeds the managed skill library that some tests depend on.
+func SetupRepoDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetHome(t, filepath.Join(dir, "home"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
+	old, _ := os.Getwd()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chdir(old) })
+	return dir
+}

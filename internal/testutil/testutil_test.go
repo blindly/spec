@@ -25,3 +25,13 @@ func TestSetHome(t *testing.T) {
 		t.Fatalf("HOME=%q USERPROFILE=%q", os.Getenv("HOME"), os.Getenv("USERPROFILE"))
 	}
 }
+
+func TestSetupRepoDir(t *testing.T) {
+	dir := SetupRepoDir(t)
+	if wd, _ := os.Getwd(); wd != dir {
+		t.Fatalf("cwd=%q want %q", wd, dir)
+	}
+	if os.Getenv("XDG_CONFIG_HOME") != filepath.Join(dir, ".xdg") {
+		t.Fatalf("XDG_CONFIG_HOME not set")
+	}
+}

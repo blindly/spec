@@ -207,19 +207,9 @@ func TestWriteFileAtomic(t *testing.T) {
 
 func setupRepo(t *testing.T) Store {
 	t.Helper()
-	// canonicalize: macOS tempdirs live under a symlinked /var — git and
-	// getwd report resolved paths, so tests comparing them must too
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	setHome(t, filepath.Join(dir, "home"))
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".xdg"))
-	old, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chdir(old) })
+	// Testutil owns the temp/env/chdir scaffolding; cmdInit stays here because
+	// it seeds the managed skill library that many tests rely on.
+	dir := testutil.SetupRepoDir(t)
 	if err := cmdInit(io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
