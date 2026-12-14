@@ -221,7 +221,7 @@ func cmdNewWithKind(out, errOut io.Writer, specType, title, kind string) error {
 	if err != nil {
 		return err
 	}
-	body, _, err := st.specTemplate(specType, title)
+	body, _, err := specTemplate(st.Root, specType, title)
 	if err != nil {
 		return err
 	}
@@ -1396,7 +1396,7 @@ func cmdValidate(out, errOut io.Writer) error {
 			if !strings.HasPrefix(s.ID(), prefix+"-") {
 				fail("%s (%s): type %s doesn't match id prefix (want %s-xxx)", rel, s.ID(), s.Type(), prefix)
 			}
-			if top := st.typeDirOf(s); top != typeDir(s.Type()) {
+			if top := st.TypeDirOf(s); top != typeDir(s.Type()) {
 				fail("%s (%s): type %s doesn't match directory %s (want specs/%s or specs/%s/%s)",
 					rel, s.ID(), s.Type(), top, typeDir(s.Type()), archiveDirName, typeDir(s.Type()))
 			}
@@ -2208,7 +2208,7 @@ func cmdDraftFeature(out, errOut io.Writer, title string) error {
 	if err != nil {
 		return err
 	}
-	template, custom, err := st.specTemplate("feature", title)
+	template, custom, err := specTemplate(st.Root, "feature", title)
 	if err != nil {
 		return err
 	}

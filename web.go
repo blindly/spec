@@ -589,7 +589,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 				render(w, "error", `<p>Invalid type or empty title. Ideas are added from the <a href="/">inbox</a>.</p>`)
 				return
 			}
-			body, _, err := st.specTemplate(specType, title)
+			body, _, err := specTemplate(st.Root, specType, title)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

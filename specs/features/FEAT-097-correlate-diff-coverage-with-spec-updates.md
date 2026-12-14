@@ -6,7 +6,7 @@ id: FEAT-097
 status: implemented
 title: correlate diff coverage with spec updates
 type: feature
-verified: 016979c8e0f9b65a94e7a6efe682156cff7ed959
+verified: fe9eb42eee388c527f5f8c07b04b46ac73107377
 ---
 
 # correlate diff coverage with spec updates

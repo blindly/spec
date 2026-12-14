@@ -1,12 +1,12 @@
 ---
-covers: [agent.go, apply_test.go, archive.go, commands.go, completion.go, config.go, drift.go, help.go, inbox.go, main.go, store.go, system.go, task_test.go, templates.go, web.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go]
+covers: [agent.go, apply_test.go, archive.go, commands.go, completion.go, config.go, drift.go, help.go, inbox.go, main.go, store.go, system.go, task_test.go, templates.go, web.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go, internal/spec/store.go]
 created: 2026-12-02
 depends_on: ADR-005
 id: FEAT-055
 status: implemented
 title: Executable task work items
 type: feature
-verified: 2fbc7e9b8a66bb33aa95981012041ed3109aeaeb
+verified: fe9eb42eee388c527f5f8c07b04b46ac73107377
 ---
 
 # Executable task work items

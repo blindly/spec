@@ -132,6 +132,16 @@ spec.Spec` alias plus `slugify`/`initialStatus`/`markdownFence`/
 mechanical `.isCompletedTask()` → `.IsCompletedTask()` rename. `Store` and
 `Config` remain in root pending their own slice.
 
+Third slice: `Store` (type + `Specs`/`Get`/`Create`/`Archive`/`Unarchive`/
+`ReadSpecs`/`NextID`/`TypeDirOf`/`SpecPath`, plus `WriteFileAtomic`,
+`ReplaceFile`, `CopyMeta`, `TypeDir`, `Prefixes`) moved to
+`internal/spec/store.go`. Root keeps a `type Store = spec.Store` alias and
+`writeFileAtomic`/`replaceFile`/`copyMeta`/`typeDir` shims. The one cycle
+risk — `Create` calling `substituteFacts` (which reads secrets/global
+config) — is broken with a `spec.SubstituteFacts` hook installed from a
+root `init()`. `Store.specTemplate` in `templates.go` became a free function
+`specTemplate(root, …)`. `Config` is the only core type still in root.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

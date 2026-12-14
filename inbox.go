@@ -131,7 +131,7 @@ func promoteIdea(st Store, id, typ string, force bool) (Spec, error) {
 	if !specTypes[typ] {
 		return Spec{}, fmt.Errorf("can't promote to %q (want project|feature|task|adr)", typ)
 	}
-	body, custom, err := st.specTemplate(typ, s.Title())
+	body, custom, err := specTemplate(st.Root, typ, s.Title())
 	if err != nil {
 		return Spec{}, err
 	}
@@ -579,7 +579,7 @@ func demoteSpec(st Store, id string) (Spec, error) {
 		}
 	}
 
-	ideaID := st.nextID("idea")
+	ideaID := st.NextID("idea")
 	if from := metaGet(s.Meta, "promoted_from", ""); strings.HasPrefix(from, "IDEA-") && st.Get(from) == nil {
 		ideaID = from
 	}
@@ -598,7 +598,7 @@ func demoteSpec(st Store, id string) (Spec, error) {
 	if notes := specNotes(s.Body); notes != "" {
 		body = fillFirstSection(body, notes, true)
 	}
-	dir := filepath.Join(st.specPath(), typeDir("idea"))
+	dir := filepath.Join(st.SpecPath(), typeDir("idea"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Spec{}, err
 	}

@@ -151,7 +151,7 @@ func buildDiffReport(st Store, sel diffSelection, changes selectedGitDiff) (diff
 			if !loaded {
 				// Coverage uses current repository metadata, even for index/range diffs.
 				var err error
-				specs, err = st.readSpecs(true)
+				specs, err = st.ReadSpecs(true)
 				if err != nil {
 					return r, fmt.Errorf("read spec coverage: %w", err)
 				}

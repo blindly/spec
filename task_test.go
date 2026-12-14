@@ -58,10 +58,10 @@ func TestTaskCreationValidationAndTrace(t *testing.T) {
 	bad := copyMeta(s.Meta)
 	bad["id"] = []string{"FEAT-999"}
 	bad["status"] = []string{"bogus"}
-	if err := os.Rename(s.Path, filepath.Join(st.specPath(), "project", filepath.Base(s.Path))); err != nil {
+	if err := os.Rename(s.Path, filepath.Join(st.SpecPath(), "project", filepath.Base(s.Path))); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(st.specPath(), "project", filepath.Base(s.Path))
+	path := filepath.Join(st.SpecPath(), "project", filepath.Base(s.Path))
 	if err := writeFileAtomic(path, []byte(dumpFrontmatter(bad, strings.Replace(s.Body, "## Spec Impact", "## Impact", 1))), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestTaskQueuesAndArchive(t *testing.T) {
 	if err := cmdArchive(io.Discard, []string{done.ID(), rejected.ID()}); err != nil {
 		t.Fatal(err)
 	}
-	if archived := st.Get(done.ID()); !archived.Archived || st.typeDirOf(*archived) != "tasks" {
+	if archived := st.Get(done.ID()); !archived.Archived || st.TypeDirOf(*archived) != "tasks" {
 		t.Fatalf("task archive path = %s", archived.Path)
 	}
 	out.Reset()

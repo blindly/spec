@@ -116,12 +116,12 @@ func templateFor(specType, title string) string {
 }
 
 // specTemplate returns the rendered body and whether it came from the repository.
-func (st Store) specTemplate(specType, title string) (string, bool, error) {
+func specTemplate(root, specType, title string) (string, bool, error) {
 	if !specTypes[specType] {
 		return templateFor(specType, title), false, nil
 	}
 
-	path := filepath.Join(st.Root, ".spec", "templates", specType+".md")
+	path := filepath.Join(root, ".spec", "templates", specType+".md")
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return templateFor(specType, title), false, nil
