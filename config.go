@@ -6,20 +6,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	config "github.com/blindly/spec/internal/config"
 )
 
-type configIssue struct {
-	path string
-	line int
-	msg  string
-}
-
-func (e configIssue) Error() string {
-	if e.line > 0 {
-		return fmt.Sprintf("%s:%d: %s", e.path, e.line, e.msg)
-	}
-	return fmt.Sprintf("%s: %s", e.path, e.msg)
-}
+type configIssue = config.ConfigIssue
 
 type configParseResult struct {
 	raw       map[string]string
@@ -174,7 +165,7 @@ var structuredAgentFields = map[string]bool{
 }
 
 func configParseIssue(path string, line int, format string, args ...any) configIssue {
-	return configIssue{path: path, line: line, msg: fmt.Sprintf(format, args...)}
+	return configIssue{Path: path, Line: line, Msg: fmt.Sprintf(format, args...)}
 }
 
 // parseConfigDocument parses the flat line format and the structured
@@ -617,7 +608,7 @@ func loadConfig(root string) Config {
 		if _, ok := repoRaw["drift_review"]; ok {
 			path = repoConfigPath(root)
 		}
-		cfg.configIssues = append(cfg.configIssues, configIssue{path: path, msg: "invalid drift_review: want ask, auto, or none"})
+		cfg.configIssues = append(cfg.configIssues, configIssue{Path: path, Msg: "invalid drift_review: want ask, auto, or none"})
 	}
 	if cfg.AcceptanceReview == "" {
 		cfg.AcceptanceReview = "ask"
@@ -627,7 +618,7 @@ func loadConfig(root string) Config {
 		if _, ok := repoRaw["acceptance_review"]; ok {
 			path = repoConfigPath(root)
 		}
-		cfg.configIssues = append(cfg.configIssues, configIssue{path: path, msg: "invalid acceptance_review: want ask, auto, or off"})
+		cfg.configIssues = append(cfg.configIssues, configIssue{Path: path, Msg: "invalid acceptance_review: want ask, auto, or off"})
 	}
 	cfg.Skills = unionStrings(parseList(globalRaw["skills"]), parseList(repoRaw["skills"]))
 	cfg.LintIgnore = unionStrings(parseList(globalRaw["lint_ignore"]), parseList(repoRaw["lint_ignore"]))

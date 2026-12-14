@@ -80,7 +80,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
 0. Scaffold `internal/testutil` and repoint shared test helpers; establish a
    green, drift-clean baseline.
 1. `internal/spec` core (store, frontmatter, templates + skills embed,
-   placeholders, specdiff, `Config`).
+   placeholders, specdiff).
+1b. `internal/config` (the `Config` model, loader, agent settings, and
+   verify-check parsing/globbing). It sits below the command layer and above
+   `internal/spec`; do this as its own phase because Go methods cannot live on
+   an aliased type, so `Config` must move as a unit (tracked as TASK-025).
 2. `internal/git` (drift, commit, push, prepush, worktree plumbing).
 3. `internal/skills` (`skill*.go` + embedded skill dirs).
 4. `internal/agent` (agent, apply, review, acceptance, preapply).

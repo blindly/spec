@@ -400,7 +400,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 	problems := 0
 	checkCfg := loadConfig(st.Root)
 	for _, issue := range checkCfg.configIssues {
-		if scope == checkGlobal && issue.path != globalConfigPath() {
+		if scope == checkGlobal && issue.Path != globalConfigPath() {
 			continue
 		}
 		fmt.Fprintf(out, "FAIL  %s\n", issue.Error())

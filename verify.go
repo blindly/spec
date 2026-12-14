@@ -5,19 +5,14 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	config "github.com/blindly/spec/internal/config"
 )
 
-type verifyCheck struct {
-	command string
-	paths   []string // validated repository-relative globs; nil means unmapped
-}
+type verifyCheck = config.VerifyCheck
 
 func verifyCommands(checks []verifyCheck) []string {
-	commands := make([]string, 0, len(checks))
-	for _, check := range checks {
-		commands = append(commands, check.command)
-	}
-	return commands
+	return config.VerifyCommands(checks)
 }
 
 func cmdVerify(args []string, out, errOut io.Writer) error {
@@ -89,10 +84,10 @@ func cmdVerify(args []string, out, errOut io.Writer) error {
 	var selected []string
 	for i, check := range cfg.Verify {
 		if mask == nil || mask[i] {
-			fmt.Fprintf(out, "Selected: %s\n", check.command)
-			selected = append(selected, check.command)
+			fmt.Fprintf(out, "Selected: %s\n", check.Command)
+			selected = append(selected, check.Command)
 		} else {
-			fmt.Fprintf(out, "Skipped:  %s\n", check.command)
+			fmt.Fprintf(out, "Skipped:  %s\n", check.Command)
 		}
 	}
 	if !targeted || fallback != "" {
@@ -167,111 +162,9 @@ func verifyChangedPaths(root string) ([]string, error) {
 }
 
 func selectVerifyChecks(checks []verifyCheck, inputs []string, byCoverage bool) (selected []bool, mappedMatch bool) {
-	patterns := make([][]string, 0, len(inputs))
-	uncertain := false
-	for _, input := range inputs {
-		if byCoverage {
-			if strings.HasSuffix(input, "/") { // existing covers: directory prefix
-				input += "**"
-			}
-			if validateVerifyPattern(input) != nil {
-				// covers: also accepts forms outside our glob subset, e.g.
-				// character classes. We cannot rule out an overlap.
-				uncertain = true
-				break
-			}
-		}
-		patterns = append(patterns, strings.Split(input, "/"))
-	}
-	selected = make([]bool, len(checks))
-	for i, check := range checks {
-		if len(check.paths) == 0 {
-			selected[i] = true
-			continue
-		}
-		selected[i] = uncertain
-		for _, path := range check.paths {
-			if selected[i] {
-				break
-			}
-			glob := strings.Split(path, "/")
-			for _, pat := range patterns {
-				if verifyGlobsOverlap(glob, pat, !byCoverage) {
-					selected[i] = true
-					break
-				}
-			}
-		}
-		mappedMatch = mappedMatch || selected[i]
-	}
-	return selected, mappedMatch
+	return config.SelectVerifyChecks(checks, inputs, byCoverage)
 }
 
-func validateVerifyPattern(pattern string) error {
-	if strings.TrimSpace(pattern) == "" || strings.HasPrefix(pattern, "/") || strings.ContainsAny(pattern, "\\\x00") ||
-		len(pattern) >= 2 && pattern[1] == ':' && (pattern[0]|32) >= 'a' && (pattern[0]|32) <= 'z' {
-		return fmt.Errorf("want a nonempty repository-relative, slash-separated pattern")
-	}
-	for _, component := range strings.Split(pattern, "/") {
-		switch component {
-		case "", ".", "..":
-			return fmt.Errorf("empty, '.' and '..' path components are not allowed")
-		case "**":
-		default:
-			if strings.Contains(component, "**") || strings.ContainsAny(component, "[]") {
-				return fmt.Errorf("use only '*', '?' and a full '**' component as wildcards")
-			}
-		}
-	}
-	return nil
-}
-
-// Search pairs of positions in the glob automata. At a **, skip it or
-// consume one component of the other pattern. If both have **, consuming
-// from both makes no progress, so only the skips are needed.
 func verifyGlobsOverlap(a, b []string, literalB bool) bool {
-	return verifyGlobSearch(len(a), len(b), func(i, j int) (starA, starB, compatible bool) {
-		starA = i < len(a) && a[i] == "**"
-		starB = j < len(b) && !literalB && b[j] == "**"
-		compatible = i < len(a) && j < len(b) && (starA || starB || verifyComponentsOverlap(a[i], b[j], literalB))
-		return
-	})
-}
-
-func verifyComponentsOverlap(a, b string, literalB bool) bool {
-	if !strings.ContainsAny(a, "*?") && (literalB || !strings.ContainsAny(b, "*?")) {
-		return a == b
-	}
-	x, y := []rune(a), []rune(b)
-	return verifyGlobSearch(len(x), len(y), func(i, j int) (starA, starB, compatible bool) {
-		starA = i < len(x) && x[i] == '*'
-		starB = j < len(y) && !literalB && y[j] == '*'
-		compatible = i < len(x) && j < len(y) && (starA || starB || x[i] == '?' || !literalB && y[j] == '?' || x[i] == y[j])
-		return
-	})
-}
-
-// A star is both an epsilon edge and a consuming self-loop. Other
-// tokens consume and advance; compatible reports whether two tokens
-// can consume the same symbol (a path component or a character).
-func verifyGlobSearch(aLen, bLen int, tokens func(i, j int) (starA, starB, compatible bool)) bool {
-	seen := map[[2]int]bool{}
-	var visit func(int, int) bool
-	visit = func(i, j int) bool {
-		if i == aLen && j == bLen {
-			return true
-		}
-		key := [2]int{i, j}
-		if seen[key] {
-			return false
-		}
-		seen[key] = true
-		if starA, starB, compatible := tokens(i, j); starA || starB {
-			return starA && visit(i+1, j) || starB && visit(i, j+1) ||
-				compatible && starA != starB && (starA && visit(i, j+1) || starB && visit(i+1, j))
-		} else {
-			return compatible && visit(i+1, j+1)
-		}
-	}
-	return visit(0, 0)
+	return config.GlobsOverlap(a, b, literalB)
 }

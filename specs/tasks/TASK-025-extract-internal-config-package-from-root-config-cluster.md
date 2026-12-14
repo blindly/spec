@@ -2,7 +2,7 @@
 created: 2026-12-13
 id: TASK-025
 kind: refactor
-status: draft
+status: proposed
 title: Extract internal/config package from root Config cluster
 type: task
 depends_on: [FEAT-111]
@@ -60,4 +60,23 @@ FEAT-111's phase list to record `internal/config` as its own phase.
 
 ## Outcome
 
-TODO: record what changed when the task is done.
+In progress, executed in slices. **Slice 1 (verify subsystem) is done:**
+
+- Added `internal/config/verify.go` containing the verify-check model
+  (`VerifyCheck`, `ConfigIssue`), the verify-list parser
+  (`ReadVerifyConfig` and its helpers), formatting (`FormatVerifyChecks`),
+  selection (`SelectVerifyChecks`, `VerifyCommands`), and glob matching
+  (`GlobsOverlap`).
+- Root `verify.go`, `verifyconfig.go`, and `config.go` now alias
+  `verifyCheck`/`configIssue` to the package types and delegate; the duplicate
+  implementations were removed. `readVerifyConfig`/`formatVerifyConfig` remain
+  as thin wrappers for existing call sites.
+- Root `splitArgs`/`unquote` are still local; the package carries its own
+  copies (acceptable short-term, revisit when the agent config cluster moves).
+- Added `internal/config/verify_test.go` covering parsing, formatting
+  round-trip, glob overlap, and selection.
+- FEAT-098 coverage extended to `internal/config/verify.go` and its test.
+
+Remaining slices: move the `Config` struct, `loadConfig`/parsing,
+status/editor helpers, and the agent-settings cluster; export the fields root
+reads (`AgentFiles`, `ConfigIssues`, `VerifyErr`); migrate the ~60 call sites.
