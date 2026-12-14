@@ -1,5 +1,5 @@
 ---
-covers: [persona.go, role.go, config.go, agent.go, commands.go, main.go, help.go, role_test.go, persona_test.go, internal/config/config.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, persona.go, role.go, config.go, agent.go, commands.go, main.go, help.go, role_test.go, persona_test.go, internal/config/config.go, internal/agent/output.go]
 created: 2026-11-02
 id: FEAT-020
 status: implemented

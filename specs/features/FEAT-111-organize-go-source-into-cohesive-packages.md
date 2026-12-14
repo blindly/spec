@@ -127,8 +127,12 @@ Proposed phase order (each compiles, tests, and verifies independently):
    construction live in `internal/agent/run.go`, with the repo's secret
    loader injected via a hook. The adapter model-catalog table, verified
    read-only catalog discovery (bounded subprocess), and per-adapter output
-   parsing live in `internal/agent/catalog.go`. Root keeps thin wrappers and
-   the rest of the agent/apply/review command flow.
+   parsing live in `internal/agent/catalog.go`. Repository-context assembly
+   (spec listing, facts, secret keys, README excerpt, project requirements,
+   due reminders, dev role) and the draft/bootstrap/apply/refine prompt
+   templates live in `internal/agent/prompt.go`, with facts, reminders, and
+   role supplied through package hooks. Root keeps thin wrappers and the
+   rest of the agent/apply/review command flow.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.

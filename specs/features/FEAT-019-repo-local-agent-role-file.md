@@ -1,5 +1,5 @@
 ---
-covers: [role.go, agent.go, main.go, help.go, commands.go, driftcmd.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, role.go, agent.go, main.go, help.go, commands.go, driftcmd.go, internal/agent/output.go]
 created: 2026-11-02
 id: FEAT-019
 status: implemented

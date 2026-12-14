@@ -1,5 +1,5 @@
 ---
-covers: [factdiscover.go, factdiscover_test.go, facts.go, help.go, main.go]
+covers: [internal/agent/prompt.go, factdiscover.go, factdiscover_test.go, facts.go, help.go, main.go]
 created: 2026-11-02
 id: FEAT-015
 status: implemented

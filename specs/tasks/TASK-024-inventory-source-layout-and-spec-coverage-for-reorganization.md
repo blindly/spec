@@ -280,6 +280,18 @@ wrappers (`adapterModelCatalogs`, `discoverAdapterModels`,
 `parseAdapterModels`). FEAT-071, FEAT-075, FEAT-079, FEAT-081, FEAT-091,
 and FEAT-092 cover the destination file.
 
+Twenty-fourth slice: moved agent prompt building from `agent.go` to
+`internal/agent/prompt.go` — repository-context assembly (spec listing,
+public facts, secret-fact keys, README excerpt, project requirements, due
+reminders, development role) and the draft/bootstrap/apply/task-apply/
+idea-refine/refine prompt templates. Facts, secret-fact names, due
+reminders, and role resolution are injected through package hooks
+(`PublicFacts`, `SecretFactNames`, `DueReminders`, `Role`), mirroring
+`SecretLoader`, so the package never imports root fact/reminder/role code.
+Root `agent.go` keeps thin wrappers and const aliases. FEAT-009, FEAT-010,
+FEAT-015, FEAT-017, FEAT-019, FEAT-020, FEAT-023, FEAT-027, and FEAT-078
+cover the destination file.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

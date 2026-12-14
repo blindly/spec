@@ -1,10 +1,8 @@
 package main
 
 import (
-	"fmt"
 	agentpkg "github.com/blindly/spec/internal/agent"
 	"io"
-	"strings"
 )
 
 type agent = agentpkg.Agent
@@ -39,6 +37,33 @@ func agentEnvironment(root string, grants []string) ([]string, error) {
 func init() {
 	agentpkg.SecretLoader = func(root string) map[string]string {
 		return factsMap(loadSecretFacts(root))
+	}
+	agentpkg.PublicFacts = func(root string) []agentpkg.Fact {
+		facts := loadFacts(root)
+		out := make([]agentpkg.Fact, len(facts))
+		for i, f := range facts {
+			out[i] = agentpkg.Fact{Key: f.Key, Value: f.Value}
+		}
+		return out
+	}
+	agentpkg.SecretFactNames = func(root string) []string {
+		var keys []string
+		for _, f := range loadSecretFacts(root) {
+			keys = append(keys, f.Key)
+		}
+		return keys
+	}
+	agentpkg.DueReminders = func(root string) []agentpkg.Reminder {
+		due := dueReminders(root)
+		out := make([]agentpkg.Reminder, len(due))
+		for i, r := range due {
+			out[i] = agentpkg.Reminder{ID: r.ID, Title: r.Title, Spec: r.Spec}
+		}
+		return out
+	}
+	agentpkg.Role = func(st Store) string {
+		role, _ := roleFor(st, loadConfig(st.Root))
+		return role
 	}
 }
 
@@ -91,191 +116,19 @@ func findDoc(root string, names ...string) (string, string) {
 // maxEntries objects are listed (<=0 means all); the rest collapse into a
 // count so huge repos can't build an unbounded prompt.
 func repoContext(st Store, maxEntries int) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Repository root: %s\n\nExisting spec-managed objects (implemented project/feature specs describe the current system; tasks are work items):\n", st.Root)
-	specs := st.Specs()
-	more := 0
-	if maxEntries > 0 && len(specs) > maxEntries {
-		more = len(specs) - maxEntries
-		specs = specs[:maxEntries]
-	}
-	for _, s := range specs {
-		note := ""
-		if s.Archived {
-			note = ", archived — history, may be outdated"
-		}
-		fmt.Fprintf(&b, "- %s (%s, %s%s): %s\n", s.ID(), s.Type(), s.Status(), note, s.Title())
-	}
-	if more > 0 {
-		fmt.Fprintf(&b, "- … and %d more objects\n", more)
-	}
-	if facts := loadFacts(st.Root); len(facts) > 0 {
-		b.WriteString("\nProject facts (definite values — use these, do not invent):\n")
-		for _, f := range facts {
-			fmt.Fprintf(&b, "- %s: %s\n", f.Key, f.Value)
-		}
-	}
-	if secrets := loadSecretFacts(st.Root); len(secrets) > 0 {
-		b.WriteString("\nSecret facts (values withheld — fetch with `spec fact get <key>` when needed):\n")
-		seen := map[string]bool{}
-		for _, f := range secrets {
-			if !seen[f.Key] {
-				fmt.Fprintf(&b, "- %s\n", f.Key)
-				seen[f.Key] = true
-			}
-		}
-	}
-	if r := readmeExcerpt(st.Root, 2048); r != "" {
-		b.WriteString("\nREADME excerpt:\n")
-		b.WriteString(r)
-		b.WriteString("\n")
-	}
-	b.WriteString("\nProject requirements:\n")
-	for _, s := range st.Specs() {
-		if s.Type() != "project" {
-			continue
-		}
-		for _, line := range strings.Split(s.Body, "\n") {
-			if reqPattern.FindString(line) != "" {
-				fmt.Fprintf(&b, "- %s\n", strings.TrimSpace(line))
-			}
-		}
-	}
-	if due := dueReminders(st.Root); len(due) > 0 {
-		b.WriteString("\nRecurring tasks due:\n")
-		for _, r := range due {
-			fmt.Fprintf(&b, "- %s (%s", r.Title, r.ID)
-			if r.Spec != "" {
-				fmt.Fprintf(&b, ", see %s", r.Spec)
-			}
-			b.WriteString(")\n")
-		}
-	}
-	if role, _ := roleFor(st, loadConfig(st.Root)); role != "" {
-		b.WriteString("\nDevelopment role (follow this persona and these conventions):\n")
-		b.WriteString(role)
-		b.WriteByte('\n')
-	}
-	return b.String()
+	return agentpkg.RepoContext(st, maxEntries)
 }
 
-const draftPromptFmt = `You are writing a feature specification for a spec-managed repository.
-
-Write a feature spec titled %q using EXACTLY this structure (markdown body only, no frontmatter):
-
-%s
-
-Rules:
-- Fill in every section with concrete content; no TODO placeholders.
-- In "Requirements" reference only REQ-xxx ids listed below under "Addresses:".
-- Write Acceptance Criteria as concrete, testable checks — each should be
-  provable by a unit test or a command, not a judgment call.
-- Output ONLY the markdown body.
-
-%s`
-
-const bootstrapPromptFmt = `You are writing a project specification for an existing repository.
-
-Write a project spec titled %q using EXACTLY this structure (markdown body only, no frontmatter):
-
-%s
-
-Rules:
-- Fill every section with content inferred from the repository context below.
-- Define requirements as "- REQ-001: ..." lines under "## Requirements".
-- Output ONLY the markdown body.
-
-Repository context:
-%s`
-
+// applyPrompt builds the prompt used to implement a feature or task spec.
 func applyPrompt(st Store, s Spec, verifyNote string) string {
-	format := applyPromptFmt
-	if s.Type() == "task" {
-		format = taskApplyPromptFmt
-	}
-	return fmt.Sprintf(format, s.ID(), s.Title(), s.Body, verifyNote, repoContext(st, 50))
+	return agentpkg.ApplyPrompt(st, s, verifyNote)
 }
 
-const taskApplyPromptFmt = `You are executing a task in this repository.
-
-Task %s (%s):
-
-%s
-
-Rules:
-- Implement the task's Acceptance Criteria with focused changes and tests where applicable.
-- Treat ## Spec Impact as the binding, reviewed statement of the intended spec impact.
-- For spec-neutral work, avoid creating or updating behavior specs merely to satisfy coverage.
-- If the work changes behavior, create or update the appropriate PROJ/FEAT spec in the same change.
-- Keep existing living specs accurate and leave archived records alone.
-- Set the task's frontmatter status to "implemented" only when the work is complete.
-  Leave the task status unchanged if you cannot complete the work.
-- In your final message, list any living specs you updated and why.%s
-
-%s`
-
-const applyPromptFmt = `You are implementing a feature specification in this repository.
-
-Spec %s (%s):
-
-%s
-
-Rules:
-- Modify the codebase so the spec's Acceptance Criteria are met.
-- Write unit tests covering the Acceptance Criteria — tests are the proof of done.
-- Keep changes focused on this spec; do not rewrite unrelated code.
-- Keep the other specs accurate. Implemented specs are the living
-  documentation of this system: if your change alters behavior that another
-  spec under specs/ describes, update that spec's text in the same change so
-  it matches what the system now does. Do not change other specs' status,
-  id, or type, and leave specs/archive/ alone (it is history). For accepted
-  ADRs, don't edit the original sections: add a dated entry under a
-  "## Corrections" section at the end instead.
-- When you are done, set this spec's frontmatter status to "implemented".
-  spec checks that status to decide whether the work is finished, so leave
-  it unchanged if you could not complete the spec.
-- In your final message, list any other specs you updated and why.%s
-
-%s`
-
-const ideaRefinePromptFmt = `You are refining an untyped idea (id %s, title %q) from a spec inbox.
-
-Current notes:
-
-%s
-
-Rules:
-- Flesh out the notes: clarify the problem, the goal, and open questions. Keep
-  it short and informal — this is not a spec yet, so don't add spec sections.
-- Keep the "# <title>" heading and a "## Notes" section; output ONLY the
-  markdown body, no frontmatter.
-- Then decide which spec type this idea should become:
-  - project: describes a whole system and its requirements (usually one per repo)
-  - feature: behavior to build or change, with outcomes you could check off
-  - task: a bug fix, investigation, refactor, migration, or chore with a plan and spec impact
-  - adr: a decision between alternatives, worth recording why
-- End your output with exactly one final line, after the body:
-  SPEC-TYPE-SUGGESTION: <project|feature|task|adr>: <one-sentence reason>
-
-%s`
-
-const refinePromptFmt = `You are improving an existing %s specification (id %s, title %q).
-
-Current body:
-
-%s
-
-Rules:
-- Improve clarity and completeness; keep every existing "## Section" heading.
-- Do not invent new REQ ids; only reference existing ones.
-- Output the improved markdown body, no frontmatter or commentary; only the
-  machine lines described below may follow the body.
-- For a task, clarify the plan, acceptance criteria, and intended Spec Impact.
-- Keep it a %s object. If the content clearly belongs to a different type
-  (project: whole system + REQ ids; feature: behavior to build with checkable
-  acceptance criteria; task: executable work with explicit spec impact; adr: a decision with rejected alternatives), add one
-  line after the body:
-  SPEC-TYPE-SUGGESTION: <project|feature|task|adr>: <one-sentence reason>
-  Omit that line when the type fits.%s
-
-%s`
+const (
+	draftPromptFmt      = agentpkg.DraftPromptFmt
+	bootstrapPromptFmt  = agentpkg.BootstrapPromptFmt
+	applyPromptFmt      = agentpkg.ApplyPromptFmt
+	taskApplyPromptFmt  = agentpkg.TaskApplyPromptFmt
+	ideaRefinePromptFmt = agentpkg.IdeaRefinePromptFmt
+	refinePromptFmt     = agentpkg.RefinePromptFmt
+)
