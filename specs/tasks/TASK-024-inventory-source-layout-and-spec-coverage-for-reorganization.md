@@ -292,6 +292,17 @@ Root `agent.go` keeps thin wrappers and const aliases. FEAT-009, FEAT-010,
 FEAT-015, FEAT-017, FEAT-019, FEAT-020, FEAT-023, FEAT-027, and FEAT-078
 cover the destination file.
 
+Twenty-fifth slice: moved the apply-run journal from `applyjournal.go` to
+`internal/agent/journal.go` — the durable gitignored JSON entry record,
+prompt hashing, best-effort write, tolerant read (newest-first), recent/
+format helpers, and the ADR-006 JSON projection. Root `applyjournal.go`
+keeps `cmdApplyLog` composition, `recordApplyJournal` (needs `Store`), and
+thin wrappers/aliases. FEAT-104 covers the destination file. The review,
+acceptance, and pre-apply-hook code in `review.go`/`acceptance.go`/
+`preapply.go` stays in root: it composes `Store`/`Config`/git diff/hooks
+like `commit.go`, so it moves with the CLI phase rather than a forced
+package split.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

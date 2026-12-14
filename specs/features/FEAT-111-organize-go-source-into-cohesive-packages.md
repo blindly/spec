@@ -131,8 +131,12 @@ Proposed phase order (each compiles, tests, and verifies independently):
    (spec listing, facts, secret keys, README excerpt, project requirements,
    due reminders, dev role) and the draft/bootstrap/apply/refine prompt
    templates live in `internal/agent/prompt.go`, with facts, reminders, and
-   role supplied through package hooks. Root keeps thin wrappers and the
-   rest of the agent/apply/review command flow.
+   role supplied through package hooks. The apply-run journal (durable
+   gitignored JSON entries, prompt hashing, read/format/projection helpers)
+   lives in `internal/agent/journal.go`. Root keeps thin wrappers and the
+   rest of the agent/apply/review command flow; the review, acceptance, and
+   pre-apply-hook orchestration remain in root and move with the CLI phase
+   because they compose Store/Config/git. See TASK-024.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.

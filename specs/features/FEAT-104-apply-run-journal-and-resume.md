@@ -1,5 +1,5 @@
 ---
-covers: [applyjournal.go, applyjournal_test.go, commands.go, worktree.go, jsonout.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/worktree.go]
+covers: [internal/agent/journal.go, applyjournal.go, applyjournal_test.go, commands.go, worktree.go, jsonout.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/worktree.go]
 created: 2026-12-11
 id: FEAT-104
 promoted_from: IDEA-009
