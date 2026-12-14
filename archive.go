@@ -21,7 +21,7 @@ func archivable(cfg Config, s Spec) bool {
 	if s.IsIdea() {
 		return s.Status() == ideaDiscarded
 	}
-	return s.isCompletedTask() || cfg.isDone(s.Status())
+	return s.IsCompletedTask() || cfg.isDone(s.Status())
 }
 
 // archiveArgs splits ids from a --force flag.

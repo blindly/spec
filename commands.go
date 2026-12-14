@@ -1741,7 +1741,7 @@ func writeOperationalRoadmap(st Store, cfg Config) string {
 func writeInventoryRoadmap(st Store, cfg Config) string {
 	groups := map[string][]Spec{}
 	for _, s := range st.Specs() {
-		if s.IsIdea() || s.Archived || s.isCompletedTask() {
+		if s.IsIdea() || s.Archived || s.IsCompletedTask() {
 			continue
 		}
 		groups[s.Status()] = append(groups[s.Status()], s)

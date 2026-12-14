@@ -124,6 +124,14 @@ only then extract `internal/testutil`. The first landed slice is the true
 leaf: `frontmatter.go` moved to `internal/spec/frontmatter.go` with thin
 delegating wrappers left in root.
 
+Second slice: `Spec` (type + `ID`/`Title`/`Type`/`Status`/`IsIdea`/`Field`/
+`Sections`/`IsCompletedTask`, `InitialStatus`, `Slugify`, and the Markdown
+fence helper) moved to `internal/spec/spec.go`. Root keeps a `type Spec =
+spec.Spec` alias plus `slugify`/`initialStatus`/`markdownFence`/
+`archiveDirName` shims, so package-main call sites are unchanged except the
+mechanical `.isCompletedTask()` → `.IsCompletedTask()` rename. `Store` and
+`Config` remain in root pending their own slice.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

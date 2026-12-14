@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, done.go, main.go, store.go, templates.go, help.go, completion.go, task_test.go, README.md, AGENTS.md, skills/spec/SKILL.md]
+covers: [commands.go, done.go, main.go, store.go, templates.go, help.go, completion.go, task_test.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go]
 created: 2026-12-03
 id: FEAT-057
 status: implemented

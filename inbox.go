@@ -564,7 +564,7 @@ func demoteSpec(st Store, id string) (Spec, error) {
 		return Spec{}, fmt.Errorf("can't demote %s (type %q — want project|feature|task|adr)", id, s.Type())
 	}
 	switch {
-	case s.isCompletedTask():
+	case s.IsCompletedTask():
 		return Spec{}, fmt.Errorf("%s is implemented — it records completed work; archive it with spec archive %s", id, id)
 	case s.Status() == "implemented":
 		return Spec{}, fmt.Errorf("%s is implemented — it documents code that exists; "+

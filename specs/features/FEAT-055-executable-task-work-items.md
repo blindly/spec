@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, apply_test.go, archive.go, commands.go, completion.go, config.go, drift.go, help.go, inbox.go, main.go, store.go, system.go, task_test.go, templates.go, web.go, README.md, AGENTS.md, skills/spec/SKILL.md]
+covers: [agent.go, apply_test.go, archive.go, commands.go, completion.go, config.go, drift.go, help.go, inbox.go, main.go, store.go, system.go, task_test.go, templates.go, web.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go]
 created: 2026-12-02
 depends_on: ADR-005
 id: FEAT-055

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	spec "github.com/blindly/spec/internal/spec"
 )
 
 const (
@@ -35,59 +37,43 @@ var validTaskKinds = map[string]bool{
 // refine may suggest).
 var specTypes = map[string]bool{"project": true, "feature": true, "task": true, "adr": true}
 
-type Spec struct {
-	Path     string
-	Meta     map[string][]string
-	Body     string
-	Archived bool // file lives under specs/archive/ (set by Store.Specs)
-}
+// Spec is defined in internal/spec; this alias keeps existing package-main
+// call sites (struct literals, .Field, .Sections, …) unchanged.
+type Spec = spec.Spec
+
+// slugify is retained for package-main callers; internal/spec owns the logic.
+func slugify(title string) string { return spec.Slugify(title) }
+
+func initialStatus(specType string) string { return spec.InitialStatus(specType) }
 
 // archiveDirName is the subdirectory of specs/ holding archived specs, laid
 // out like specs/ itself (archive/features/, archive/adr/, …).
 const archiveDirName = "archive"
 
-func (s Spec) ID() string {
-	return metaGet(s.Meta, "id", strings.TrimSuffix(filepath.Base(s.Path), ".md"))
-}
-func (s Spec) Title() string { return metaGet(s.Meta, "title", s.ID()) }
+// markdownFence tracks the opening delimiter while scanning Markdown lines.
+// internal/spec has its own copy for Spec.Sections; this one serves the
+// package-main linters.
+type markdownFence string
 
-// Type returns the frontmatter type, falling back to the parent directory
-// name (features→feature, adr→adr, imported→imported, project→project).
-func (s Spec) Type() string {
-	if t := metaGet(s.Meta, "type", ""); t != "" {
-		return t
+// contains reports whether the line is a fence delimiter or fenced content.
+func (f *markdownFence) contains(line string) bool {
+	line = strings.TrimSpace(line)
+	if *f != "" {
+		if strings.HasPrefix(line, string(*f)) && strings.Trim(line, string((*f)[0])) == "" {
+			*f = ""
+		}
+		return true
 	}
-	switch filepath.Base(filepath.Dir(s.Path)) {
-	case "features":
-		return "feature"
-	case "tasks":
-		return "task"
-	case "inbox":
-		return "idea"
-	case "adr", "project", "imported":
-		return filepath.Base(filepath.Dir(s.Path))
+	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
+		return false
 	}
-	return ""
-}
-func (s Spec) Status() string { return metaGet(s.Meta, "status", initialStatus(s.Type())) }
-
-// IsIdea reports whether s is an untyped inbox idea.
-func (s Spec) IsIdea() bool { return s.Type() == "idea" }
-
-func (s Spec) isCompletedTask() bool { return s.Type() == "task" && s.Status() == "implemented" }
-
-// initialStatus is the status a new spec of the given type starts with.
-func initialStatus(specType string) string {
-	if specType == "idea" {
-		return "new"
+	delimiter := string(line[0])
+	info := strings.TrimLeft(line, delimiter)
+	if delimiter == "`" && strings.Contains(info, delimiter) {
+		return false
 	}
-	return "draft"
-}
-func (s Spec) Field(k string) []string {
-	if s.Meta[k] == nil {
-		return nil
-	}
-	return s.Meta[k]
+	*f = markdownFence(line[:len(line)-len(info)])
+	return true
 }
 
 // replaceFile moves tmp over dst atomically; on Windows a rename over an
@@ -138,51 +124,6 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
 		return replaceFile(tmp, path)
 	}
 	return os.Rename(tmp, path)
-}
-
-func (s Spec) Sections() []string {
-	var out []string
-	var fence markdownFence
-	for _, line := range strings.Split(s.Body, "\n") {
-		if !fence.contains(line) && strings.HasPrefix(line, "## ") {
-			out = append(out, strings.TrimSpace(line[3:]))
-		}
-	}
-	return out
-}
-
-// markdownFence tracks the opening delimiter while scanning Markdown lines.
-type markdownFence string
-
-// contains reports whether the line is a fence delimiter or fenced content.
-func (f *markdownFence) contains(line string) bool {
-	line = strings.TrimSpace(line)
-	if *f != "" {
-		if strings.HasPrefix(line, string(*f)) && strings.Trim(line, string((*f)[0])) == "" {
-			*f = ""
-		}
-		return true
-	}
-	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
-		return false
-	}
-	delimiter := string(line[0])
-	info := strings.TrimLeft(line, delimiter)
-	if delimiter == "`" && strings.Contains(info, delimiter) {
-		return false
-	}
-	*f = markdownFence(line[:len(line)-len(info)])
-	return true
-}
-
-var nonAlphanum = regexp.MustCompile(`[^a-z0-9]+`)
-
-func slugify(title string) string {
-	slug := strings.Trim(nonAlphanum.ReplaceAllString(strings.ToLower(title), "-"), "-")
-	if slug == "" {
-		return "untitled"
-	}
-	return slug
 }
 
 // findRoot walks upward from dir looking for a .spec directory.

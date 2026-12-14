@@ -475,7 +475,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 				archived++
 			case inSystem(cfg, s):
 				system++
-			case s.isCompletedTask():
+			case s.IsCompletedTask():
 				// Completed tasks are available through direct and history views.
 			case s.IsIdea():
 				if s.Status() == ideaRefined {
