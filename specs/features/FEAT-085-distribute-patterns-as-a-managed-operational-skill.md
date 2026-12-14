@@ -1,5 +1,5 @@
 ---
-covers: [templates.go, skill.go, skillownership.go, skill_test.go, skillownership_test.go, spec_test.go, help.go, help_topics.go, help_topics_test.go, README.md, skills/spec/SKILL.md, skills/patterns/SKILL.md, specs/features/FEAT-070-distribute-spec-ready-as-a-managed-global-skill.md, specs/features/FEAT-077-managed-skill-version-skew-protection.md, internal/skills/files.go, internal/skills/inspect.go]
+covers: [templates.go, skill.go, skillownership.go, skill_test.go, skillownership_test.go, spec_test.go, help.go, help_topics.go, help_topics_test.go, README.md, skills/spec/SKILL.md, skills/patterns/SKILL.md, specs/features/FEAT-070-distribute-spec-ready-as-a-managed-global-skill.md, specs/features/FEAT-077-managed-skill-version-skew-protection.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go]
 created: 2026-12-07
 id: FEAT-085
 status: implemented

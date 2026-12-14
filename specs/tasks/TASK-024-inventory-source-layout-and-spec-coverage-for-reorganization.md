@@ -235,6 +235,15 @@ embedded payload lookup. FEAT-025/026, FEAT-030–FEAT-034, FEAT-044/045,
 FEAT-052, FEAT-070/071, FEAT-083/FEAT-085, FEAT-094, and FEAT-101 cover the
 destination file.
 
+Sixteenth slice: moved the store-independent install layer to
+`internal/skills/install.go` — relative/absolute link-target selection,
+install status classification (current/missing/relink/copied/stale), and
+link-or-copy installation with copy fallback. The helpers take source
+dir/kind primitives, so the root `skillSource` struct and resolution chain
+stay put behind thin wrappers. FEAT-025/026, FEAT-030–FEAT-034,
+FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077, FEAT-083/085, FEAT-094,
+and FEAT-101 cover the destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

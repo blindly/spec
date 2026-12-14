@@ -241,29 +241,7 @@ func skillDescForSource(src skillSource) string {
 // absolute link — a ../ chain to an external dir breaks if either side
 // moves. library skills link absolutely.
 func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
-	if src.dir == "" {
-		return "", false
-	}
-	absSrc, err := filepath.Abs(src.dir)
-	if err != nil {
-		return "", false
-	}
-	if src.kind != "repo" {
-		return absSrc, true
-	}
-	absDstDir, err := filepath.Abs(filepath.Dir(dst))
-	if err != nil {
-		return "", false
-	}
-	absRoot, err := filepath.Abs(root)
-	if err != nil || !skillpkg.Contains(absRoot, absDstDir) {
-		return absSrc, true
-	}
-	rel, err := filepath.Rel(absDstDir, absSrc)
-	if err != nil {
-		return "", false
-	}
-	return rel, true
+	return skillpkg.LinkTarget(root, dst, src.dir, src.kind)
 }
 
 // skillInstallStatus reports the state at dst for the resolved source:
@@ -272,31 +250,7 @@ func skillLinkTarget(root, dst string, src skillSource) (string, bool) {
 // matching the source — a valid link fallback, upgradeable when linking
 // works), or "stale" (differs).
 func skillInstallStatus(root, dst string, src skillSource, srcFiles map[string][]byte) string {
-	target, linkable := skillLinkTarget(root, dst, src)
-	li, err := os.Lstat(dst)
-	if err != nil {
-		return "missing"
-	}
-	if linkable && li.Mode()&os.ModeSymlink != 0 {
-		if t, _ := os.Readlink(dst); t == target {
-			return "current"
-		}
-		return "relink"
-	}
-	installed, err := skillFiles(dst)
-	if err != nil || installed == nil {
-		return "stale"
-	}
-	if skillFilesEqual(installed, srcFiles) {
-		if !skillFilePermsCurrent(dst, srcFiles) {
-			return "stale"
-		}
-		if linkable {
-			return "copied"
-		}
-		return "current"
-	}
-	return "stale"
+	return skillpkg.InstallStatus(root, dst, src.dir, src.kind, srcFiles)
 }
 
 // installSkill materializes the install at dst: a symlink to the source
@@ -304,18 +258,7 @@ func skillInstallStatus(root, dst string, src skillSource, srcFiles map[string][
 // privileges, cross-device) fall back to copy. Returns "linked" or
 // "copied" — what was actually written.
 func installSkill(root, dst string, src skillSource, srcFiles map[string][]byte) (string, error) {
-	if target, ok := skillLinkTarget(root, dst, src); ok {
-		if err := os.RemoveAll(dst); err != nil {
-			return "", err
-		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return "", err
-		}
-		if err := os.Symlink(target, dst); err == nil {
-			return "linked", nil
-		}
-	}
-	return "copied", writeSkillFiles(dst, srcFiles)
+	return skillpkg.Install(root, dst, src.dir, src.kind, srcFiles)
 }
 
 func skillDirNames(dir string) []string { return skillpkg.DirNames(dir) }

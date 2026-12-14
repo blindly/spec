@@ -105,8 +105,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    target path resolution) live in `internal/skills/files.go`. Pure agent
    directory maps and user-level target resolution live in
    `internal/skills/agents.go`. SKILL.md description extraction and lint
-   inspection live in `internal/skills/inspect.go`. Root keeps embedded
-   `VERSION` and payload lookup, config-reading target selection, load/save
+   inspection live in `internal/skills/inspect.go`. Link-target selection,
+   install status classification, and link/copy installation live in
+   `internal/skills/install.go`, taking resolution primitives rather than
+   the root source struct. Root keeps embedded `VERSION` and payload
+   lookup, source resolution, config-reading target selection, load/save
    wiring, reconciliation, and command composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
