@@ -244,6 +244,13 @@ stay put behind thin wrappers. FEAT-025/026, FEAT-030–FEAT-034,
 FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077, FEAT-083/085, FEAT-094,
 and FEAT-101 cover the destination file.
 
+Nineteenth slice: moved the tracked-generated-install audit to
+`internal/skills/tracked.go` — prefix classification of generated targets,
+git ls-files scanning, and grouped advisory reporting — parameterized by a
+git runner. Root keeps the git-wrapper binding. FEAT-025/026,
+FEAT-031–FEAT-033, FEAT-044/045, FEAT-052, FEAT-070/071, FEAT-077,
+FEAT-083/085, and FEAT-101 cover the destination file.
+
 Seventeenth slice: moved the resolved-source record to
 `internal/skills/source.go` as an exported struct, aliased in root so the
 resolution chain and call sites stay stable. FEAT-025/026,

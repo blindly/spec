@@ -111,9 +111,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    the root source struct. The resolved-source record itself lives in
    `internal/skills/source.go`, aliased in root. The install/global/readable
    resolution chains live in `internal/skills/resolve.go` behind a small
-   policy/layout hook struct. Root keeps embedded `VERSION` and payload
-   lookup, layout/config wiring, config-reading target selection,
-   load/save wiring, reconciliation, and command composition.
+   policy/layout hook struct. The tracked-generated-install audit lives in
+   `internal/skills/tracked.go`, taking a git runner. Root keeps embedded
+   `VERSION` and payload lookup, layout/config wiring, config-reading
+   target selection, load/save wiring, reconciliation, and command
+   composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
