@@ -6,7 +6,7 @@ id: FEAT-070
 status: implemented
 title: Distribute spec-ready as a managed global skill
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: 28f78da9f61436a49687f5521f2d285385a43f2a
 ---
 
 # Distribute spec-ready as a managed global skill

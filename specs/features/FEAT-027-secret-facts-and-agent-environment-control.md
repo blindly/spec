@@ -5,7 +5,7 @@ id: FEAT-027
 status: implemented
 title: Secret facts and agent environment control
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 28f78da9f61436a49687f5521f2d285385a43f2a
 ---
 
 # Secret facts and agent environment control
