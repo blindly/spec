@@ -67,7 +67,8 @@ Addresses: REQ-040
   repo's pinned package manager using the existing `spec config suggest`
   normalization, so one Astro preset serves pnpm, npm, yarn, and bun repos.
 - Requirement (h): Built-in presets exist for at least `orbit`, `orbit-vite`,
-  `astro`, and `go`, matching the conventions observed in this workspace.
+  `astro`, `go`, and `python` (uv), matching the conventions observed in this
+  workspace.
 - Requirement (i): `spec config preset apply` is config-only. Presets may also
   carry scaffold files and fact hints, but those are written only by
   `spec init --preset <name>` (FEAT-115); `apply` prints a hint pointing there

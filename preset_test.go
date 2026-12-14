@@ -266,3 +266,25 @@ func TestInitPresetVite(t *testing.T) {
 		t.Fatalf("orbit-vite fact hint missing dist: \n%s", facts)
 	}
 }
+
+// FEAT-113: the python preset targets uv projects.
+func TestInitPresetPythonUv(t *testing.T) {
+	st := setupRepo(t)
+	if err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "python", "--include-risky"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParseConfigFile(config.RepoConfigPath(st.Root))
+	for key, want := range map[string]string{
+		"build":      "uv sync",
+		"verify":     "uv run ruff check .",
+		"pre_commit": "uv run ruff check .",
+		"clean":      ".venv",
+	} {
+		if !strings.Contains(cfg[key], want) {
+			t.Fatalf("python preset %s = %q, want substring %q", key, cfg[key], want)
+		}
+	}
+	if !strings.Contains(cfg["verify"], "uv run pytest") {
+		t.Fatalf("verify missing pytest: %q", cfg["verify"])
+	}
+}

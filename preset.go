@@ -104,6 +104,17 @@ var builtinPresets = map[string]preset{
 		},
 		Source: "built-in",
 	},
+	"python": {
+		Name:        "python",
+		Description: "Python project on uv — sync, ruff, and pytest; clean the virtualenv and caches",
+		Values: []config.ConfigValue{
+			{Key: "build", Value: "[uv sync]"},
+			{Key: "verify", Value: "[uv run ruff check ., uv run pytest]"},
+			{Key: "pre_commit", Value: "[uv run ruff check .]"},
+			{Key: "clean", Value: "[rm -rf .venv, rm -rf .pytest_cache, rm -rf .ruff_cache]"},
+		},
+		Source: "built-in",
+	},
 }
 
 // deployShim is the portable 2-line shim every orbit preset deploys through.

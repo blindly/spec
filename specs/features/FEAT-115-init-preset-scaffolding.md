@@ -5,6 +5,7 @@ id: FEAT-115
 status: implemented
 title: init preset scaffolding
 type: feature
+verified: 1e3365239e16fd7076c7a1dad664c5bd35d9f21c
 ---
 
 # init preset scaffolding
@@ -123,3 +124,5 @@ suggests `orbit_sources: ["dist"]` (or the inlined HTML) and
 - [x] `spec init` with no flags behaves as before.
 - [x] `orbit-vite` applies and scaffolds the same shim with Vite-appropriate
       build/verify settings.
+- [x] The built-in preset set includes a `python` (uv) preset alongside the
+      orbit, astro, and go presets.
