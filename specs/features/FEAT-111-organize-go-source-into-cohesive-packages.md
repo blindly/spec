@@ -125,8 +125,10 @@ Proposed phase order (each compiles, tests, and verifies independently):
    structured model/effort injection, prompt delivery (argv/stdin/prompt
    file), bounded execution with timeout, and minimal-env/secret-grant
    construction live in `internal/agent/run.go`, with the repo's secret
-   loader injected via a hook. Root keeps thin wrappers and the rest of the
-   agent/apply/review command flow.
+   loader injected via a hook. The adapter model-catalog table, verified
+   read-only catalog discovery (bounded subprocess), and per-adapter output
+   parsing live in `internal/agent/catalog.go`. Root keeps thin wrappers and
+   the rest of the agent/apply/review command flow.
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.

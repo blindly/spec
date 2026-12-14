@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	agentpkg "github.com/blindly/spec/internal/agent"
 	"io"
 	"os"
 	"os/exec"
@@ -884,7 +885,7 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 			printed = true
 		}
 		availability := "locally"
-		if !catalog.local {
+		if !catalog.Local {
 			availability = "to your account"
 		}
 		fmt.Fprintf(out, "  %s models available %s: %s\n", name, availability, strings.Join(models, ", "))
@@ -908,7 +909,7 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 		if settings.Model != "" {
 			fmt.Fprintf(out, "  already configured: %s.model: %s\n", prefix, settings.Model)
 		}
-		if settings.Effort != "" && adapterStructuredOptionFlags[settings.Name].effortFlag != "" {
+		if settings.Effort != "" && agentpkg.SupportsStructuredEffort(settings.Name) {
 			fmt.Fprintf(out, "  already configured: %s.effort: %s\n", prefix, settings.Effort)
 		}
 	}
@@ -917,7 +918,7 @@ func printModelGuidance(out, errOut io.Writer, cfg Config, sugs []suggestion) {
 			implementationHarness = suggested.value
 		}
 	}
-	withEffort := adapterStructuredOptionFlags[implementationHarness].effortFlag != ""
+	withEffort := agentpkg.SupportsStructuredEffort(implementationHarness)
 	choices := "Model"
 	if withEffort {
 		choices += " and effort"

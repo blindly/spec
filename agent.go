@@ -1,14 +1,10 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	agentpkg "github.com/blindly/spec/internal/agent"
 	"io"
-	"os/exec"
-	"regexp"
 	"strings"
-	"time"
 )
 
 type agent = agentpkg.Agent
@@ -28,79 +24,11 @@ func resolveAgentFor(cfg Config, class agentClass) (*agent, error) {
 	return agentpkg.ResolveFor(cfg, class)
 }
 
-func discoverAdapterModels(name string) ([]string, error) {
-	catalog, ok := adapterModelCatalogs[name]
-	if !ok {
-		return nil, nil
-	}
-	const timeout = 5 * time.Second
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, name, catalog.args...)
-	// Bound the wait for output even if a child inherits the output pipes.
-	cmd.WaitDelay = 100 * time.Millisecond
-	data, err := cmd.Output()
-	if ctx.Err() == context.DeadlineExceeded {
-		return nil, fmt.Errorf("timed out after %s", timeout)
-	}
-	if err != nil {
-		return nil, err
-	}
-	models := parseAdapterModels(name, string(data))
-	if name == "devin" && len(models) == 0 {
-		return nil, fmt.Errorf("no model UIDs in catalog output")
-	}
-	return models, nil
-}
+var adapterModelCatalogs = agentpkg.ModelCatalogs
 
-// Devin's rows are indented and start with a UID column followed by a display
-// name. Headers and the footer are unindented; `aliases:` is not a UID.
-var devinModelRow = regexp.MustCompile(`^[ \t]+([A-Za-z0-9][A-Za-z0-9._/-]*)[ \t]+[^ \t\r]`)
+func discoverAdapterModels(name string) ([]string, error) { return agentpkg.DiscoverModels(name) }
 
-func parseAdapterModels(name, data string) []string {
-	var models []string
-	seen := map[string]bool{}
-	for _, line := range strings.Split(data, "\n") {
-		var model string
-		if name == "devin" {
-			if match := devinModelRow.FindStringSubmatch(line); match != nil {
-				model = match[1]
-			}
-		} else if fields := strings.Fields(line); len(fields) > 0 {
-			model = fields[0]
-		}
-		if model != "" && !seen[model] {
-			seen[model] = true
-			models = append(models, model)
-		}
-	}
-	return models
-}
-
-type adapterStructuredOptions struct {
-	modelFlag  string
-	effortFlag string
-}
-
-// adapterStructuredOptionFlags lists only flags verified against each CLI.
-// Unsupported adapters reject structured settings rather than guessing.
-var adapterStructuredOptionFlags = map[string]adapterStructuredOptions{
-	"claude":   {modelFlag: "--model", effortFlag: "--effort"},
-	"freehand": {modelFlag: "--model", effortFlag: "--effort"},
-	"codex":    {modelFlag: "--model"},
-	"devin":    {modelFlag: "--model"},
-}
-
-type adapterModelCatalog struct {
-	args  []string
-	local bool // safe to query during spec check
-}
-
-var adapterModelCatalogs = map[string]adapterModelCatalog{
-	"freehand": {args: []string{"models"}, local: true},
-	// The account catalog is suggest-only. Don't start or contact a daemon.
-	"devin": {args: []string{"models", "--process-model", "in-process"}},
-}
+func parseAdapterModels(name, data string) []string { return agentpkg.ParseModels(name, data) }
 
 func agentEnvironment(root string, grants []string) ([]string, error) {
 	return agentpkg.Environment(root, grants, factsMap(loadSecretFacts(root)), unquote)

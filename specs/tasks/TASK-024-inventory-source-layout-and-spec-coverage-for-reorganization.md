@@ -272,6 +272,14 @@ and command orchestration. FEAT-004, FEAT-027, FEAT-061, FEAT-068,
 FEAT-071, FEAT-073, FEAT-075/076, and FEAT-079–FEAT-081 cover the
 destination file.
 
+Twenty-third slice: moved the adapter model catalog from `agent.go` to
+`internal/agent/catalog.go` — the per-adapter catalog table (argv plus a
+local/suggest-only flag), verified read-only catalog discovery behind a
+bounded subprocess, and per-adapter output parsing. Root keeps thin
+wrappers (`adapterModelCatalogs`, `discoverAdapterModels`,
+`parseAdapterModels`). FEAT-071, FEAT-075, FEAT-079, FEAT-081, FEAT-091,
+and FEAT-092 cover the destination file.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

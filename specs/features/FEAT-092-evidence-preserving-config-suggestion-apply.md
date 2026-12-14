@@ -1,5 +1,5 @@
 ---
-covers: [suggest.go, suggest_test.go, devin_models_test.go]
+covers: [internal/agent/catalog.go, suggest.go, suggest_test.go, devin_models_test.go]
 created: 2026-12-10
 depends_on: [FEAT-051, FEAT-091]
 id: FEAT-092

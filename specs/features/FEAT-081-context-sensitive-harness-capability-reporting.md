@@ -1,5 +1,5 @@
 ---
-covers: [help.go, agent.go, suggest.go, commands.go, facts.go, spec_test.go, suggest_test.go, agentconfig_test.go, README.md, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/catalog.go, help.go, agent.go, suggest.go, commands.go, facts.go, spec_test.go, suggest_test.go, agentconfig_test.go, README.md, internal/agent/output.go, internal/agent/run.go]
 created: 2026-12-07
 id: FEAT-081
 status: draft
