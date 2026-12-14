@@ -78,9 +78,11 @@ var completionTable = map[string]cmdComp{
 	},
 	"role": {subs: []string{"edit", "refine", "adopt"}},
 	"config": {
-		subs:     []string{"init", "edit", "set", "keys", "suggest"},
-		subArgs:  map[string][]string{"init": {"config-scope"}, "edit": {"config-scope"}},
-		subFlags: map[string][]string{"init": {"--force"}, "suggest": {"--apply", "--include-risky"}},
+		subs: []string{"init", "edit", "set", "keys", "suggest", "preset"},
+		subArgs: map[string][]string{"init": {"config-scope"}, "edit": {"config-scope"},
+			"preset": {"config-preset"}},
+		subFlags: map[string][]string{"init": {"--force"}, "suggest": {"--apply", "--include-risky"},
+			"preset": {"--include-risky", "--force", "--global", "--keys"}},
 	},
 	"remind": {
 		subs:     []string{"list", "add", "done", "remove"},

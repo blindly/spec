@@ -588,8 +588,10 @@ func cmdConfig(out, errOut io.Writer, args []string) error {
 			return nil
 		case "suggest":
 			return cmdConfigSuggest(out, errOut, args[1:])
+		case "preset":
+			return cmdConfigPreset(out, errOut, args[1:])
 		default:
-			return fmt.Errorf("usage: spec config [init|edit|set|keys|suggest] [global|repo]")
+			return fmt.Errorf("usage: spec config [init|edit|set|keys|suggest|preset] [global|repo]")
 		}
 	}
 	st, _ := mustStore()

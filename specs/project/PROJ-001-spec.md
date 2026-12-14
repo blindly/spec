@@ -244,6 +244,15 @@ and implement specs. A local web UI provides browsing and editing.
   from the skills view when generated install output under a skill target is
   committed. The advisory is reused, stays advisory (does not change `spec
   skill check`'s exit status), and appears only in a spec-managed repo.
+- REQ-040: Repos can apply named config presets — reusable bundles of
+  `build`/`verify`/`pre_commit`/`clean`/`deploy`/`skills` settings — instead of
+  hand-writing the same lines in every repo. Presets resolve from built-in
+  bundles, the repo's `.spec/presets/`, and the user's
+  `~/.config/spec/presets/`; `spec config preset apply` merges only the keys a
+  preset names, requires explicit opt-in for destructive/external keys
+  (clean, deploy, release, agent), and never runs the commands it writes.
+  `spec config preset save` captures current repo settings as a reusable
+  preset.
 
 ## Architecture
 

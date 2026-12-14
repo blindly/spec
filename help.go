@@ -593,6 +593,15 @@ var commandDocs = []commandDoc{
                                        Write agents.GROUP.model/effort in the
                                        structured agents block (repo default)
   spec config keys                   List all supported config keys (scope + description)
+  spec config preset list            List reusable config presets (built-in, repo
+                                       .spec/presets/, global ~/.config/spec/presets/)
+  spec config preset show <name>     Print a preset's keys, risk classes, and source
+  spec config preset apply <name>    Merge a preset into .spec/config.yml (--global for
+                                       the global file); clean/deploy/release/agent need
+                                       --include-risky; --force replaces existing keys;
+                                       never runs the commands it writes
+  spec config preset save <name>     Save this repo's build/verify/... settings as a
+                                       preset (--keys a,b; --global; --force)
   spec config suggest [--apply [--include-risky]]      Propose config entries — a configured agent
                                        inspects the repo; otherwise detection (CI,
                                        manifests, Makefile); --apply appends

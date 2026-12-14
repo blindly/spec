@@ -39,4 +39,4 @@ pre_apply_skills: [spec-ready]
 
 # Releases
 release: true
-persona: dap-developer
+persona: go-developer
