@@ -5,6 +5,7 @@ id: FEAT-035
 status: implemented
 title: spec ps — the in-flight queue
 type: feature
+verified: e6ad93ef2bfa962e020a13219a72dcd69a45ad47
 ---
 
 # spec ps — the in-flight queue
