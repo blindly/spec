@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	skillpkg "github.com/blindly/spec/internal/skills"
 	"io"
@@ -233,117 +232,34 @@ func skillFiles(dir string) (map[string][]byte, error) {
 	if dir == "" {
 		return embeddedSkillFiles("spec")
 	}
-	files := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		files[filepath.ToSlash(rel)] = data
-		return nil
-	})
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	return files, err
+	return skillpkg.Files(dir)
 }
 
-func skillFilesEqual(a, b map[string][]byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if !bytes.Equal(b[k], v) {
-			return false
-		}
-	}
-	return true
-}
+func skillFilesEqual(a, b map[string][]byte) bool { return skillpkg.FilesEqual(a, b) }
 
 // writeSkillFiles replaces dir's contents with files.
 func writeSkillFiles(dir string, files map[string][]byte) error {
-	if err := os.RemoveAll(dir); err != nil {
-		return err
-	}
-	return writeSkillTree(dir, files)
+	return skillpkg.WriteFiles(dir, files)
 }
 
-func writeSkillTree(dir string, files map[string][]byte) error {
-	for rel, data := range files {
-		p := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return err
-		}
-		if err := writeFileAtomic(p, data, skillFilePerm(rel)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+func writeSkillTree(dir string, files map[string][]byte) error { return skillpkg.WriteTree(dir, files) }
 
 // skillFilePerm is the install mode for one skill file. Python hooks are
 // executable so they can be invoked directly as well as through a Python
 // interpreter.
-func skillFilePerm(rel string) os.FileMode {
-	if strings.HasSuffix(rel, ".py") {
-		return 0o755
-	}
-	return 0o644
-}
+func skillFilePerm(rel string) os.FileMode { return skillpkg.FilePerm(rel) }
 
 // repairSkillFilePerms restores generated executable bits without touching
 // file contents. It reports whether any mode changed.
 func repairSkillFilePerms(dir string, files map[string][]byte) (bool, error) {
-	if runtime.GOOS == "windows" {
-		return false, nil
-	}
-	changed := false
-	for rel := range files {
-		if !strings.HasSuffix(rel, ".py") {
-			continue
-		}
-		p := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Stat(p)
-		if err != nil {
-			return changed, err
-		}
-		if info.Mode().Perm()&0o111 == 0 {
-			if err := os.Chmod(p, skillFilePerm(rel)); err != nil {
-				return changed, err
-			}
-			changed = true
-		}
-	}
-	return changed, nil
+	return skillpkg.RepairFilePerms(dir, files)
 }
 
 // skillFilePermsCurrent reports whether Python hook files in dir are
 // executable. Missing files are content problems handled elsewhere; modes of
 // non-hook files are user data, not generated state.
 func skillFilePermsCurrent(dir string, files map[string][]byte) bool {
-	if runtime.GOOS == "windows" {
-		return true
-	}
-	for rel := range files {
-		if !strings.HasSuffix(rel, ".py") {
-			continue
-		}
-		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel)))
-		if err != nil || info.Mode().Perm()&0o111 == 0 {
-			return false
-		}
-	}
-	return true
+	return skillpkg.FilePermsCurrent(dir, files)
 }
 
 // managedSkillLibraryStatus compares one physical managed library copy with
@@ -475,17 +391,7 @@ func installSkill(root, dst string, src skillSource, srcFiles map[string][]byte)
 	return "copied", writeSkillFiles(dst, srcFiles)
 }
 
-func skillDirNames(dir string) []string {
-	entries, _ := os.ReadDir(dir)
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() {
-			names = append(names, e.Name())
-		}
-	}
-	sort.Strings(names)
-	return names
-}
+func skillDirNames(dir string) []string { return skillpkg.DirNames(dir) }
 
 func contains(list []string, s string) bool {
 	for _, v := range list {
@@ -831,17 +737,10 @@ func colWidth(names ...string) int {
 
 // targetDir resolves a target dir against the repo root — absolute
 // targets (the ~/ global dirs) are used as-is.
-func targetDir(root, target string) string {
-	if filepath.IsAbs(target) {
-		return target
-	}
-	return filepath.Join(root, target)
-}
+func targetDir(root, target string) string { return skillpkg.TargetDir(root, target) }
 
 // joinTarget joins a target dir with a skill name under the root.
-func joinTarget(root, target, name string) string {
-	return filepath.Join(targetDir(root, target), name)
-}
+func joinTarget(root, target, name string) string { return skillpkg.JoinTarget(root, target, name) }
 
 // skillStatusLine describes one resolved skill across the target dirs.
 // scope is "repo" or "global" for skills: entries — which level enabled them.

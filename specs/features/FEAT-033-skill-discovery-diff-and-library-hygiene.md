@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, skilldiff.go, frontmatter.go, internal/spec/frontmatter.go, config.go, help.go, completion.go, skill_test.go, README.md, internal/skills/diff.go]
+covers: [skill.go, skilldiff.go, frontmatter.go, internal/spec/frontmatter.go, config.go, help.go, completion.go, skill_test.go, README.md, internal/skills/diff.go, internal/skills/files.go]
 created: 2026-11-23
 id: FEAT-033
 status: implemented

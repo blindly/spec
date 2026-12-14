@@ -212,6 +212,15 @@ path resolution, and containment checks. Root keeps the embedded `VERSION`
 stamp, inventory load/save, reconciliation, and command glue. FEAT-077 and
 FEAT-083 cover the destination file.
 
+Thirteenth slice: moved the store-independent filesystem helpers from
+`skill.go` to `internal/skills/files.go` — skill file-set read/compare/
+write, install permission derivation and repair/currentness checks,
+library directory listing, and target path resolution. Root keeps a thin
+wrapper layer and the embedded `skillFiles("")` fallback. FEAT-025,
+FEAT-026, FEAT-030–FEAT-033, FEAT-044, FEAT-045, FEAT-052, FEAT-053,
+FEAT-070, FEAT-077, FEAT-083, FEAT-085, FEAT-094, and FEAT-101 cover the
+destination file.
+
 - **`spec drift` transient (not reproduced):** once during this investigation
   `spec drift` (no args) printed "Drift detection needs git (this isn't a git
   repository)" while `spec drift --json` and `spec check` detected drift; a

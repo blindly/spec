@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, help.go, spec_test.go, skill_test.go]
+covers: [skill.go, help.go, spec_test.go, skill_test.go, internal/skills/files.go]
 created: 2026-11-18
 id: FEAT-030
 status: implemented

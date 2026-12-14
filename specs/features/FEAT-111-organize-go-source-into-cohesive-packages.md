@@ -100,8 +100,11 @@ Proposed phase order (each compiles, tests, and verifies independently):
    In progress: the skill diff renderer and LCS engine live in
    `internal/skills/diff.go`; the ownership inventory model, tree hashing,
    install measurement, and path canonicalization live in
-   `internal/skills/inventory.go`. Root keeps embedded `VERSION`, load/save
-   wiring, reconciliation, and command composition.
+   `internal/skills/inventory.go`; and filesystem-only skill/tree helpers
+   (file-set read/compare/write, install permissions, directory listing,
+   target path resolution) live in `internal/skills/files.go`. Root keeps
+   embedded `VERSION` and payload lookup, load/save wiring, reconciliation,
+   and command composition.
 4. `internal/agent` (agent, apply, review, acceptance, preapply).
 5. `internal/web` (`web.go`, `view.go`, `assets/`).
 6. `internal/cli` split of `commands.go` by command family, one family per
