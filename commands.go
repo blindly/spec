@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	clipkg "github.com/blindly/spec/internal/cli"
 )
 
 func mustStore() (Store, error) {
@@ -455,47 +456,11 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 // $EDITOR. --paths prints paths only (for xargs/scripts); --all includes
 // archived specs, which default views hide (REQ-011).
 func cmdList(out, errOut io.Writer, args []string) error {
-	var all, paths, asJSON bool
-	for _, a := range args {
-		switch a {
-		case "--all", "-a":
-			all = true
-		case "--paths":
-			paths = true
-		case "--json":
-			asJSON = true
-		default:
-			return fmt.Errorf("unknown flag %s", a)
-		}
-	}
 	st, err := mustStore()
 	if err != nil {
 		return err
 	}
-	if asJSON {
-		return writeJSON(out, buildLSJSON(st, all, paths))
-	}
-	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	for _, s := range st.Specs() {
-		if s.IsIdea() || (s.Archived && !all) {
-			continue
-		}
-		rel, err := filepath.Rel(st.Root, s.Path)
-		if err != nil {
-			rel = s.Path
-		}
-		rel = filepath.ToSlash(rel)
-		if paths {
-			fmt.Fprintln(w, rel)
-			continue
-		}
-		note := ""
-		if s.Archived {
-			note = " (archived)"
-		}
-		fmt.Fprintf(w, "%s\t%s\t%s%s\t%s\t%s\n", s.ID(), s.Type(), s.Status(), note, s.Title(), rel)
-	}
-	return w.Flush()
+	return clipkg.List(st, out, errOut, args)
 }
 
 func cmdEdit(out, errOut io.Writer, id string) error {
@@ -769,33 +734,7 @@ func cmdSearch(out, errOut io.Writer, query string) error {
 	if err != nil {
 		return err
 	}
-	q := strings.ToLower(query)
-	found := false
-	for _, s := range st.Specs() {
-		data, _ := os.ReadFile(s.Path)
-		rel, _ := filepath.Rel(st.Root, s.Path)
-		rel = filepath.ToSlash(rel)
-		header := false
-		for i, line := range strings.Split(toUTF8(data), "\n") {
-			if !strings.Contains(strings.ToLower(line), q) {
-				continue
-			}
-			if !header {
-				mark := ""
-				if s.Archived {
-					mark = "  [archived]"
-				}
-				fmt.Fprintf(out, "%s  %s  %s%s\n", s.ID(), s.Status(), rel, mark)
-				header = true
-				found = true
-			}
-			fmt.Fprintf(out, "    %d: %s\n", i+1, strings.TrimSpace(line))
-		}
-	}
-	if !found {
-		fmt.Fprintln(out, "No matches.")
-	}
-	return nil
+	return clipkg.Search(st, out, errOut, query)
 }
 
 var reqPattern = regexp.MustCompile(`REQ-\d+`)
@@ -1475,32 +1414,7 @@ func cmdExport(out, errOut io.Writer, file string) error {
 	if err != nil {
 		return err
 	}
-	type entry struct {
-		ID     string   `json:"id"`
-		Title  string   `json:"title"`
-		Type   string   `json:"type"`
-		Status string   `json:"status"`
-		Path   string   `json:"path"`
-		Deps   []string `json:"depends_on,omitempty"`
-	}
-	var list []entry
-	for _, s := range st.Specs() {
-		rel, _ := filepath.Rel(st.Root, s.Path)
-		list = append(list, entry{s.ID(), s.Title(), s.Type(), s.Status(), filepath.ToSlash(rel), s.Field("depends_on")})
-	}
-	data, err := json.MarshalIndent(list, "", "  ")
-	if err != nil {
-		return err
-	}
-	if file == "" || file == "-" {
-		fmt.Fprintln(out, string(data))
-		return nil
-	}
-	if err := os.WriteFile(file, data, 0o644); err != nil {
-		return err
-	}
-	fmt.Fprintln(out, "Exported", len(list), "specs ->", file)
-	return nil
+	return clipkg.Export(st, out, errOut, file)
 }
 
 type roadmapDependency struct {
@@ -1867,55 +1781,7 @@ func cmdTrace(out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	specs := st.Specs()
-	reqs := map[string]string{} // req id -> defining spec
-	var order []string
-	for _, s := range specs {
-		if s.Type() != "project" {
-			continue
-		}
-		for _, m := range reqPattern.FindAllString(s.Body, -1) {
-			if _, ok := reqs[m]; !ok {
-				reqs[m] = s.ID()
-				order = append(order, m)
-			}
-		}
-	}
-	if len(order) == 0 {
-		fmt.Fprintln(out, "No requirements found in project specs.")
-		return nil
-	}
-	covered := 0
-	fmt.Fprintf(out, "%-9s %-10s %s\n", "REQ", "DEFINED-IN", "IMPLEMENTED-BY")
-	for _, req := range order {
-		var impls []string
-		for _, s := range specs {
-			if s.Type() != "feature" {
-				continue
-			}
-			// archived features still count as coverage (the work happened)
-			for _, m := range reqPattern.FindAllString(s.Body, -1) {
-				if m == req {
-					label := s.ID()
-					if s.Archived {
-						label += " (archived)"
-					}
-					impls = append(impls, label)
-					break
-				}
-			}
-		}
-		if len(impls) > 0 {
-			covered++
-		}
-		label := strings.Join(impls, ", ")
-		if label == "" {
-			label = "—"
-		}
-		fmt.Fprintf(out, "%-9s %-10s %s\n", req, reqs[req], label)
-	}
-	fmt.Fprintf(out, "\nCoverage: %d/%d requirements traced to features\n", covered, len(order))
-	return nil
+	return clipkg.Trace(st, out, errOut)
 }
 
 // applyableStatus reports whether a spec is eligible for `spec apply`

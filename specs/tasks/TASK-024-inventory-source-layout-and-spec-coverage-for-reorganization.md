@@ -318,6 +318,18 @@ remain in root and move with the CLI phase. FEAT-014/FEAT-016 behavior is
 unchanged; `projectName`/`repoNameFromURL` stay split between root and the
 package accordingly.
 
+Twenty-seventh slice (phase 6 pilot): began `internal/cli` with the
+read-only reporting family — `list`/`ls`, `search`, `export`, and `trace`
+moved to `internal/cli/report.go`, along with the `spec ls --json`
+projection (`JSONSpec`/`LSJSON`, `BuildLSJSON`) and local `writeJSON`/
+`relSlash` helpers. Each command takes a resolved `spec.Store` plus writers;
+root `commands.go` keeps thin wrappers that call `mustStore()` first, so the
+`commands` table and CLI behavior are unchanged. Root `jsonout.go` keeps a
+`lsJSON` type alias for tests. FEAT-018, FEAT-024, FEAT-056, and FEAT-100
+cover the destination file. Boundary finding: commands receive a
+`Store`/writers and never discover the root themselves — the pattern later
+families must follow to stay clean.
+
 Twentieth slice: moved the advisory cross-repo registry to
 `internal/skills/registry.go` — registry path derivation, idempotent
 best-effort registration with dead-entry pruning, and live-entry lookup —

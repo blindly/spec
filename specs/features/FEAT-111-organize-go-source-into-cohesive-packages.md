@@ -148,6 +148,17 @@ Proposed phase order (each compiles, tests, and verifies independently):
    `view.go` stays root command orchestration and moves with the CLI phase.
 6. `internal/cli` split of `commands.go` by command family, one family per
    sub-phase, migrating the 64 affected specs per family.
+   Pilot (read-only reporting family): `list`/`ls`, `search`, `export`, and
+   `trace` moved to `internal/cli/report.go`. Each command takes a
+   `spec.Store` plus writers; root `commands.go` keeps thin wrappers that
+   call `mustStore()` first, so the command table and call sites are
+   unchanged. The `spec ls --json` projection (`JSONSpec`/`LSJSON`,
+   `BuildLSJSON`, `writeJSON`, `relSlash`) now lives in the package, with a
+   root `lsJSON` alias for tests. This established the boundary: commands
+   receive a resolved `Store`/writer set and never discover the root
+   themselves. The pilot is a template for later families; further splits
+   proceed only where the boundary stays this clean, otherwise the finding
+   is recorded rather than forced.
 
 ### Package-boundary mechanics
 

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	clipkg "github.com/blindly/spec/internal/cli"
 )
 
 // Machine-readable output for read-only commands, following ADR-006:
@@ -35,38 +37,9 @@ func nonNilStrings(in []string) []string {
 
 // --- ls ---
 
-type jsonSpec struct {
-	ID       string `json:"id"`
-	Type     string `json:"type"`
-	Status   string `json:"status"`
-	Title    string `json:"title"`
-	Path     string `json:"path"`
-	Archived bool   `json:"archived"`
-}
-
-type lsJSON struct {
-	All   bool       `json:"all"`
-	Paths bool       `json:"paths"`
-	Specs []jsonSpec `json:"specs"`
-}
-
-func buildLSJSON(st Store, all, paths bool) lsJSON {
-	res := lsJSON{All: all, Paths: paths, Specs: []jsonSpec{}}
-	for _, s := range st.Specs() {
-		if s.IsIdea() || (s.Archived && !all) {
-			continue
-		}
-		res.Specs = append(res.Specs, jsonSpec{
-			ID:       s.ID(),
-			Type:     s.Type(),
-			Status:   s.Status(),
-			Title:    s.Title(),
-			Path:     relSlash(st.Root, s.Path),
-			Archived: s.Archived,
-		})
-	}
-	return res
-}
+// lsJSON is an alias for the internal/cli projection, kept so tests and
+// callers can decode `spec ls --json` output without importing the package.
+type lsJSON = clipkg.LSJSON
 
 // --- inbox ---
 

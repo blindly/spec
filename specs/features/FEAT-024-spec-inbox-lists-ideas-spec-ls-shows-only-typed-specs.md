@@ -1,5 +1,5 @@
 ---
-covers: [inbox.go, commands.go, main.go, help.go, spec_test.go, inbox_test.go]
+covers: [internal/cli/report.go, inbox.go, commands.go, main.go, help.go, spec_test.go, inbox_test.go]
 created: 2026-11-16
 id: FEAT-024
 status: implemented

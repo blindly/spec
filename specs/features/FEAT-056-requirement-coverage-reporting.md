@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, archive_test.go, spec_test.go, task_test.go]
+covers: [internal/cli/report.go, commands.go, archive_test.go, spec_test.go, task_test.go]
 created: 2026-12-03
 id: FEAT-056
 status: implemented

@@ -1,5 +1,5 @@
 ---
-covers: [jsonout.go, jsonout_test.go, commands.go, inbox.go, driftcmd.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cli/report.go, jsonout.go, jsonout_test.go, commands.go, inbox.go, driftcmd.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-11
 id: FEAT-100
 promoted_from: IDEA-010
