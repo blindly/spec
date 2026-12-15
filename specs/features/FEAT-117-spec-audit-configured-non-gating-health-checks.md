@@ -6,6 +6,7 @@ promoted_from: IDEA-029
 status: implemented
 title: spec audit — configured non-gating health checks
 type: feature
+verified: 7520e8b1cbb67da149074330c76bea9e5db91129
 ---
 
 # spec audit — configured non-gating health checks
