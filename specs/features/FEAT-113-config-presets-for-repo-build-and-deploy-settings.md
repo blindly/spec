@@ -5,7 +5,7 @@ id: FEAT-113
 status: implemented
 title: config presets for repo build and deploy settings
 type: feature
-verified: e6f6cc10cd8e4179e56422fdc311b7b3e55a3efe
+verified: 4b3e0bff2c6d1ab1f09e1abba19d4fbcd445d0f5
 ---
 
 # config presets for repo build and deploy settings

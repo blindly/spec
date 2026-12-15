@@ -5,7 +5,7 @@ id: FEAT-115
 status: implemented
 title: init preset scaffolding
 type: feature
-verified: 1e3365239e16fd7076c7a1dad664c5bd35d9f21c
+verified: 4b3e0bff2c6d1ab1f09e1abba19d4fbcd445d0f5
 ---
 
 # init preset scaffolding

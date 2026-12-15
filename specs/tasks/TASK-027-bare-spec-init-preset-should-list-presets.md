@@ -1,8 +1,10 @@
 ---
+commit: 4b3e0bff2c6d1ab1f09e1abba19d4fbcd445d0f5
+completed: 2026-12-15
 created: 2026-12-15
 id: TASK-027
 kind: bug
-status: draft
+status: implemented
 title: bare spec init --preset should list presets
 type: task
 ---
