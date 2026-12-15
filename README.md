@@ -150,6 +150,7 @@ verify:
 | `spec build` | Run configured `build: [...]` commands — the canonical "build this repo" entrypoint |
 | `spec clean` | Run configured `clean: [...]` commands to remove generated local state — explicit only, no prompt |
 | `spec deploy` | Run the `deploy: [...]` pipeline — steps are dependent, stops on the first failure |
+| `spec audit` | Run configured `audit: [...]` health checks — `PASS`/`WARN` (a finding: the command ran and exited non-zero, e.g. `govulncheck`, `spec drift`)/`FAIL` (could not run). Non-gating: reports findings, never invoked by a spec gate |
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |

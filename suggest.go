@@ -531,6 +531,8 @@ func configuredValue(cfg Config, key string) string {
 		}
 	case "deploy":
 		return list(cfg.Deploy)
+	case "audit":
+		return list(cfg.Audit)
 	case "agent":
 		return cfg.Agent
 	case "release":

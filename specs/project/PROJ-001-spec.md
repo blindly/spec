@@ -268,6 +268,13 @@ and implement specs. A local web UI provides browsing and editing.
   scaffold files the built-in preset declares only where missing (unless
   `--force`). `spec config preset apply` stays config-only and points at
   `spec init --preset` when a preset declares scaffolds.
+- REQ-043: Repos can run non-gating health checks — an `audit:` list of
+  commands executed by `spec audit` on demand. Every command runs; each is
+  reported PASS (exit 0), WARN (non-zero exit — a finding, the `npm audit`
+  convention), or FAIL (the command could not run or timed out). The
+  command exits non-zero when anything reports a finding or fails, but no
+  spec gate ever invokes it: `verify` stays the gate, `audit` only
+  reports.
 
 ## Architecture
 

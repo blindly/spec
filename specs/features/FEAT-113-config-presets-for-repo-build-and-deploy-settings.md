@@ -13,7 +13,7 @@ verified: 4b3e0bff2c6d1ab1f09e1abba19d4fbcd445d0f5
 ## Summary
 
 Repos in the same family repeat the same `build`, `verify`, `pre_commit`,
-`clean`, `deploy`, and `skills` settings by hand. `spec config preset` applies
+`clean`, `deploy`, `audit`, and `skills` settings by hand. `spec config preset` applies
 a named bundle of those settings in one step. Presets resolve from built-in
 bundles, `.spec/presets/<name>.yml` in the repo, and
 `~/.config/spec/presets/<name>.yml` globally, and are saved from a repo's

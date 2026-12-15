@@ -1211,6 +1211,74 @@ func cmdDeploy(out, errOut io.Writer) error {
 	return runPipeline(st.Root, cfg, cfg.Deploy, out, errOut)
 }
 
+// cmdAudit runs the audit: command list — non-gating health checks
+// (FEAT-117). Nothing else calls it: verify stays the gate, audit only
+// reports findings.
+func cmdAudit(out, errOut io.Writer) error {
+	st, err := mustStore()
+	if err != nil {
+		return err
+	}
+	cfg := loadConfig(st.Root)
+	if len(cfg.Audit) == 0 {
+		fmt.Fprintln(out, "No audit commands configured (set `audit: [cmd, ...]` in config).")
+		return nil
+	}
+	return runAudit(st.Root, cfg, cfg.Audit, out, errOut)
+}
+
+// runAudit runs every command like runCommandList, but a command that ran
+// and exited non-zero reports a finding (WARN — the npm audit convention),
+// which is distinct from a command that could not run at all (FAIL).
+// Findings and failures both return non-zero.
+func runAudit(root string, cfg Config, cmds []string, out, errOut io.Writer) error {
+	argvs := make([][]string, len(cmds))
+	for i, entry := range cmds {
+		argv, err := splitArgs(entry)
+		if err != nil {
+			return fmt.Errorf("audit %q: %w", entry, err)
+		}
+		argvs[i] = argv
+	}
+	findings, broken := 0, 0
+	for i, entry := range cmds {
+		argv := argvs[i]
+		if len(argv) == 0 {
+			continue
+		}
+		fmt.Fprintf(out, "── %s\n", entry)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		cmd.Dir = root
+		cmd.Stdout = out
+		cmd.Stderr = errOut
+		runErr := cmd.Run()
+		cancel()
+		var exitErr *exec.ExitError
+		switch {
+		case ctx.Err() == context.DeadlineExceeded:
+			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
+			broken++
+		case errors.As(runErr, &exitErr):
+			fmt.Fprintf(out, "WARN  %s (exit %d)\n", entry, exitErr.ExitCode())
+			findings++
+		case runErr != nil:
+			fmt.Fprintf(out, "FAIL  %s (%v)\n", entry, runErr)
+			broken++
+		default:
+			fmt.Fprintf(out, "PASS  %s\n", entry)
+		}
+	}
+	switch {
+	case broken > 0:
+		return fmt.Errorf("audit: %d finding(s), %d check(s) could not run", findings, broken)
+	case findings > 0:
+		return fmt.Errorf("audit: %d finding(s)", findings)
+	}
+	fmt.Fprintln(out, "Audit clean.")
+	return nil
+}
+
 // runPipeline runs commands in order, stopping at the first failure —
 // the semantics for dependent steps (deploy:). Otherwise identical to
 // runChecks: plain argv, agent_timeout per command.

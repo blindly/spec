@@ -41,7 +41,7 @@ type factHint struct {
 }
 
 // presetKeys is the default key set `preset save` captures.
-var presetKeys = []string{"build", "verify", "pre_commit", "clean", "deploy", "skills"}
+var presetKeys = []string{"build", "verify", "pre_commit", "clean", "deploy", "audit", "skills"}
 
 // presetRiskyKeys require --include-risky to apply: destructive, external, or
 // automation-enabling keys, matching spec config suggest's opt-in classes.

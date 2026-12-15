@@ -599,6 +599,11 @@ var commandDocs = []commandDoc{
                                        Plain argv, no implicit shell (use sh -c if needed).`},
 	{"deploy", `  spec deploy                        Run the deploy: pipeline — steps are dependent,
                                        stops on the first failure`},
+	{"audit", `  spec audit                         Run configured audit: health checks — PASS /
+                                       WARN (a finding: command ran, exit non-zero) /
+                                       FAIL (could not run). All commands run; exits
+                                       non-zero on findings. Non-gating: no spec gate
+                                       ever invokes it`},
 	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…,
                                        incl. one level deep as Subprojects),
                                        package manager + health, frameworks (svelte/
