@@ -58,6 +58,11 @@ Addresses: REQ-042
   `orbit_stamp` facts.
 - Requirement (g): Repo and global preset files remain flat config fragments
   and gain no scaffold support; scaffolding is a built-in-preset capability.
+- Requirement (h): `spec init --preset` with no name (as the last argument)
+  prints the preset list, as `spec config preset list` does, and exits
+  without initializing; it works outside a repository, listing at least
+  built-in and global presets. `--preset` followed by another flag still
+  requires a name.
 
 ## Design
 
@@ -88,7 +93,8 @@ fields. This keeps the preset file format flat and reviewable.
 preset can be applied after `.spec/config.yml` exists but before skills are
 installed. `main.go` routes `init` through `cmdInitArgs`, which parses
 `--preset`, `--include-risky`, and `--force`; the no-flag path is byte-for-byte
-the old behavior.
+the old behavior. A bare `--preset` (no name) prints the preset list — repo
+presets only when a `.spec/` exists — and returns without initializing.
 
 Output names what happened, e.g.:
 
@@ -126,3 +132,5 @@ suggests `orbit_sources: ["dist"]` (or the inlined HTML) and
       build/verify settings.
 - [x] The built-in preset set includes a `python` (uv) preset alongside the
       orbit, astro, and go presets.
+- [x] `spec init --preset` with no name lists presets and exits without
+      initializing, including outside a repository.

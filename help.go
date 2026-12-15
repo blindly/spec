@@ -329,6 +329,7 @@ type commandDoc struct {
 
 var commandDocs = []commandDoc{
 	{"init", `  spec init                          Initialize repository
+  spec init --preset                   List available presets
   spec init --preset <name> [--include-risky] [--force]
                                        Initialize, apply a built-in preset's config,
                                        and scaffold its files (e.g. scripts/deploy.sh);

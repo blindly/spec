@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/blindly/spec/internal/config"
+	"github.com/blindly/spec/internal/testutil"
 )
 
 func writePreset(t *testing.T, dir, name, body string) string {
@@ -286,5 +287,43 @@ func TestInitPresetPythonUv(t *testing.T) {
 	}
 	if !strings.Contains(cfg["verify"], "uv run pytest") {
 		t.Fatalf("verify missing pytest: %q", cfg["verify"])
+	}
+}
+
+// TASK-027: bare --preset lists presets instead of erroring.
+
+func TestInitBarePresetLists(t *testing.T) {
+	st := setupRepo(t)
+	writePreset(t, filepath.Join(st.Root, ".spec", "presets"), "mine", "name: mine\nbuild: [echo x]\n")
+	var buf bytes.Buffer
+	if err := cmdInitArgs(&buf, io.Discard, []string{"--preset"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"orbit", "mine", "[repo]", "[built-in]"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("listing missing %q:\n%s", want, buf.String())
+		}
+	}
+}
+
+func TestInitBarePresetOutsideRepo(t *testing.T) {
+	dir := testutil.SetupRepoDir(t)
+	var buf bytes.Buffer
+	if err := cmdInitArgs(&buf, io.Discard, []string{"--preset"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "orbit") {
+		t.Fatalf("built-in presets missing:\n%s", buf.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".spec")); !os.IsNotExist(err) {
+		t.Fatal("bare --preset initialized a repository")
+	}
+}
+
+func TestInitPresetFollowedByFlag(t *testing.T) {
+	setupRepo(t)
+	err := cmdInitArgs(io.Discard, io.Discard, []string{"--preset", "--force"})
+	if err == nil || !strings.Contains(err.Error(), "needs a name") {
+		t.Fatalf("--preset followed by a flag should error, got %v", err)
 	}
 }

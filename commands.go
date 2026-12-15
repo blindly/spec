@@ -44,7 +44,11 @@ func cmdInitArgs(out, errOut io.Writer, args []string) error {
 		switch a := args[i]; {
 		case a == "--preset":
 			if i+1 >= len(args) {
-				return fmt.Errorf("--preset needs a name (see: spec config preset list)")
+				root, _ := findRoot(".")
+				return listPresets(out, root)
+			}
+			if strings.HasPrefix(args[i+1], "-") {
+				return fmt.Errorf("--preset needs a name (bare --preset lists presets)")
 			}
 			i++
 			opts.Preset = args[i]

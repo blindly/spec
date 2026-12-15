@@ -211,13 +211,24 @@ func cmdPresetList(out io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
+	return listPresets(out, st.Root)
+}
+
+// listPresets prints repo (when root is set), global, and built-in presets.
+// An empty root skips repo presets — spec init --preset lists before a repo
+// may exist.
+func listPresets(out io.Writer, root string) error {
 	type entry struct{ source, description string }
 	found := map[string]entry{}
 	for name, p := range builtinPresets {
 		found[name] = entry{p.Source, p.Description}
 	}
+	repoDir := ""
+	if root != "" {
+		repoDir = filepath.Join(root, configDir, "presets")
+	}
 	for _, dir := range []struct{ path, source string }{
-		{filepath.Join(st.Root, configDir, "presets"), "repo"},
+		{repoDir, "repo"},
 		{config.PresetDir(), "global"},
 	} {
 		if dir.path == "" {
