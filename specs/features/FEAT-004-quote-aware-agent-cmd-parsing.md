@@ -5,7 +5,7 @@ id: FEAT-004
 status: implemented
 title: Quote-aware agent_cmd parsing
 type: feature
-verified: 8895b6769de0d4016a9cb6dda458cab4e29a4bb6
+verified: 9fe58b17f78b393c46f7f4ecf6b9fafcfed7bbaf
 ---
 
 # Quote-aware agent_cmd parsing

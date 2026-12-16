@@ -323,6 +323,14 @@ func OutputLines(s string) []string {
 	return lines
 }
 
+// SpecSurfacePath reports whether a repo-relative path belongs to the spec
+// surface: spec documents under specs/ and spec system state under .spec/.
+// Uncommitted changes there are in-progress spec work, not unrelated
+// worktree dirt.
+func SpecSurfacePath(f string) bool {
+	return strings.HasPrefix(f, "specs/") || strings.HasPrefix(f, ".spec/")
+}
+
 // CoveragePathFlags classifies a changed-path set: specs/ coverage makes a
 // push spec-covered; anything outside specs/ and .spec/ needs coverage or
 // per-commit attestation.
@@ -331,7 +339,7 @@ func CoveragePathFlags(files []string) (outside, covered bool) {
 		switch {
 		case strings.HasPrefix(f, "specs/"):
 			covered = true
-		case !strings.HasPrefix(f, ".spec/"):
+		case !SpecSurfacePath(f):
 			outside = true
 		}
 	}

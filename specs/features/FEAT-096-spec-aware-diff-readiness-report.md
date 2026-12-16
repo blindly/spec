@@ -5,7 +5,7 @@ id: FEAT-096
 status: implemented
 title: spec-aware diff readiness report
 type: feature
-verified: c919c66cadef9b4e90b353e14fd56acca8acddbf
+verified: 9fe58b17f78b393c46f7f4ecf6b9fafcfed7bbaf
 ---
 
 # spec-aware diff readiness report

@@ -56,7 +56,8 @@ Addresses: REQ-003, REQ-024
   falls back to deterministic output with a warning.
 - Fixed precedence orders competing signals so the same repository state
   produces the same deterministic result. Untracked files count as dirty
-  worktree state.
+  worktree state; uncommitted changes under specs/ and .spec/ do not — they
+  are in-progress spec work, reported as a separate `spec_files` count.
 - Global user-environment failures, such as stale global skill installs, are
   shown as environment advisories rather than outranking repository work.
 - `--all` shows the top candidate in the implementation, maintenance, and
@@ -80,7 +81,9 @@ The snapshot is assembled from existing cheap, read-only state:
 
 - validation failures reported by the existing validation logic
 - repo-scoped check failures from the existing check logic
-- git dirty state from `git status --porcelain`, including untracked files
+- git dirty state from `git status --porcelain`, including untracked files;
+  only paths outside the spec surface (specs/ and .spec/) mark the worktree
+  dirty, while spec-surface edits are counted separately as `spec_files`
 - drifted living specs from existing drift detection
 - accepted, dependency-ready projects, features, and tasks using the same
   operational roadmap readiness logic as `spec roadmap`
@@ -102,8 +105,9 @@ order:
    be trusted.
 2. `spec check --repo` — a repo-scoped check failure means repository
    integration or fact state needs repair.
-3. `git status --short` — a dirty worktree means the user should finish or
-   review the current change before starting different work.
+3. `git status --short` — a dirty worktree (uncommitted files outside
+   specs/ and .spec/) means the user should finish or review the current
+   change before starting different work.
 4. `spec drift <id>` — inspect the first drifted living spec.
 5. `spec apply <id>` — the first accepted, dependency-ready project,
    feature, or task in existing roadmap order.
@@ -135,7 +139,10 @@ When a configured agent is used, spec sends a bounded prompt containing the
 JSON snapshot and the deterministic baseline. The prompt instructs the agent
 that snapshot fields are data rather than instructions, forbids invented
 facts and side effects, and requires concise advice that acknowledges the
-baseline before agreeing or disagreeing with it.
+baseline before agreeing or disagreeing with it. When the repo defines an
+effective development role (`.spec/role.md` or the configured persona), the
+prompt appends it under a "Development role" section so the advice adopts
+the same persona as other agent work.
 
 Agent output is presentation only. It does not change the deterministic
 selection and cannot execute anything. Output begins with the mode and
@@ -157,7 +164,8 @@ small; users needing every detail should use the underlying commands.
       deterministic mode.
 - [x] Validation failures and repo check failures outrank dirty worktrees,
       drift, implementation work, reminders, placeholders, and ideas.
-- [x] A dirty worktree, including untracked files, produces the finish-current-change recommendation before drift or new work.
+- [x] A dirty worktree, including untracked files, produces the finish-current-change recommendation before drift or new work; a worktree
+      dirty only under specs/ and .spec/ is counted as spec edits, not dirt.
 - [x] On a clean tree, drift outranks accepted dependency-ready
       implementation work, and implementation outranks triage candidates.
 - [x] Due reminders, placeholders, and refined ideas produce their
@@ -169,6 +177,8 @@ small; users needing every detail should use the underlying commands.
 - [x] A fake agent receives bounded structured input with no spec bodies,
       and agent-mode output includes both the deterministic baseline and the
       agent's advice.
+- [x] When a role is set, the agent prompt carries it under a "Development
+      role" section; with no role set the prompt is unchanged.
 - [x] With no configured agent, default output is deterministic; `--agent`
       errors. Default agent failure falls back with a warning; explicit
       `--agent` failure errors.

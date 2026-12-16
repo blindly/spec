@@ -111,6 +111,67 @@ func TestAdviseDirtyUntrackedWins(t *testing.T) {
 	}
 }
 
+func TestAdviseSpecOnlyDirtIsNotDirty(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	id := featureWithStatus(t, st, "ready feature", "accepted")
+	commit("initial")
+
+	// Spec-surface edits — a modified spec, a new inbox idea, and a .spec
+	// file — are in-progress spec state, not a dirty worktree.
+	writeBody(t, st, id, "# ready feature\n\n## Summary\n\nrevised\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [ ] x\n")
+	newIdea(t, st, "untitled thought", nil)
+	writeFile(t, st, ".spec/notes.md", "working notes\n")
+
+	out, _, err := runAdvise("--no-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "Finish or review the current change") {
+		t.Fatalf("spec-only dirt became dirty worktree:\n%s", out)
+	}
+	if !strings.Contains(out, "Command: spec apply "+id) {
+		t.Fatalf("ready work not recommended:\n%s", out)
+	}
+	if !strings.Contains(out, "spec file(s) uncommitted") {
+		t.Fatalf("spec edits not reported in signals:\n%s", out)
+	}
+}
+
+func TestAdviseMixedDirtCountsSpecFilesSeparately(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	commit("initial")
+	writeFile(t, st, "scratch.txt", "untracked\n")
+	newIdea(t, st, "untitled thought", nil)
+
+	out, _, err := runAdvise("--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Baseline struct {
+			Kind string `json:"kind"`
+		} `json:"baseline"`
+		Signals struct {
+			Git struct {
+				Dirty     bool `json:"dirty"`
+				Files     int  `json:"files"`
+				SpecFiles int  `json:"spec_files"`
+			} `json:"git"`
+		} `json:"signals"`
+	}
+	if err := json.Unmarshal([]byte(out), &decoded); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, out)
+	}
+	if decoded.Baseline.Kind != "dirty-worktree" {
+		t.Fatalf("non-spec dirt should still win: %+v", decoded.Baseline)
+	}
+	if !decoded.Signals.Git.Dirty || decoded.Signals.Git.Files != 1 || decoded.Signals.Git.SpecFiles != 1 {
+		t.Fatalf("wrong git signal: %+v", decoded.Signals.Git)
+	}
+}
+
 func TestAdviseReadyWorkAndLanes(t *testing.T) {
 	st := setupRepo(t)
 	commit := gitInit(t, st)
@@ -289,6 +350,30 @@ func TestAdviseAgentModeUsesBoundedSnapshot(t *testing.T) {
 	}
 	if strings.Contains(text, "BODY_SECRET_PHRASE") {
 		t.Fatal("agent prompt leaked a spec body")
+	}
+	if strings.Contains(text, "Development role") {
+		t.Fatal("agent prompt carried a role section with no role set")
+	}
+}
+
+func TestAdviseAgentPromptCarriesRole(t *testing.T) {
+	st := setupRepo(t)
+	_, promptPath := fakeAdviseAgent(t, st, "0")
+	writeFile(t, st, ".spec/role.md", "# Gardener\n\nYou are a meticulous gardener of specs.\n")
+
+	out, _, err := runAdvise()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "mode: agent(custom)") {
+		t.Fatalf("agent mode did not run:\n%s", out)
+	}
+	prompt, err := os.ReadFile(promptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(prompt), "Development role") || !strings.Contains(string(prompt), "meticulous gardener of specs") {
+		t.Fatalf("agent prompt missing role text:\n%s", prompt)
 	}
 }
 
