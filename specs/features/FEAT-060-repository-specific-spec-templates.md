@@ -31,8 +31,14 @@ Addresses: REQ-001, REQ-002, REQ-004, REQ-007
   independently. A missing file uses the existing built-in behavior.
 - Treat the file as a Markdown body and expand the literal `{{.Title}}` token
   to the requested title. Generate frontmatter through the existing creation
-  path and apply the usual spec validation rules to the resulting document.
-  Idea templates and imported documents are outside this feature's scope.
+  path and apply the usual spec validation rules to the resulting document —
+  except the required-section set: when a readable override exists, the
+  template's own `## ` headings define the required sections (validation,
+  lint's empty-section rule, and web-edit save all enforce the repo's
+  format, not the built-in one; headings carrying `{{.Title}}` are dynamic
+  and can't be required). Without an override the built-in required
+  sections apply. Idea templates and imported documents are outside this
+  feature's scope.
 - Use the override in `spec new` and web spec creation. Pass the rendered
   feature template to the draft agent. When drafting falls back to offline
   creation, use the rendered override as the body if present.
@@ -59,6 +65,7 @@ Addresses: REQ-001, REQ-002, REQ-004, REQ-007
 - [x] Invalid override files report their path without creating a spec or
   modifying the source idea.
 - [x] A generated spec with missing required sections or invalid requirement
-  references is reported by the existing validator.
+  references is reported by the existing validator; with an override, the
+  required sections are the template's level-two headings (TASK-034).
 - [x] `spec help new` and `spec new --help` name the template convention,
   supported types, idea exclusion, title token, and no-frontmatter rule.

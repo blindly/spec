@@ -641,7 +641,7 @@ autoDownloadFontAwesome: false, spellChecker: false, status: ['lines','words','c
 		}
 		// section check: same required sections validate enforces
 		updated := Spec{Path: s.Path, Meta: s.Meta, Body: body}
-		for _, sec := range requiredSections[s.Type()] {
+		for _, sec := range requiredSectionsFor(st.Root, s.Type()) {
 			found := false
 			for _, have := range updated.Sections() {
 				if strings.EqualFold(have, sec) {

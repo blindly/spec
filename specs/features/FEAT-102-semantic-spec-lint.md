@@ -48,7 +48,8 @@ advisory `WARN` lines and never contribute to the check failure count.
 
 ### Rules
 
-- `empty-section` — a required level-two section (per `requiredSections`) is
+- `empty-section` — a required level-two section (per `requiredSectionsFor`,
+  which honors `.spec/templates/` overrides) is
   present but contains nothing an author wrote. Blank lines, HTML comments,
   bare list markers, and untouched template placeholders (TODO markers or the
   unexpanded title token) do not count as content.

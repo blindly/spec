@@ -165,10 +165,10 @@ func uncheckedCriteria(text string) (unchecked, total int) {
 }
 
 // lintSpec applies the enabled rules to one spec and returns its findings.
-func lintSpec(cfg Config, byID map[string]Spec, s Spec) []lintFinding {
+func lintSpec(root string, cfg Config, byID map[string]Spec, s Spec) []lintFinding {
 	var out []lintFinding
 	if !lintSuppressed(cfg, s, "empty-section") {
-		for _, sec := range requiredSections[s.Type()] {
+		for _, sec := range requiredSectionsFor(root, s.Type()) {
 			text, found := specSectionBody(s.Body, sec)
 			if found && !sectionHasContent(text) {
 				out = append(out, lintFinding{
@@ -211,7 +211,7 @@ func lintSpec(cfg Config, byID map[string]Spec, s Spec) []lintFinding {
 }
 
 // lintSpecs returns findings for every scannable spec, in spec-id order.
-func lintSpecs(cfg Config, specs []Spec) map[string][]lintFinding {
+func lintSpecs(root string, cfg Config, specs []Spec) map[string][]lintFinding {
 	byID := make(map[string]Spec, len(specs))
 	for _, s := range specs {
 		byID[s.ID()] = s
@@ -221,7 +221,7 @@ func lintSpecs(cfg Config, specs []Spec) map[string][]lintFinding {
 		if !lintScannableSpec(cfg, s) {
 			continue
 		}
-		if findings := lintSpec(cfg, byID, s); len(findings) > 0 {
+		if findings := lintSpec(root, cfg, byID, s); len(findings) > 0 {
 			out[s.ID()] = findings
 		}
 	}
@@ -230,8 +230,8 @@ func lintSpecs(cfg Config, specs []Spec) map[string][]lintFinding {
 
 // reportLint prints advisory findings grouped by spec id. It returns the
 // number of findings; callers never treat them as check failures.
-func reportLint(cfg Config, specs []Spec, out io.Writer) int {
-	bySpec := lintSpecs(cfg, specs)
+func reportLint(root string, cfg Config, specs []Spec, out io.Writer) int {
+	bySpec := lintSpecs(root, cfg, specs)
 	ids := make([]string, 0, len(bySpec))
 	for id := range bySpec {
 		ids = append(ids, id)

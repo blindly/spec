@@ -1408,7 +1408,7 @@ func cmdValidate(out, errOut io.Writer) error {
 				}
 			}
 		}
-		for _, sec := range requiredSections[s.Type()] {
+		for _, sec := range requiredSectionsFor(st.Root, s.Type()) {
 			found := false
 			for _, have := range s.Sections() {
 				if strings.EqualFold(have, sec) {

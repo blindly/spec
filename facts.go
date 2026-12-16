@@ -426,7 +426,7 @@ func cmdCheckScoped(out, errOut io.Writer, scope checkScope) error {
 		}
 		// semantic lint (FEAT-102): conservative, advisory warnings — never
 		// fail a check; structural enforcement stays in spec validate.
-		reportLint(checkCfg, st.Specs(), out)
+		reportLint(st.Root, checkCfg, st.Specs(), out)
 		// cross-repo references (FEAT-103): warn on unresolved aliases/paths/
 		// specs, never fail — a sibling checkout may simply be absent.
 		for _, msg := range crossRepoUnresolvedSummary(resolveCrossRepoAll(checkCfg, st.Specs())) {

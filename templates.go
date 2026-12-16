@@ -229,3 +229,28 @@ var requiredSections = map[string][]string{
 	"task":    {"Problem", "Plan", "Spec Impact", "Acceptance Criteria", "Outcome"},
 	"adr":     {"Context", "Decision", "Consequences"},
 }
+
+// requiredSectionsFor returns the level-two headings a spec of the given
+// type must contain. A committed override (.spec/templates/<type>.md)
+// defines the repo's required sections — validation enforces the repo's
+// format, not the built-in one. Headings carrying {{.Title}} are dynamic
+// and can't be required. Missing or unreadable overrides keep the
+// built-in set; types outside the template surface have no required
+// sections.
+func requiredSectionsFor(root, specType string) []string {
+	if !specTypes[specType] {
+		return nil
+	}
+	data, err := os.ReadFile(filepath.Join(root, configDir, "templates", specType+".md"))
+	if err != nil {
+		return requiredSections[specType]
+	}
+	var out []string
+	for _, h := range (Spec{Body: string(data)}).Sections() {
+		if strings.Contains(h, "{{.Title}}") {
+			continue
+		}
+		out = append(out, h)
+	}
+	return out
+}

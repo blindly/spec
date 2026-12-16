@@ -106,3 +106,74 @@ func TestRepositoryTemplatePromotion(t *testing.T) {
 		t.Fatalf("unexpected promoted spec: %+v", s)
 	}
 }
+
+// TASK-034: validate enforces the repo template's sections, not the
+// built-in set — a spec in the repo format passes; a spec in the
+// built-in format fails on the renamed required sections.
+func TestValidateUsesRepoTemplateSections(t *testing.T) {
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/templates/feature.md",
+		"# {{.Title}}\n\n## Goal\n\nTODO\n\n## Rollout\n\nTODO\n")
+
+	writeFile(t, st, "specs/features/FEAT-901-custom-format.md", `---
+id: FEAT-901
+status: draft
+title: Custom format
+type: feature
+---
+
+# Custom format
+
+## Goal
+
+Do x.
+
+## Rollout
+
+Ship it.
+`)
+	writeFile(t, st, "specs/features/FEAT-902-builtin-format.md", `---
+id: FEAT-902
+status: draft
+title: Builtin format
+type: feature
+---
+
+# Builtin format
+
+## Summary
+
+Do x.
+
+## Design
+
+Ship it.
+
+## Acceptance Criteria
+
+- [x] done
+`)
+
+	var out bytes.Buffer
+	if err := cmdValidate(&out, io.Discard); err == nil {
+		t.Fatal("builtin-format spec should fail under the repo template")
+	}
+	if strings.Contains(out.String(), "FEAT-901") {
+		t.Fatalf("spec matching the repo template should validate:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "FEAT-902") ||
+		!strings.Contains(out.String(), `missing section "Goal"`) {
+		t.Fatalf("expected missing-section failure for builtin format:\n%s", out.String())
+	}
+
+	if err := os.Remove(filepath.Join(st.Root, ".spec", "templates", "feature.md")); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := cmdValidate(&out, io.Discard); err == nil {
+		t.Fatal("without the override, the custom-format spec should fail on built-in sections")
+	}
+	if strings.Contains(out.String(), "FEAT-902") {
+		t.Fatalf("builtin-format spec should validate without the override:\n%s", out.String())
+	}
+}

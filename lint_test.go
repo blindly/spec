@@ -56,7 +56,7 @@ func TestLintEmptySection(t *testing.T) {
 	cfg := loadConfig(st.Root)
 	s := Spec{Meta: map[string][]string{"id": {"FEAT-900"}, "type": {"feature"}, "status": {"proposed"}},
 		Body: lintFeatureBody("TODO", "- [ ] x")}
-	findings := lintSpec(cfg, map[string]Spec{s.ID(): s}, s)
+	findings := lintSpec(t.TempDir(), cfg, map[string]Spec{s.ID(): s}, s)
 	if !hasRule(findings, "empty-section") {
 		t.Fatalf("expected empty-section finding, got %+v", findings)
 	}
@@ -70,16 +70,16 @@ func TestLintUncheckedCriteriaOnlyWhenImplemented(t *testing.T) {
 			Body: lintFeatureBody("s", "- [x] done\n- [ ] not done")}
 	}
 	proposed := mk("proposed")
-	if hasRule(lintSpec(cfg, map[string]Spec{proposed.ID(): proposed}, proposed), "unchecked-criteria") {
+	if hasRule(lintSpec(t.TempDir(), cfg, map[string]Spec{proposed.ID(): proposed}, proposed), "unchecked-criteria") {
 		t.Fatal("proposed spec must not warn about unchecked criteria")
 	}
 	impl := mk("implemented")
-	if !hasRule(lintSpec(cfg, map[string]Spec{impl.ID(): impl}, impl), "unchecked-criteria") {
+	if !hasRule(lintSpec(t.TempDir(), cfg, map[string]Spec{impl.ID(): impl}, impl), "unchecked-criteria") {
 		t.Fatal("implemented spec with unchecked criteria should warn")
 	}
 	allDone := Spec{Meta: map[string][]string{"id": {"FEAT-902"}, "type": {"feature"}, "status": {"implemented"}},
 		Body: lintFeatureBody("s", "- [x] done\n- [x] also")}
-	if hasRule(lintSpec(cfg, map[string]Spec{allDone.ID(): allDone}, allDone), "unchecked-criteria") {
+	if hasRule(lintSpec(t.TempDir(), cfg, map[string]Spec{allDone.ID(): allDone}, allDone), "unchecked-criteria") {
 		t.Fatal("all-checked implemented spec should not warn")
 	}
 }
@@ -93,12 +93,12 @@ func TestLintUnsatisfiedDependency(t *testing.T) {
 		"depends_on": {"FEAT-910"}},
 		Body: lintFeatureBody("s", "- [x] x")}
 	byID := map[string]Spec{dep.ID(): dep, impl.ID(): impl}
-	if !hasRule(lintSpec(cfg, byID, impl), "unsatisfied-dependency") {
+	if !hasRule(lintSpec(t.TempDir(), cfg, byID, impl), "unsatisfied-dependency") {
 		t.Fatal("implemented feature with an unimplemented dependency should warn")
 	}
 	dep.Meta["status"] = []string{"implemented"}
 	byID[dep.ID()] = dep
-	if hasRule(lintSpec(cfg, byID, impl), "unsatisfied-dependency") {
+	if hasRule(lintSpec(t.TempDir(), cfg, byID, impl), "unsatisfied-dependency") {
 		t.Fatal("satisfied dependency should not warn")
 	}
 }
@@ -110,12 +110,12 @@ func TestLintSuppression(t *testing.T) {
 		Body: lintFeatureBody("s", "- [ ] x")}
 	specLintIgnore := s
 	specLintIgnore.Meta["lint_ignore"] = []string{"unchecked-criteria"}
-	if hasRule(lintSpec(cfg, map[string]Spec{s.ID(): specLintIgnore}, specLintIgnore), "unchecked-criteria") {
+	if hasRule(lintSpec(t.TempDir(), cfg, map[string]Spec{s.ID(): specLintIgnore}, specLintIgnore), "unchecked-criteria") {
 		t.Fatal("spec-level lint_ignore should suppress the rule")
 	}
 	globalCfg := cfg
 	globalCfg.LintIgnore = []string{"all"}
-	if hasRule(lintSpec(globalCfg, map[string]Spec{s.ID(): s}, s), "unchecked-criteria") {
+	if hasRule(lintSpec(t.TempDir(), globalCfg, map[string]Spec{s.ID(): s}, s), "unchecked-criteria") {
 		t.Fatal("config lint_ignore all should suppress the rule")
 	}
 }
@@ -125,7 +125,7 @@ func TestReportLintCountsAndFormats(t *testing.T) {
 	s := Spec{Meta: map[string][]string{"id": {"FEAT-930"}, "type": {"feature"}, "status": {"implemented"}},
 		Body: lintFeatureBody("s", "- [ ] x")}
 	var buf bytes.Buffer
-	if n := reportLint(cfg, []Spec{s}, &buf); n == 0 {
+	if n := reportLint(t.TempDir(), cfg, []Spec{s}, &buf); n == 0 {
 		t.Fatal("expected findings")
 	}
 	out := buf.String()
@@ -140,7 +140,7 @@ func TestLintSkipsDraftsAndArchived(t *testing.T) {
 		Body: lintFeatureBody("s", "- [ ] x")}
 	archived := Spec{Meta: map[string][]string{"id": {"FEAT-941"}, "type": {"feature"}, "status": {"implemented"}},
 		Body: lintFeatureBody("s", "- [ ] x"), Archived: true}
-	if got := lintSpecs(cfg, []Spec{draft, archived}); len(got) != 0 {
+	if got := lintSpecs(t.TempDir(), cfg, []Spec{draft, archived}); len(got) != 0 {
 		t.Fatalf("draft/archived specs should be skipped, got %+v", got)
 	}
 }
