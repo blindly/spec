@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -47,13 +48,13 @@ func TestCommandHelpCoverage(t *testing.T) {
 			t.Fatalf("full help missing %q", want)
 		}
 	}
-	// main help is assembled from the same blocks
-	for name, doc := range commandDocByName {
-		if name == "list" { // alias shares ls's block
-			continue
+	// Full help shares the usage blocks but omits command-only details.
+	for _, doc := range commandDocs {
+		if !strings.Contains(out.String(), doc.block) {
+			t.Fatalf("full help missing block for %q", doc.name)
 		}
-		if !strings.Contains(out.String(), doc) {
-			t.Fatalf("full help missing block for %q", name)
+		if !strings.HasPrefix(commandDocByName[doc.name], doc.block) {
+			t.Fatalf("command help missing shared block for %q", doc.name)
 		}
 	}
 	var errOut bytes.Buffer
@@ -70,6 +71,66 @@ func TestCommandHelpCoverage(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "spec skill") {
 		t.Fatalf("expected skill help:\n%s", out.String())
+	}
+}
+
+func TestFullHelpIsGeneric(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run(nil, &out, &errOut); code != 1 || errOut.Len() > 0 {
+		t.Fatalf("bare spec: exit %d, stderr %q", code, errOut.String())
+	}
+	bare := out.String()
+	for _, want := range []string{
+		"spec — offline specification management", "Usage:", "spec init",
+		"spec new", "spec help config", "spec config keys", "spec help writing",
+	} {
+		if !strings.Contains(bare, want) {
+			t.Errorf("full help missing %q", want)
+		}
+	}
+	lower := strings.ToLower(bare)
+	for name := range knownAdapters {
+		if regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`).MatchString(lower) {
+			t.Errorf("full help names adapter %q", name)
+		}
+	}
+	for _, unwanted := range []string{"harness", "sandbox", "trust", "gpt-", "swe-"} {
+		if strings.Contains(lower, unwanted) {
+			t.Errorf("full help contains %q", unwanted)
+		}
+	}
+	for _, arg := range []string{"help", "--help", "-h"} {
+		out.Reset()
+		errOut.Reset()
+		if code := run([]string{arg}, &out, &errOut); code != 0 || errOut.Len() > 0 {
+			t.Errorf("spec %s: exit %d, stderr %q", arg, code, errOut.String())
+		}
+		if out.String() != bare {
+			t.Errorf("spec %s does not print the same help as bare spec", arg)
+		}
+	}
+}
+
+func TestCommandHelpIncludesTargetedDetails(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want []string
+	}{
+		{"config", []string{"spec config suggest", "local Freehand catalog", "Devin account",
+			"Claude and Freehand support structured model and effort", "harness: freehand"}},
+		{"check", []string{"spec check [--repo|--global]", "Model warnings use the local Freehand catalog"}},
+	} {
+		for _, args := range [][]string{{"help", tc.name}, {tc.name, "--help"}} {
+			var out, errOut bytes.Buffer
+			if code := run(args, &out, &errOut); code != 0 || errOut.Len() > 0 {
+				t.Fatalf("%v: exit %d, stderr %q", args, code, errOut.String())
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("%v: help missing %q", args, want)
+				}
+			}
+		}
 	}
 }
 

@@ -45,15 +45,17 @@ type adviceRefs struct {
 }
 
 type adviceSignals struct {
-	Validation   adviceCheck     `json:"validation"`
-	RepoCheck    adviceCheck     `json:"repo_check"`
-	GlobalCheck  adviceCheck     `json:"global_check"`
-	Git          adviceGitSignal `json:"git"`
-	Drift        adviceRefs      `json:"drift"`
-	ReadyWork    adviceRefs      `json:"ready_work"`
-	DueReminders adviceRefs      `json:"due_reminders"`
-	Placeholders adviceRefs      `json:"placeholders"`
-	RefinedIdeas adviceRefs      `json:"refined_ideas"`
+	Validation     adviceCheck     `json:"validation"`
+	RepoCheck      adviceCheck     `json:"repo_check"`
+	GlobalCheck    adviceCheck     `json:"global_check"`
+	Git            adviceGitSignal `json:"git"`
+	Drift          adviceRefs      `json:"drift"`
+	ReadyWork      adviceRefs      `json:"ready_work"`
+	Acceptable     adviceRefs      `json:"acceptable"`
+	Placeholders   adviceRefs      `json:"placeholders"`
+	RefinedIdeas   adviceRefs      `json:"refined_ideas"`
+	UntriagedInbox adviceRefs      `json:"untriaged_inbox"`
+	DueReminders   adviceRefs      `json:"due_reminders"`
 }
 
 type adviceCandidate struct {
@@ -161,6 +163,7 @@ func cmdAdvise(out, errOut io.Writer, args []string) error {
 }
 
 func buildAdviceReport(st Store, cfg Config) adviceReport {
+	ready, acceptable := adviceReadyRefs(st, cfg)
 	signals := adviceSignals{
 		Validation: captureAdviceCheck(func(out, errOut io.Writer) error { return cmdValidate(out, errOut) }),
 		RepoCheck: captureAdviceCheck(func(out, errOut io.Writer) error {
@@ -169,12 +172,14 @@ func buildAdviceReport(st Store, cfg Config) adviceReport {
 		GlobalCheck: captureAdviceCheck(func(out, errOut io.Writer) error {
 			return cmdCheckScoped(out, errOut, checkGlobal)
 		}),
-		Git:          gitAdviceSignal(st.Root),
-		Drift:        adviceDriftRefs(st, cfg),
-		ReadyWork:    adviceReadyWorkRefs(st, cfg),
-		DueReminders: adviceReminderRefs(st.Root),
-		Placeholders: advicePlaceholderRefs(st, cfg),
-		RefinedIdeas: adviceRefinedIdeaRefs(st, cfg),
+		Git:            gitAdviceSignal(st.Root),
+		Drift:          adviceDriftRefs(st, cfg),
+		ReadyWork:      ready,
+		Acceptable:     acceptable,
+		Placeholders:   advicePlaceholderRefs(st, cfg),
+		RefinedIdeas:   adviceRefinedIdeaRefs(st, cfg),
+		UntriagedInbox: adviceUntriagedIdeaRefs(st),
+		DueReminders:   adviceReminderRefs(st.Root),
 	}
 	baseline, lanes, env := selectAdvice(signals)
 	return adviceReport{
@@ -270,25 +275,41 @@ func adviceDriftRefs(st Store, cfg Config) adviceRefs {
 	return makeAdviceRefs(refs)
 }
 
-func adviceReadyWorkRefs(st Store, cfg Config) adviceRefs {
+// adviceReadyRefs returns dependency-ready project/feature/task refs split
+// by whether they are applyable now (accepted, no unresolved placeholders)
+// or need spec accept first.
+func adviceReadyRefs(st Store, cfg Config) (ready, acceptable adviceRefs) {
 	rm := collectOperationalRoadmap(st, cfg)
-	var refs []adviceRef
+	var r, a []adviceRef
 	for _, entry := range rm.ready {
 		s := entry.spec
-		if s.Status() != "accepted" {
-			continue
-		}
 		if len(unresolvedPlaceholders(s.Body)) > 0 {
-			// Placeholder-bearing targets are not apply-eligible even when a
-			// legacy or forced status says accepted; triage should repair them.
+			// Placeholder-bearing targets are not apply- or accept-eligible
+			// even when a legacy or forced status says accepted; triage
+			// should repair them first.
 			continue
 		}
 		switch s.Type() {
 		case "project", "feature", "task":
-			refs = append(refs, adviceRef{ID: s.ID(), Title: clipAdviceText(s.Title(), 120), Type: s.Type(), Status: s.Status()})
+			ref := adviceRef{ID: s.ID(), Title: clipAdviceText(s.Title(), 120), Type: s.Type(), Status: s.Status()}
+			if s.Status() == "accepted" {
+				r = append(r, ref)
+			} else {
+				a = append(a, ref)
+			}
 		}
 	}
-	return makeAdviceRefs(refs)
+	return makeAdviceRefs(r), makeAdviceRefs(a)
+}
+
+func adviceReadyWorkRefs(st Store, cfg Config) adviceRefs {
+	ready, _ := adviceReadyRefs(st, cfg)
+	return ready
+}
+
+func adviceAcceptableRefs(st Store, cfg Config) adviceRefs {
+	_, acceptable := adviceReadyRefs(st, cfg)
+	return acceptable
 }
 
 func adviceReminderRefs(root string) adviceRefs {
@@ -334,6 +355,29 @@ func adviceRefinedIdeaRefs(st Store, cfg Config) adviceRefs {
 	return makeAdviceRefs(refs)
 }
 
+// adviceUntriagedIdeaRefs lists active inbox ideas that have not been
+// refined or discarded — raw inbox entries waiting for triage.
+func adviceUntriagedIdeaRefs(st Store) adviceRefs {
+	var ideas []Spec
+	for _, s := range st.Specs() {
+		if !s.IsIdea() || s.Archived {
+			continue
+		}
+		if s.Status() == ideaRefined || s.Status() == ideaDiscarded {
+			continue
+		}
+		ideas = append(ideas, s)
+	}
+	sort.Slice(ideas, func(i, j int) bool { return ideas[i].ID() < ideas[j].ID() })
+	refs := make([]adviceRef, 0, len(ideas))
+	for _, idea := range ideas {
+		refs = append(refs, adviceRef{
+			ID: idea.ID(), Title: clipAdviceText(idea.Title(), 120), Type: "idea", Status: idea.Status(),
+		})
+	}
+	return makeAdviceRefs(refs)
+}
+
 func makeAdviceRefs(refs []adviceRef) adviceRefs {
 	out := adviceRefs{Count: len(refs)}
 	if len(refs) > 5 {
@@ -344,81 +388,61 @@ func makeAdviceRefs(refs []adviceRef) adviceRefs {
 }
 
 func selectAdvice(s adviceSignals) (adviceCandidate, adviceLanes, []adviceCandidate) {
-	validation := adviceCandidate{
-		Lane: "maintenance", Kind: "validation", Action: "Fix spec validation failures", Command: "spec validate",
-		Reason: fmt.Sprintf("validation reported %d failure(s); repository spec state cannot be trusted", s.Validation.FailureCount),
-	}
-	repoCheck := adviceCandidate{
-		Lane: "maintenance", Kind: "repo-check", Action: "Fix repository spec check failures", Command: "spec check --repo",
-		Reason: fmt.Sprintf("repo-scoped check reported %d failure(s); repair repository state before new work", s.RepoCheck.FailureCount),
-	}
-	dirty := adviceCandidate{
-		Lane: "maintenance", Kind: "dirty-worktree", Action: "Finish or review the current change", Command: "git status --short",
-		Reason: fmt.Sprintf("the worktree has %d uncommitted file(s) outside specs/ and .spec/; uncommitted spec edits do not count as dirty", s.Git.Files),
-	}
-
-	var maintenance *adviceCandidate
+	// Baseline precedence is work-first: hard failures that make spec state
+	// untrustworthy, then the best next work item (apply → accept → repair),
+	// then inbox/triage candidates, then maintenance advisories. Drift and
+	// dirty worktree only become the recommendation when nothing actionable
+	// exists — they stay visible in the signals summary and --all lanes.
+	var maintenance, implementation, triage *adviceCandidate
 	var ordered []adviceCandidate
 	add := func(ok bool, c adviceCandidate) {
 		if !ok {
 			return
 		}
-		if maintenance == nil && c.Lane == "maintenance" {
-			copy := c
-			maintenance = &copy
+		var slot **adviceCandidate
+		switch c.Lane {
+		case "maintenance":
+			slot = &maintenance
+		case "implementation":
+			slot = &implementation
+		case "triage":
+			slot = &triage
 		}
-		ordered = append(ordered, c)
-	}
-	add(!s.Validation.OK, validation)
-	add(!s.RepoCheck.OK, repoCheck)
-	add(s.Git.Repository && s.Git.Dirty, dirty)
-
-	if s.Drift.Count > 0 {
-		r := s.Drift.Items[0]
-		c := adviceCandidate{
-			Lane: "maintenance", Kind: "drift", Action: "Review possibly stale spec " + r.ID, ID: r.ID, Title: r.Title,
-			Command: "spec drift " + r.ID,
-			Reason:  fmt.Sprintf("%s may be stale because covered files changed since it was last updated", r.ID),
-		}
-		if maintenance == nil {
+		if slot != nil && *slot == nil {
 			copy := c
-			maintenance = &copy
+			*slot = &copy
 		}
 		ordered = append(ordered, c)
 	}
 
-	var implementation *adviceCandidate
+	add(!s.Validation.OK, adviceCandidate{
+		Lane: "maintenance", Kind: "validation", Action: "Fix spec validation failures", Command: "spec validate",
+		Reason: fmt.Sprintf("validation reported %d failure(s); repository spec state cannot be trusted", s.Validation.FailureCount),
+	})
+	add(!s.RepoCheck.OK, adviceCandidate{
+		Lane: "maintenance", Kind: "repo-check", Action: "Fix repository spec check failures", Command: "spec check --repo",
+		Reason: fmt.Sprintf("repo-scoped check reported %d failure(s); repair repository state before new work", s.RepoCheck.FailureCount),
+	})
+
 	if s.ReadyWork.Count > 0 {
 		r := s.ReadyWork.Items[0]
-		c := adviceCandidate{
+		add(true, adviceCandidate{
 			Lane: "implementation", Kind: "ready-work", Action: "Apply ready work item " + r.ID, ID: r.ID, Title: r.Title,
 			Command: "spec apply " + r.ID,
 			Reason:  r.ID + " is the first accepted dependency-ready " + r.Type + " in roadmap order",
-		}
-		copy := c
-		implementation = &copy
-		ordered = append(ordered, c)
+		})
 	}
-
-	var triage *adviceCandidate
-	addTriage := func(c adviceCandidate) {
-		if triage == nil {
-			copy := c
-			triage = &copy
-		}
-		ordered = append(ordered, c)
-	}
-	if s.DueReminders.Count > 0 {
-		r := s.DueReminders.Items[0]
-		addTriage(adviceCandidate{
-			Lane: "triage", Kind: "due-reminder", Action: "Inspect due reminder " + r.ID, ID: r.ID, Title: r.Title,
-			Command: "spec remind list",
-			Reason:  fmt.Sprintf("reminder %s is due: %s", r.ID, r.Title),
+	if s.Acceptable.Count > 0 {
+		r := s.Acceptable.Items[0]
+		add(true, adviceCandidate{
+			Lane: "implementation", Kind: "accept", Action: "Accept dependency-ready spec " + r.ID, ID: r.ID, Title: r.Title,
+			Command: "spec accept " + r.ID,
+			Reason:  fmt.Sprintf("%s is dependency-ready but its status is %q — accept it so spec apply can run", r.ID, r.Status),
 		})
 	}
 	if s.Placeholders.Count > 0 {
 		r := s.Placeholders.Items[0]
-		addTriage(adviceCandidate{
+		add(true, adviceCandidate{
 			Lane: "triage", Kind: "placeholder", Action: "Resolve template placeholders in " + r.ID, ID: r.ID, Title: r.Title,
 			Command: "spec edit " + r.ID,
 			Reason:  fmt.Sprintf("%s is active but still has unresolved template placeholder text", r.ID),
@@ -430,12 +454,40 @@ func selectAdvice(s adviceSignals) (adviceCandidate, adviceLanes, []adviceCandid
 		if r.Detail != "" {
 			command = "spec promote " + r.ID + " " + r.Detail
 		}
-		addTriage(adviceCandidate{
+		add(true, adviceCandidate{
 			Lane: "triage", Kind: "refined-idea", Action: "Triage refined idea " + r.ID, ID: r.ID, Title: r.Title,
 			Command: command,
 			Reason:  r.ID + " is refined and ready for type selection or promotion",
 		})
 	}
+	if s.UntriagedInbox.Count > 0 {
+		r := s.UntriagedInbox.Items[0]
+		add(true, adviceCandidate{
+			Lane: "triage", Kind: "inbox-triage", Action: "Triage untriaged inbox ideas", ID: r.ID, Title: r.Title,
+			Command: "spec inbox triage",
+			Reason:  fmt.Sprintf("%d active idea(s) in the inbox have not been refined or discarded (%s first)", s.UntriagedInbox.Count, r.ID),
+		})
+	}
+	if s.DueReminders.Count > 0 {
+		r := s.DueReminders.Items[0]
+		add(true, adviceCandidate{
+			Lane: "triage", Kind: "due-reminder", Action: "Inspect due reminder " + r.ID, ID: r.ID, Title: r.Title,
+			Command: "spec remind list",
+			Reason:  fmt.Sprintf("reminder %s is due: %s", r.ID, r.Title),
+		})
+	}
+	if s.Drift.Count > 0 {
+		r := s.Drift.Items[0]
+		add(true, adviceCandidate{
+			Lane: "maintenance", Kind: "drift", Action: "Review possibly stale spec " + r.ID, ID: r.ID, Title: r.Title,
+			Command: "spec drift " + r.ID,
+			Reason:  fmt.Sprintf("%s may be stale because covered files changed since it was last updated", r.ID),
+		})
+	}
+	add(s.Git.Repository && s.Git.Dirty, adviceCandidate{
+		Lane: "maintenance", Kind: "dirty-worktree", Action: "Finish or review the current change", Command: "git status --short",
+		Reason: fmt.Sprintf("the worktree has %d uncommitted file(s) outside specs/ and .spec/; uncommitted spec edits do not count as dirty", s.Git.Files),
+	})
 
 	baseline := adviceCandidate{
 		Lane: "none", Kind: "none", Action: "No recommended repository action",
@@ -523,8 +575,8 @@ func adviceSignalsSummary(s adviceSignals) string {
 			git += fmt.Sprintf(", %d spec file(s) uncommitted", s.Git.SpecFiles)
 		}
 	}
-	return fmt.Sprintf("validation %s · repo check %s · git %s · drift %d · ready work %d · due reminders %d · placeholders %d · refined ideas %d",
-		state(s.Validation), state(s.RepoCheck), git, s.Drift.Count, s.ReadyWork.Count, s.DueReminders.Count, s.Placeholders.Count, s.RefinedIdeas.Count)
+	return fmt.Sprintf("validation %s · repo check %s · git %s · drift %d · ready work %d · acceptable %d · due reminders %d · placeholders %d · refined ideas %d · untriaged inbox %d",
+		state(s.Validation), state(s.RepoCheck), git, s.Drift.Count, s.ReadyWork.Count, s.Acceptable.Count, s.DueReminders.Count, s.Placeholders.Count, s.RefinedIdeas.Count, s.UntriagedInbox.Count)
 }
 
 func adviceAgentPrompt(report adviceReport, role string) string {

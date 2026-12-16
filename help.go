@@ -318,10 +318,8 @@ spec completion <bash|zsh|fish> [--install]  # print a completion script (or ins
 ` + "```" + `
 `
 
-// commandDoc pairs a command name with its usage block — the same lines
-// the main help's Usage list shows. `spec <cmd> --help` prints a
-// command's block; the main help is assembled from all blocks so the
-// two can't diverge.
+// commandDoc pairs a command name with its usage block, shared by full
+// help and per-command help.
 type commandDoc struct {
 	name  string
 	block string
@@ -497,8 +495,7 @@ var commandDocs = []commandDoc{
 	{"check", `  spec check [--repo|--global]       Audit facts, secrets, hooks, drift, template placeholders, and skill installs;
                                        Semantic lint flags empty required sections, unchecked criteria on
                                        implemented specs, and unsatisfied dependencies as warnings (suppress
-                                       with lint_ignore:); Model warnings use only the local Freehand catalog;
-                                       no Devin lookup or Claude model validation.
+                                       with lint_ignore:). Model warnings use only local catalogs.
                                        --repo limits to repository state; --global audits desired
                                        and recorded user-level skills and ownership metadata
                                        without writing files. It ignores unrelated local skills`},
@@ -637,26 +634,14 @@ var commandDocs = []commandDoc{
                                        missing checks/local-write keys to .spec/config.yml;
                                        --include-risky also allows clean/deploy/release/agent;
                                        risk labels are advisory, not safety guarantees;
-                                       model guidance is advisory: local Freehand catalog,
-                                       Devin account catalog, or a Claude note (no catalog);
+                                       model guidance is advisory;
                                        model/effort are never auto-applied
 
   Cleanup suggestions are detected without an agent: a string scripts.clean
   in root package.json (package-manager run clean), or a literal clean target
   in the root Makefile (make clean). These entrypoints may delete files.
   Review them before applying or running them. Applying configuration does
-  not run cleanup; invoke spec clean separately.
-
-  Claude and Freehand support structured model and effort. Codex and Devin
-  support model only; for Devin select the desired UID (e.g. swe-2-1-high).
-
-  Agent settings are reported under dotted paths, e.g. agents.base.harness.
-  Write nested YAML rather than a literal dotted key:
-    agents:
-      base:
-        harness: freehand
-  The legacy flat key agent: freehand is also accepted. The report's source
-  annotation shows which input was used. See spec config keys for mappings.`},
+  not run cleanup; invoke spec clean separately.`},
 	{"web", `  spec web [--port N] [--host ADDR]   Web interface — prints ephemeral Basic Auth credentials
                                        (defaults: web_port/web_host from config)`},
 	{"update", `  spec update [tag] [--verbose]      Self-update to a release (default: latest);
@@ -667,10 +652,32 @@ var commandDocs = []commandDoc{
 	{"completion", `  spec completion <bash|zsh|fish> [--install]   Print a completion script (or install it to your shell dir)`},
 }
 
+// commandHelpDetails is printed only when help is requested for a command.
+var commandHelpDetails = map[string]string{
+	"check": `  Model warnings use the local Freehand catalog. There is no Devin catalog
+  lookup or Claude model validation.`,
+	"config": `  Model suggestions use the local Freehand catalog or the Devin account
+  catalog. Claude does not have a catalog lookup.
+
+  Claude and Freehand support structured model and effort. Codex and Devin
+  support model only; for Devin select the desired UID (e.g. swe-2-1-high).
+
+  Agent settings are reported under dotted paths, e.g. agents.base.harness.
+  Write nested YAML rather than a literal dotted key:
+    agents:
+      base:
+        harness: freehand
+  The legacy flat key agent: freehand is also accepted. The report's source
+  annotation shows which input was used. See spec config keys for mappings.`,
+}
+
 var commandDocByName = func() map[string]string {
 	m := map[string]string{}
 	for _, d := range commandDocs {
 		m[d.name] = d.block
+		if details := commandHelpDetails[d.name]; details != "" {
+			m[d.name] += "\n\n" + details
+		}
 	}
 	m["list"] = m["ls"]
 	return m
@@ -684,28 +691,8 @@ var usage = func() string {
 		b.WriteString("\n")
 	}
 	b.WriteString(`
-Agent configuration lives in .spec/config.yml:
-  agent: none|claude|devin|gemini|codex|aider|opencode|amp|cline|vibe|freehand   (default: none)
-  agent_cmd: "mycli --flag {prompt}" # {prompt} = prompt arg · {prompt-file} = temp file
-  agent_env: [LANG, API_TOKEN=deploy_token] # empty inherits the environment
-                                       holding the prompt · absent = prompt via stdin
-  agent_timeout: 3600                 # seconds
-
-The freehand adapter runs freehand -p -. Freehand is unsandboxed; run it
-only in trusted or isolated environments. Headless runs in repositories not
-yet trusted in Freehand omit automatic AGENTS.md and project-skill injection.
-
-Optional nested agents input (legacy flat keys above remain valid):
-  agents:
-    design:
-      model: gpt-6.1-terra
-      effort: medium
-    implementation:
-      model: gpt-6.2-sol
-      effort: high
-Groups: base, design, implementation, review. Fields: harness, cmd, env, timeout,
-model, effort. Claude and Freehand accept model/effort; Codex and Devin
-accept model only.
+Configuration: spec help config explains configuration commands;
+spec config keys lists settings and where to set them.
 
 Guides: spec help writing · spec help hooks · spec help skills — how-tos
 beyond command syntax (spec help writing covers spec-writing craft).

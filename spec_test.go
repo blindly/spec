@@ -572,9 +572,8 @@ func TestFreehandAdapterUsesHeadlessStdin(t *testing.T) {
 	}
 }
 
-func TestFreehandAdapterDocumentedInConfigAndHelp(t *testing.T) {
+func TestFreehandAdapterDocumentedInConfig(t *testing.T) {
 	for name, text := range map[string]string{
-		"usage":           usage,
 		"global template": globalConfigTemplate,
 		"repo template":   repoConfigTemplate,
 	} {

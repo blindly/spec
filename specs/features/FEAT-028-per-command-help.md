@@ -1,5 +1,5 @@
 ---
-covers: [help.go, main.go, spec_test.go]
+covers: [help.go, main.go, spec_test.go, completion_test.go]
 created: 2026-11-18
 id: FEAT-028
 status: implemented
@@ -31,15 +31,19 @@ Addresses: REQ-018
 ## Design
 
 - `spec <command> --help` or `spec <command> -h` prints that command's
-  help; `spec help <command>` does the same. `spec help` / `spec --help`
-  keep printing the full help.
+  help; `spec help <command>` does the same. Bare `spec`, `spec help`,
+  `spec --help`, and `spec -h` print the same full help.
 - Dispatch handles it centrally in `run()` — before the command runs —
   so every command gets it for free and subcommand parsers (like
   `cmdSkill`'s) never see `--help` as a positional.
 - Each command's help text covers its usage lines, what it does, its
-  subcommands, and its flags — drawn from a single source shared with
-  the main help so the two can't diverge (one block per command, the
-  main help assembles them).
+  subcommands, and flags in a block shared with full help. Per-command
+  help can append details that are not part of the generic introduction.
+- Full help introduces spec, assembles the shared command blocks, and
+  points to configuration help and guides. It does not name or describe
+  agent harnesses, their capabilities, operational caveats, or model names.
+  Adapter-specific configuration and catalog details remain available in
+  `spec help config` and `spec help check` where relevant.
 - `--help` after an unknown command behaves like an unknown command;
   `spec help <nonsense>` errors the same way.
 - Subcommand-level help (`spec skill use --help`) is out of scope —
@@ -51,5 +55,6 @@ Addresses: REQ-018
 - [x] `spec help skill` prints the same block
 - [x] Every command in the command table has a help entry; `--help` never reaches subcommand arg parsers
 - [x] `spec help` and bare `spec` still print full help; unknown command + `--help` stays an error
-- [x] Main help and per-command help come from the same source
+- [x] Full help shares command usage blocks without printing adapter details
+- [x] Targeted config and check help still includes the details relevant to each command
 - [x] Tests cover `--help`/`-h`/`help <cmd>` on a few commands, the unknown-command error, and skill output containing its subcommands

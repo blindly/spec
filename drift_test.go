@@ -234,6 +234,54 @@ func TestCoversChangeDoesNotCountAsUpdate(t *testing.T) {
 	}
 }
 
+// A spec covering another spec's file is flagged by prose changes to that
+// file, but not by bookkeeping churn: covers: edits and verified: stamp
+// rewrites on the covered spec say nothing about the covering spec.
+func TestDriftIgnoresBookkeepingOnCoveredSpec(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	covered := liveFeature(t, st, "covered spec")
+	coverer := liveFeature(t, st, "covering spec", relPath(st, covered.Path))
+	commit("init")
+
+	bumpVerified := func() {
+		t.Helper()
+		sp := st.Get(covered.ID())
+		sp.Meta["verified"] = []string{"0000000000000000000000000000000000000001"}
+		if err := writeFileAtomic(sp.Path, []byte(dumpFrontmatter(sp.Meta, sp.Body)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bumpVerified()
+	commit("stamp covered spec")
+	if d := driftOf(t, st, coverer.ID()); d != nil {
+		t.Fatalf("verified-only churn flagged covering spec: %+v", d)
+	}
+
+	sp := st.Get(covered.ID())
+	sp.Meta["covers"] = []string{"unrelated.go"}
+	if err := writeFileAtomic(sp.Path, []byte(dumpFrontmatter(sp.Meta, sp.Body)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	commit("covers-only edit on covered spec")
+	if d := driftOf(t, st, coverer.ID()); d != nil {
+		t.Fatalf("covers-only churn flagged covering spec: %+v", d)
+	}
+
+	bumpVerified()
+	if d := driftOf(t, st, coverer.ID()); d != nil {
+		t.Fatalf("uncommitted verified churn flagged covering spec: %+v", d)
+	}
+	commit("stamp covered spec again")
+
+	editSpecBody(t, st, covered)
+	commit("prose change on covered spec")
+	d := driftOf(t, st, coverer.ID())
+	if d == nil || len(d.Files) != 1 || d.Files[0] != relPath(st, covered.Path) {
+		t.Fatalf("prose change to covered spec should flag: %+v", d)
+	}
+}
+
 func TestSystemDriftScope(t *testing.T) {
 	st := setupRepo(t)
 	commit := gitInit(t, st)

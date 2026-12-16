@@ -55,9 +55,13 @@ Addresses: REQ-003, REQ-024
   visibly when unavailable or unsuccessful. In default mode, agent failure
   falls back to deterministic output with a warning.
 - Fixed precedence orders competing signals so the same repository state
-  produces the same deterministic result. Untracked files count as dirty
-  worktree state; uncommitted changes under specs/ and .spec/ do not — they
-  are in-progress spec work, reported as a separate `spec_files` count.
+  produces the same deterministic result. The ordering is work-first:
+  spec state blockers, then the best next work item, then inbox/triage
+  candidates; drift and dirty worktree are last and become the baseline only
+  when nothing actionable exists.
+- Untracked files count as dirty worktree state; uncommitted changes under
+  specs/ and .spec/ do not — they are in-progress spec work, reported as a
+  separate `spec_files` count.
 - Global user-environment failures, such as stale global skill installs, are
   shown as environment advisories rather than outranking repository work.
 - `--all` shows the top candidate in the implementation, maintenance, and
@@ -87,9 +91,12 @@ The snapshot is assembled from existing cheap, read-only state:
 - drifted living specs from existing drift detection
 - accepted, dependency-ready projects, features, and tasks using the same
   operational roadmap readiness logic as `spec roadmap`
+- dependency-ready specs that are not yet accepted — they need `spec accept`
 - due reminders
 - unresolved template placeholders in typed non-draft, non-done specs
 - refined inbox ideas that the roadmap already treats as ready to promote
+- active inbox ideas that are neither refined nor discarded — raw inbox
+  entries waiting for triage
 - global-scoped check failures as a separate environment advisory
 
 The snapshot contains ids, titles, statuses, counts, commands, and short
@@ -99,23 +106,27 @@ before being sent to an agent.
 ### Fixed precedence
 
 The deterministic baseline chooses the first available candidate in this
-order:
+order — work first, maintenance last:
 
 1. `spec validate` — validation failure means repository spec state cannot
-   be trusted.
+   be trusted, so no work suggestion can be either.
 2. `spec check --repo` — a repo-scoped check failure means repository
    integration or fact state needs repair.
-3. `git status --short` — a dirty worktree (uncommitted files outside
-   specs/ and .spec/) means the user should finish or review the current
-   change before starting different work.
-4. `spec drift <id>` — inspect the first drifted living spec.
-5. `spec apply <id>` — the first accepted, dependency-ready project,
+3. `spec apply <id>` — the first accepted, dependency-ready project,
    feature, or task in existing roadmap order.
-6. `spec remind list` — inspect the first due reminder.
-7. `spec edit <id>` — resolve the first unresolved template placeholder in
+4. `spec accept <id>` — the first dependency-ready spec that is not yet
+   accepted; accepting it unblocks `spec apply`.
+5. `spec edit <id>` — resolve the first unresolved template placeholder in
    an active typed spec.
-8. `spec promote <id> <type>` — promote the first refined idea when it has a
+6. `spec promote <id> <type>` — promote the first refined idea when it has a
    suggested type; otherwise inspect it with `spec view <id>`.
+7. `spec inbox triage` — active inbox ideas that are neither refined nor
+   discarded are waiting for triage.
+8. `spec remind list` — inspect the first due reminder.
+9. `spec drift <id>` — inspect the first drifted living spec.
+10. `git status --short` — a dirty worktree (uncommitted files outside
+    specs/ and .spec/) means the user should finish or review the current
+    change before starting different work.
 
 If none exists, the baseline says there is no recommended repository action.
 A global check failure is printed as an environment advisory with
@@ -126,9 +137,11 @@ recommendation.
 
 For `--all`, candidates are grouped as:
 
-- implementation: accepted dependency-ready projects, features, and tasks
+- implementation: apply-ready work and dependency-ready specs awaiting
+  acceptance
 - maintenance: validation/check failures, dirty worktree, and drift
-- triage: due reminders, placeholders, and refined ideas
+- triage: placeholders, refined ideas, untriaged inbox ideas, and due
+  reminders
 
 Each lane shows its top candidate or `none`. Lane display does not change
 the fixed primary precedence.
@@ -162,14 +175,21 @@ small; users needing every detail should use the underlying commands.
 - [x] `spec advise --no-agent` in a clean valid repo with no work reports
       that there is no recommended repository action and identifies
       deterministic mode.
-- [x] Validation failures and repo check failures outrank dirty worktrees,
-      drift, implementation work, reminders, placeholders, and ideas.
-- [x] A dirty worktree, including untracked files, produces the finish-current-change recommendation before drift or new work; a worktree
-      dirty only under specs/ and .spec/ is counted as spec edits, not dirt.
-- [x] On a clean tree, drift outranks accepted dependency-ready
-      implementation work, and implementation outranks triage candidates.
-- [x] Due reminders, placeholders, and refined ideas produce their
-      documented triage recommendations in that order when higher lanes are empty.
+- [x] Validation failures and repo check failures outrank every other
+      candidate.
+- [x] Accepted dependency-ready work produces the apply recommendation and
+      outranks triage candidates, drift, and dirty worktree.
+- [x] A dependency-ready spec that is not yet accepted produces the
+      `spec accept` recommendation.
+- [x] A dirty worktree, including untracked files, produces the
+      finish-current-change recommendation when no work or triage candidate
+      exists; a worktree dirty only under specs/ and .spec/ is counted as
+      spec edits, not dirt.
+- [x] Drift produces the review-stale-spec recommendation when no work or
+      triage candidate exists.
+- [x] Placeholders, refined ideas, untriaged inbox ideas, and due reminders
+      produce their documented triage recommendations in that order when
+      higher lanes are empty.
 - [x] `--all` shows implementation, maintenance, and triage lane candidates
       without changing the primary recommendation.
 - [x] Global check failures appear only as environment advisories, never as

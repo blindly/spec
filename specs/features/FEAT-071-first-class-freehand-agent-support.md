@@ -45,7 +45,8 @@ Addresses: REQ-004, REQ-017
   in trusted repositories.
 - User-level Freehand skills target `~/.freehand/skills`.
 - Configuration metadata, generated config templates, shell suggestions,
-  help, and README list Freehand as a supported adapter.
+  targeted configuration help, and README document Freehand as a supported
+  adapter. Generic CLI help does not name adapters (FEAT-028).
 - Documentation states the two important operational caveats: Freehand is
   unsandboxed, and headless runs in an untrusted repository do not
   automatically load that repository's `AGENTS.md` or project skills.
@@ -77,7 +78,8 @@ The user-level mapping is required because Freehand does not read
 `~/.agents/skills`.
 
 Update the static adapter lists in configuration metadata, generated
-configuration templates, help output, README, and config suggestions.
+configuration templates, targeted configuration help, README, and config
+suggestions.
 Tests assert the adapter argv/stdin contract and both skill mappings.
 FEAT-075 additionally uses the read-only local `freehand models` catalog
 for advisory configuration guidance; spec does not sync the catalog or
@@ -101,9 +103,9 @@ automatically included in headless runs.
   `~/.freehand/skills`.
 - [x] `skill_agents: [freehand]` is a known skill target and does not
   produce an unknown-agent warning.
-- [x] `spec config keys`, generated config comments, `spec help`, and the
-  README list `freehand` as an adapter.
-- [x] README/help documentation states that Freehand runs unsandboxed and
+- [x] `spec config keys`, generated config comments, `spec help config`, and
+  the README document `freehand` as an adapter.
+- [x] The README states that Freehand runs unsandboxed and
   that headless untrusted repositories skip automatic repo instructions
   and project skills.
 - [x] Tests cover the adapter shape and repo/global skill mappings.

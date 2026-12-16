@@ -49,10 +49,14 @@ type Repo struct {
 	Commits []Commit        // newest first; only files under specs/ or covered by a spec
 	dirty   map[string]bool // uncommitted changes (tracked or untracked), relative to root
 	// specChange["<sha>:<spec path>"] is true when that commit changed the
-	// spec's content, not just its covers: line. dirtySpecChange is the same
-	// for uncommitted edits.
+	// spec's content, not just its covers: line. specProse is the stricter
+	// variant used for specs covered by other specs: covers: and verified:
+	// churn is bookkeeping there too. dirtySpecChange/dirtySpecProse are the
+	// same maps for uncommitted edits.
 	specChange      map[string]bool
+	specProse       map[string]bool
 	dirtySpecChange map[string]bool
+	dirtySpecProse  map[string]bool
 	// inferCommits is spec-touching history with every changed file, used by
 	// coverage inference. It is loaded lazily and only when full; loading it
 	// over just specs/ keeps it cheap even in large repos.
@@ -192,7 +196,9 @@ func LoadPaths(root string, paths []string) *Repo {
 	if !ok {
 		return nil
 	}
-	g := &Repo{Root: root, Head: head, dirty: dirty, specChange: map[string]bool{}, dirtySpecChange: map[string]bool{}}
+	g := &Repo{Root: root, Head: head, dirty: dirty,
+		specChange: map[string]bool{}, specProse: map[string]bool{},
+		dirtySpecChange: map[string]bool{}, dirtySpecProse: map[string]bool{}}
 	if head == "" {
 		return g
 	}
@@ -225,17 +231,42 @@ func LoadPaths(root string, paths []string) *Repo {
 			for f, changed := range SpecPatchChanges(patch) {
 				g.specChange[strings.TrimSpace(sha)+":"+f] = changed
 			}
+			for f, changed := range SpecProseChanges(patch) {
+				g.specProse[strings.TrimSpace(sha)+":"+f] = changed
+			}
 		}
 	}
 	if out, err := Run(root, "diff", "--relative", "HEAD", "--", spec.SpecDir); err == nil {
-		g.dirtySpecChange = SpecPatchChanges(string(out))
+		diff := string(out)
+		g.dirtySpecChange = SpecPatchChanges(diff)
+		g.dirtySpecProse = SpecProseChanges(diff)
 	}
 	return g
 }
 
+// specChangeExempt lists frontmatter keys whose edits are bookkeeping for a
+// spec's own checkpoint: covers: is metadata about the spec, not a change to
+// what it says. A verified: stamp still counts — it records a review event.
+var specChangeExempt = []string{"covers:"}
+
+// specProseExempt lists bookkeeping keys for specs covered by other specs:
+// covers: and verified: churn changes neither what the covered spec says nor
+// what covering specs describe, so it must not flag them stale.
+var specProseExempt = []string{"covers:", "verified:"}
+
 // SpecPatchChanges reads a unified diff and reports, per file, whether any
 // changed line is something other than a covers: line.
 func SpecPatchChanges(patch string) map[string]bool {
+	return specPatchChanges(patch, specChangeExempt)
+}
+
+// SpecProseChanges is SpecPatchChanges with verified: stamp lines also
+// exempted — the classification used when one spec covers another's file.
+func SpecProseChanges(patch string) map[string]bool {
+	return specPatchChanges(patch, specProseExempt)
+}
+
+func specPatchChanges(patch string, exempt []string) map[string]bool {
 	out := map[string]bool{}
 	file := ""
 	for _, line := range strings.Split(patch, "\n") {
@@ -250,12 +281,22 @@ func SpecPatchChanges(patch string) map[string]bool {
 			out[file] = out[file] || false
 		case strings.HasPrefix(line, "+++ ") || strings.HasPrefix(line, "--- "):
 		case file != "" && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-")):
-			if !strings.HasPrefix(strings.TrimSpace(line[1:]), "covers:") {
+			if !bookkeepingLine(line, exempt) {
 				out[file] = true
 			}
 		}
 	}
 	return out
+}
+
+func bookkeepingLine(line string, exempt []string) bool {
+	body := strings.TrimSpace(line[1:])
+	for _, k := range exempt {
+		if strings.HasPrefix(body, k) {
+			return true
+		}
+	}
+	return false
 }
 
 func AddLines(set map[string]bool, out []byte) {
@@ -384,6 +425,27 @@ func (g *Repo) ContentChanged(sha, rel string) bool {
 	return !ok || changed
 }
 
+// coveredChange reports whether a commit's touch of a covered file counts as
+// staleness evidence: spec files churned only in covers:/verified:
+// bookkeeping say nothing about the specs covering them. Unknown commits
+// count as changes.
+func (g *Repo) coveredChange(sha, f string) bool {
+	if !strings.HasPrefix(f, spec.SpecDir+"/") {
+		return true
+	}
+	changed, ok := g.specProse[sha+":"+f]
+	return !ok || changed
+}
+
+// coveredDirtyChange is coveredChange for uncommitted working-tree files.
+func (g *Repo) coveredDirtyChange(f string) bool {
+	if !strings.HasPrefix(f, spec.SpecDir+"/") {
+		return true
+	}
+	changed, ok := g.dirtySpecProse[f]
+	return !ok || changed
+}
+
 // drift returns why s may be stale, or nil if it's in sync (or can't tell:
 // no coverage, never committed, or its content is being edited).
 func (g *Repo) Drift(s spec.Spec) *Info {
@@ -418,7 +480,7 @@ func (g *Repo) Drift(s spec.Spec) *Info {
 	for _, c := range g.Commits[:cp] {
 		hit := false
 		for _, f := range c.Files {
-			if CoveredBy(covers, f) && !g.IsSharedFile(f) {
+			if CoveredBy(covers, f) && !g.IsSharedFile(f) && g.coveredChange(c.SHA, f) {
 				hit = true
 				if !seen[f] {
 					seen[f] = true
@@ -431,7 +493,7 @@ func (g *Repo) Drift(s spec.Spec) *Info {
 		}
 	}
 	for f := range g.dirty {
-		if CoveredBy(covers, f) && !g.IsSharedFile(f) {
+		if CoveredBy(covers, f) && !g.IsSharedFile(f) && g.coveredDirtyChange(f) {
 			d.Uncommitted = append(d.Uncommitted, f)
 			if !seen[f] {
 				seen[f] = true

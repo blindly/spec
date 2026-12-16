@@ -69,7 +69,10 @@ Addresses: REQ-014
   committed. (Found by running `spec covers --infer` on this repo, which
   otherwise hid every flag.)
 - A spec **may be stale** when any covered file changed in a commit newer
-  than its checkpoint, or has uncommitted changes.
+  than its checkpoint, or has uncommitted changes. When the covered file is
+  itself a spec under `specs/`, only prose changes count — commits or edits
+  limited to `covers:`/`verified:` bookkeeping on the covered spec do not
+  flag the covering spec.
 - Specs with no `covers` are reported separately ("no coverage — run
   `spec covers --infer`").
 - Requires git; without it, drift reports that it's unavailable and other

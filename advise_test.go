@@ -22,14 +22,16 @@ func testAdviceRefs(id string) adviceRefs {
 
 func TestSelectAdvicePrecedence(t *testing.T) {
 	s := adviceSignals{
-		Validation:   adviceCheck{OK: false, FailureCount: 1},
-		RepoCheck:    adviceCheck{OK: false, FailureCount: 1},
-		Git:          adviceGitSignal{Repository: true, Dirty: true, Files: 1},
-		Drift:        testAdviceRefs("FEAT-010"),
-		ReadyWork:    testAdviceRefs("FEAT-011"),
-		DueReminders: testAdviceRefs("remind-1"),
-		Placeholders: testAdviceRefs("FEAT-012"),
-		RefinedIdeas: testAdviceRefs("IDEA-001"),
+		Validation:     adviceCheck{OK: false, FailureCount: 1},
+		RepoCheck:      adviceCheck{OK: false, FailureCount: 1},
+		Git:            adviceGitSignal{Repository: true, Dirty: true, Files: 1},
+		Drift:          testAdviceRefs("FEAT-010"),
+		ReadyWork:      testAdviceRefs("FEAT-011"),
+		Acceptable:     testAdviceRefs("FEAT-013"),
+		DueReminders:   testAdviceRefs("remind-1"),
+		Placeholders:   testAdviceRefs("FEAT-012"),
+		RefinedIdeas:   testAdviceRefs("IDEA-001"),
+		UntriagedInbox: testAdviceRefs("IDEA-002"),
 	}
 	baseline, lanes, _ := selectAdvice(s)
 	if baseline.Kind != "validation" {
@@ -37,7 +39,7 @@ func TestSelectAdvicePrecedence(t *testing.T) {
 	}
 	if lanes.Maintenance == nil || lanes.Maintenance.Kind != "validation" ||
 		lanes.Implementation == nil || lanes.Implementation.Kind != "ready-work" ||
-		lanes.Triage == nil || lanes.Triage.Kind != "due-reminder" {
+		lanes.Triage == nil || lanes.Triage.Kind != "placeholder" {
 		t.Fatalf("wrong lane winners: %+v", lanes)
 	}
 
@@ -47,13 +49,15 @@ func TestSelectAdvicePrecedence(t *testing.T) {
 		want  string
 	}{
 		{"repo check", func() { s.Validation.OK = true }, "repo-check"},
-		{"dirty", func() { s.RepoCheck.OK = true }, "dirty-worktree"},
-		{"drift", func() { s.Git.Dirty = false; s.Git.Files = 0 }, "drift"},
-		{"ready work", func() { s.Drift = adviceRefs{} }, "ready-work"},
-		{"due reminder", func() { s.ReadyWork = adviceRefs{} }, "due-reminder"},
-		{"placeholder", func() { s.DueReminders = adviceRefs{} }, "placeholder"},
+		{"ready work", func() { s.RepoCheck.OK = true }, "ready-work"},
+		{"accept", func() { s.ReadyWork = adviceRefs{} }, "accept"},
+		{"placeholder", func() { s.Acceptable = adviceRefs{} }, "placeholder"},
 		{"refined idea", func() { s.Placeholders = adviceRefs{} }, "refined-idea"},
-		{"none", func() { s.RefinedIdeas = adviceRefs{} }, "none"},
+		{"inbox triage", func() { s.RefinedIdeas = adviceRefs{} }, "inbox-triage"},
+		{"due reminder", func() { s.UntriagedInbox = adviceRefs{} }, "due-reminder"},
+		{"drift", func() { s.DueReminders = adviceRefs{} }, "drift"},
+		{"dirty", func() { s.Drift = adviceRefs{} }, "dirty-worktree"},
+		{"none", func() { s.Git.Dirty = false; s.Git.Files = 0 }, "none"},
 	}
 	for _, step := range steps {
 		step.clear()
@@ -143,7 +147,7 @@ func TestAdviseMixedDirtCountsSpecFilesSeparately(t *testing.T) {
 	commit := gitInit(t, st)
 	commit("initial")
 	writeFile(t, st, "scratch.txt", "untracked\n")
-	newIdea(t, st, "untitled thought", nil)
+	writeFile(t, st, ".spec/notes.md", "working notes\n")
 
 	out, _, err := runAdvise("--json")
 	if err != nil {
@@ -192,10 +196,10 @@ func TestAdviseReadyWorkAndLanes(t *testing.T) {
 	}
 }
 
-func TestAdviseDriftOutranksReadyWork(t *testing.T) {
+func TestAdviseReadyWorkOutranksDrift(t *testing.T) {
 	st := setupRepo(t)
 	commit := gitInit(t, st)
-	drifted := liveFeature(t, st, "living feature", "code.txt")
+	liveFeature(t, st, "living feature", "code.txt")
 	ready := featureWithStatus(t, st, "ready feature", "accepted")
 	writeFile(t, st, "code.txt", "v1\n")
 	commit("initial")
@@ -206,11 +210,29 @@ func TestAdviseDriftOutranksReadyWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "Command: spec drift "+drifted.ID()) {
-		t.Fatalf("drift did not win:\n%s", out)
+	if !strings.Contains(out, "Command: spec apply "+ready) {
+		t.Fatalf("ready work did not win over drift:\n%s", out)
 	}
-	if strings.Contains(out, "Command: spec apply "+ready) {
-		t.Fatalf("ready work outranked drift:\n%s", out)
+	if !strings.Contains(out, "drift 1") {
+		t.Fatalf("drift missing from signals:\n%s", out)
+	}
+}
+
+func TestAdviseDriftWinsWhenNoWork(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	drifted := liveFeature(t, st, "living feature", "code.txt")
+	writeFile(t, st, "code.txt", "v1\n")
+	commit("initial")
+	writeFile(t, st, "code.txt", "v2\n")
+	commit("change covered code")
+
+	out, _, err := runAdvise("--no-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Command: spec drift "+drifted.ID()) {
+		t.Fatalf("drift did not win with no work candidates:\n%s", out)
 	}
 }
 
@@ -244,39 +266,67 @@ func TestAdviseTriageOrder(t *testing.T) {
 	writeFile(t, st, ".spec/reminders.yml", "- id: review\n  title: Monthly review\n  every: monthly\n")
 	bad := featureWithStatus(t, st, "unfinished", "accepted")
 	writeBody(t, st, bad, "# unfinished\n\n## Summary\n\nreal\n\n## Motivation\n\nTODO\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [ ] x\n")
-	newIdea(t, st, "ready thought", map[string][]string{"status": {"refined"}, "suggested_type": {"feature"}})
+	refined := newIdea(t, st, "ready thought", map[string][]string{"status": {"refined"}, "suggested_type": {"feature"}})
+	raw := newIdea(t, st, "raw thought", nil)
+
+	setStatus := func(id string, status string) {
+		t.Helper()
+		sp := st.Get(id)
+		sp.Meta["status"] = []string{status}
+		if err := writeFileAtomic(sp.Path, []byte(dumpFrontmatter(sp.Meta, sp.Body)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	out, _, err := runAdvise("--no-agent")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "Command: spec remind list") {
-		t.Fatalf("due reminder not first triage candidate:\n%s", out)
-	}
-	if err := os.Remove(filepath.Join(st.Root, ".spec", "reminders.yml")); err != nil {
-		t.Fatal(err)
-	}
-
-	out, _, err = runAdvise("--no-agent")
-	if err != nil {
-		t.Fatal(err)
-	}
 	if !strings.Contains(out, "Command: spec edit "+bad) {
-		t.Fatalf("placeholder not recommended after reminders:\n%s", out)
+		t.Fatalf("placeholder not first triage candidate:\n%s", out)
 	}
 	writeBody(t, st, bad, "# unfinished\n\n## Summary\n\nreal\n\n## Motivation\n\nreal\n\n## Design\n\nd\n\n## Acceptance Criteria\n\n- [ ] x\n")
-	sp := st.Get(bad)
-	sp.Meta["status"] = []string{"implemented"}
-	if err := writeFileAtomic(sp.Path, []byte(dumpFrontmatter(sp.Meta, sp.Body)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	setStatus(bad, "implemented")
 
 	out, _, err = runAdvise("--no-agent")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "Command: spec promote IDEA-001 feature") {
+	if !strings.Contains(out, "Command: spec promote "+refined.ID()+" feature") {
 		t.Fatalf("refined idea not recommended after placeholders:\n%s", out)
+	}
+	setStatus(refined.ID(), "discarded")
+
+	out, _, err = runAdvise("--no-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Command: spec inbox triage") {
+		t.Fatalf("untriaged inbox not recommended after refined ideas:\n%s", out)
+	}
+	setStatus(raw.ID(), "discarded")
+
+	out, _, err = runAdvise("--no-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Command: spec remind list") {
+		t.Fatalf("due reminder not last triage candidate:\n%s", out)
+	}
+}
+
+func TestAdviseAcceptCandidate(t *testing.T) {
+	st := setupRepo(t)
+	commit := gitInit(t, st)
+	id := featureWithStatus(t, st, "proposed feature", "proposed")
+	commit("initial")
+
+	out, _, err := runAdvise("--no-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Command: spec accept "+id) {
+		t.Fatalf("accept not recommended for ready non-accepted spec:\n%s", out)
 	}
 }
 
