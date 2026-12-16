@@ -125,10 +125,12 @@ Write a feature spec titled %q using EXACTLY this structure (markdown body only,
 %s
 
 Rules:
+- Use exactly the template's section headings — do not add, drop, or rename
+  them to canonical spec sections.
 - Fill in every section with concrete content; no TODO placeholders.
-- In "Requirements" reference only REQ-xxx ids listed below under "Addresses:".
-- Write Acceptance Criteria as concrete, testable checks — each should be
-  provable by a unit test or a command, not a judgment call.
+- Reference only REQ-xxx ids listed below under "Addresses:"; invent none.
+- Where the template asks for acceptance criteria or equivalent checks, write
+  them as concrete, testable checks provable by a unit test or a command.
 - Output ONLY the markdown body.
 
 %s`
@@ -143,7 +145,8 @@ Write a project spec titled %q using EXACTLY this structure (markdown body only,
 
 Rules:
 - Fill every section with content inferred from the repository context below.
-- Define requirements as "- REQ-001: ..." lines under "## Requirements".
+- Define requirements as "- REQ-001: ..." lines in the template's
+  requirements section; use exactly the template's headings.
 - Output ONLY the markdown body.
 
 Repository context:
@@ -166,8 +169,8 @@ Task %s (%s):
 %s
 
 Rules:
-- Implement the task's Acceptance Criteria with focused changes and tests where applicable.
-- Treat ## Spec Impact as the binding, reviewed statement of the intended spec impact.
+- Implement the task's acceptance criteria with focused changes and tests where applicable.
+- Treat the task's spec-impact statement as the binding, reviewed statement of the intended spec impact.
 - For spec-neutral work, avoid creating or updating behavior specs merely to satisfy coverage.
 - If the work changes behavior, create or update the appropriate PROJ/FEAT spec in the same change.
 - Keep existing living specs accurate and leave archived records alone.
@@ -185,8 +188,8 @@ Spec %s (%s):
 %s
 
 Rules:
-- Modify the codebase so the spec's Acceptance Criteria are met.
-- Write unit tests covering the Acceptance Criteria — tests are the proof of done.
+- Modify the codebase so the spec's acceptance criteria are met.
+- Write unit tests covering those criteria — tests are the proof of done.
 - Keep changes focused on this spec; do not rewrite unrelated code.
 - Keep the other specs accurate. Implemented specs are the living
   documentation of this system: if your change alters behavior that another
@@ -224,7 +227,9 @@ Rules:
 
 %s`
 
-// RefinePromptFmt is the existing-spec refinement prompt.
+// RefinePromptFmt is the existing-spec refinement prompt; %s are type, id,
+// title, body, type again, required-section list, coverage rules, and repo
+// context.
 const RefinePromptFmt = `You are improving an existing %s specification (id %s, title %q).
 
 Current body:
@@ -232,11 +237,15 @@ Current body:
 %s
 
 Rules:
-- Improve clarity and completeness; keep every existing "## Section" heading.
+- Improve clarity and completeness; keep every existing "## Section" heading —
+  same names, same order. Never rename headings to canonical spec sections.
+- The spec's required sections are: %s — each must be present as a "## "
+  heading; add a missing one rather than renaming another heading.
 - Do not invent new REQ ids; only reference existing ones.
 - Output the improved markdown body, no frontmatter or commentary; only the
   machine lines described below may follow the body.
-- For a task, clarify the plan, acceptance criteria, and intended Spec Impact.
+- For a task, clarify the plan, the checkable outcomes, and the intended
+  spec impact described in its sections.
 - Keep it a %s object. If the content clearly belongs to a different type
   (project: whole system + REQ ids; feature: behavior to build with checkable
   acceptance criteria; task: executable work with explicit spec impact; adr: a decision with rejected alternatives), add one

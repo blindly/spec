@@ -42,6 +42,11 @@ Addresses: REQ-001, REQ-002, REQ-004, REQ-007
 - Use the override in `spec new` and web spec creation. Pass the rendered
   feature template to the draft agent. When drafting falls back to offline
   creation, use the rendered override as the body if present.
+- Agent prompts stay template-faithful (TASK-035): the refine prompt names
+  the effective required sections and forbids renaming headings to
+  canonical spec sections, and the draft/bootstrap/apply prompts reference
+  the template's headings and concepts instead of hardcoded `## ` names —
+  so agent-written bodies keep validating under the repo's format.
 - Use the destination type's template when promoting an idea in the CLI or
   web UI. Preserve the template's prompts and insert idea notes at the start
   of the first level-two section for custom templates. If there is no such

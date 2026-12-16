@@ -177,3 +177,42 @@ Ship it.
 		t.Fatalf("builtin-format spec should validate without the override:\n%s", out.String())
 	}
 }
+
+// TASK-035: the refine prompt names the repo template's required sections
+// so the agent preserves repo-defined headings instead of drifting back to
+// the built-in format.
+func TestRefinePromptListsRepoTemplateSections(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake agent")
+	}
+	st := setupRepo(t)
+	writeFile(t, st, ".spec/templates/feature.md",
+		"# {{.Title}}\n\n## 5. Quality Attributes\n\nTODO\n\n## 10. SDD Artifacts\n\nTODO\n")
+	writeFile(t, st, ".spec/config.yml", "design_agent_cmd: sh refine.sh\n")
+	writeFile(t, st, "refine.sh",
+		"grep -F 'required sections are: 5. Quality Attributes, 10. SDD Artifacts' >/dev/null || exit 1\n"+
+			"cat >/dev/null\nprintf '# X\\n\\n## 5. Quality Attributes\\n\\nx\\n\\n## 10. SDD Artifacts\\n\\ny\\n'\n")
+	writeFile(t, st, "specs/features/FEAT-001-x.md", `---
+id: FEAT-001
+status: draft
+title: X
+type: feature
+---
+
+# X
+
+## 5. Quality Attributes
+
+TODO
+
+## 10. SDD Artifacts
+
+TODO
+`)
+	if err := cmdRefine(io.Discard, io.Discard, "FEAT-001"); err != nil {
+		t.Fatal(err)
+	}
+	if s := st.Get("FEAT-001"); s == nil || !strings.Contains(s.Body, "## 5. Quality Attributes") {
+		t.Fatalf("refine dropped repo template sections: %+v", s)
+	}
+}

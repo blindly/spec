@@ -461,7 +461,14 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		repo += refineFileInventory(st.Root)
 		coverageRules = coverageRefineInstructions
 	}
-	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, s.Type(), coverageRules, repo)
+	// Pin the prompt to the effective template's required sections so the
+	// agent preserves repo-defined headings instead of drifting back to the
+	// built-in format (TASK-035).
+	sections := "none"
+	if required := requiredSectionsFor(st.Root, s.Type()); len(required) > 0 {
+		sections = strings.Join(required, ", ")
+	}
+	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, sections, s.Type(), coverageRules, repo)
 	fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.Name)
 	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
