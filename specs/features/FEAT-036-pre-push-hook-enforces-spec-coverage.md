@@ -32,8 +32,9 @@ Addresses: REQ-014
 - **Spec-managed defaults, repo-overridable sources.** The built-in
   hooks are embedded in the binary (`internal/git/hooks.go`) and written to
   `.git/hooks/` by `ensureSpecHooks`, called from `syncSkills` — so
-  `spec init`, `spec sync`, `spec skill sync`, and `spec update` all
-  install or refresh them — unless git reports a null-device
+  `spec init`, `spec sync`, and `spec skill sync` install or refresh
+  them (`spec update`'s repo resync passes `--no-hooks`, TASK-033) —
+  unless git reports a null-device
   `core.hooksPath`, which means hooks are disabled and nothing is installed.
   Installed hooks remain generated output, but
   FEAT-054 adds committed repo sources under `.spec/hooks/`: a same-named

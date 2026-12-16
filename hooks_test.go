@@ -60,6 +60,27 @@ func TestRepoHooksInstallCustomHook(t *testing.T) {
 	}
 }
 
+// TASK-033: --no-hooks performs the repo sync minus git-hook writes;
+// plain sync still installs the resolved hook set.
+func TestSyncNoHooksSkipsHookWrites(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	if err := cmdSync(io.Discard, io.Discard, []string{"--quiet", "--no-hooks"}); err != nil {
+		t.Fatalf("spec sync --no-hooks: %v", err)
+	}
+	for _, name := range []string{"pre-commit", "commit-msg", "pre-push"} {
+		if _, err := os.Stat(filepath.Join(st.Root, ".git", "hooks", name)); !os.IsNotExist(err) {
+			t.Fatalf("--no-hooks installed %s", name)
+		}
+	}
+	if err := cmdSync(io.Discard, io.Discard, []string{"--quiet"}); err != nil {
+		t.Fatalf("spec sync: %v", err)
+	}
+	if got := readRepoHook(t, st, "pre-push"); got != prePushHook {
+		t.Fatal("plain sync should still install the built-in hooks")
+	}
+}
+
 // FEAT-054: a same-named repo hook replaces a built-in wholesale; removing
 // the override restores the embedded default on the next sync.
 func TestRepoHookOverridesAndRestoresBuiltIn(t *testing.T) {

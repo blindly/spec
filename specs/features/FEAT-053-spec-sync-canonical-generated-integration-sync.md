@@ -59,9 +59,15 @@ Addresses: REQ-014, REQ-017
   continue to repair hooks as well as skills. The canonical documentation,
   status, check, and update remediation text nevertheless prefer `spec
   sync` when referring to the repo-wide integration state.
+- `spec sync --no-hooks` performs the full repo sync minus git-hook
+  writes — skill installs, `.gitignore` entries, and agent pointers still
+  regenerate. It is also honored under `--all-repos`. `spec update`'s
+  post-update repo resync passes it (TASK-033): refreshing the cwd repo's
+  skill state must not install or refresh hooks in a repo the update
+  merely ran from; `spec sync`/`spec init` remain the hook installers.
 - `spec update` invokes the new canonical command through the just-installed
-  binary (`spec sync` in a repo, `spec sync --global` for user state). The
-  behavior is unchanged; only the command spelling is canonical.
+  binary (`spec sync --no-hooks` in a repo, `spec sync --global` for user
+  state).
 - This is an interface migration, not a second sync implementation. There
   must be no divergence between `spec sync` and the compatibility path.
 
@@ -74,7 +80,9 @@ Addresses: REQ-014, REQ-017
   trampolines include explicit version-skew handling for older spec binaries,
   and sync defers replacement of non-delegating legacy hooks those binaries cannot run
 - [x] `spec sync --force` and `--quiet` preserve the existing repo sync
-  flag semantics
+  flag semantics; `--no-hooks` skips git-hook writes while skills and
+  pointers still sync (also under `--all-repos`), and `spec update`'s
+  repo resync uses it
 - [x] `spec sync --global` performs the same user-level sync as
   `spec skill sync --global`
 - [x] `spec skill sync` remains accepted and behaviorally equivalent for

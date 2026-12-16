@@ -663,9 +663,10 @@ func checkSkillInstallsScoped(st Store, out io.Writer, scope checkScope) int {
 
 // syncSkills materializes the resolved skill set into each target dir.
 // force overwrites installed copies that differ from their source; without
-// it they are reported stale and left alone. Returns the number of
-// non-current paths.
-func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out io.Writer) (int, error) {
+// it they are reported stale and left alone. hooks=false skips the resolved
+// git-hook set — used by side-effect syncs that must not write into
+// .git/hooks. Returns the number of non-current paths.
+func syncSkills(st Store, cfg Config, targets []string, force, quiet, hooks bool, out io.Writer) (int, error) {
 	// generated skill dirs are install output — ensure .gitignore covers
 	// them (and secrets facts) on every repo sync, not only at spec init;
 	// repo-free library commands skip this (no .gitignore context).
@@ -682,7 +683,9 @@ func syncSkills(st Store, cfg Config, targets []string, force, quiet bool, out i
 		if err := ensureAgentPointers(st.Root, pointerOut); err != nil {
 			return 0, err
 		}
-		ensureSpecHooks(st.Root, out)
+		if hooks {
+			ensureSpecHooks(st.Root, out)
+		}
 	}
 	bad := 0
 	guard := newRepoSkillGuard()
@@ -784,8 +787,8 @@ func pruneRepoSkillTargets(st Store, guard repoSkillGuard, targets []string, res
 	return nil
 }
 
-func runRepoSync(st Store, cfg Config, targets []string, force, quiet bool, out io.Writer) error {
-	bad, err := syncSkills(st, cfg, targets, force, quiet, out)
+func runRepoSync(st Store, cfg Config, targets []string, force, quiet, hooks bool, out io.Writer) error {
+	bad, err := syncSkills(st, cfg, targets, force, quiet, hooks, out)
 	if err != nil {
 		return err
 	}
@@ -805,6 +808,7 @@ func cmdSync(out, errOut io.Writer, args []string) error {
 	allRepos := false
 	force := false
 	quiet := false
+	hooks := true
 	for _, a := range args {
 		switch a {
 		case "--global":
@@ -815,15 +819,17 @@ func cmdSync(out, errOut io.Writer, args []string) error {
 			force = true
 		case "--quiet":
 			quiet = true
+		case "--no-hooks":
+			hooks = false
 		default:
-			return fmt.Errorf("usage: spec sync [--global|--all-repos] [--force] [--quiet]")
+			return fmt.Errorf("usage: spec sync [--global|--all-repos] [--force] [--quiet] [--no-hooks]")
 		}
 	}
 	if global && allRepos {
 		return fmt.Errorf("--global and --all-repos are mutually exclusive")
 	}
 	if allRepos {
-		return syncRegisteredRepos(out, errOut, force, quiet)
+		return syncRegisteredRepos(out, errOut, force, quiet, hooks)
 	}
 	if global {
 		return cmdSkillGlobal(out, errOut, "sync", "", force, quiet)
@@ -833,10 +839,10 @@ func cmdSync(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := loadConfig(st.Root)
-	return runRepoSync(st, cfg, skillTargets(cfg), force, quiet, out)
+	return runRepoSync(st, cfg, skillTargets(cfg), force, quiet, hooks, out)
 }
 
-func syncRegisteredRepos(out, errOut io.Writer, force, quiet bool) error {
+func syncRegisteredRepos(out, errOut io.Writer, force, quiet, hooks bool) error {
 	roots := registeredRepos()
 	failed := 0
 	for _, root := range roots {
@@ -844,7 +850,7 @@ func syncRegisteredRepos(out, errOut io.Writer, force, quiet bool) error {
 			fmt.Fprintln(out, "Syncing", root)
 		}
 		cfg := loadConfig(root)
-		if err := runRepoSync(Store{Root: root}, cfg, skillTargets(cfg), force, quiet, out); err != nil {
+		if err := runRepoSync(Store{Root: root}, cfg, skillTargets(cfg), force, quiet, hooks, out); err != nil {
 			failed++
 			fmt.Fprintf(errOut, "%s: %v\n", root, err)
 		}
@@ -1010,7 +1016,7 @@ func cmdSkill(out, errOut io.Writer, args []string) error {
 		}
 		return nil
 	case "sync", "update":
-		return runRepoSync(st, cfg, targets, force || sub == "update", quiet, out)
+		return runRepoSync(st, cfg, targets, force || sub == "update", quiet, true, out)
 	}
 
 	if operand == "" {
@@ -1257,7 +1263,7 @@ func cmdSkillNew(st Store, cfg Config, name string, library, noEdit bool, out, e
 	if library {
 		return nil
 	}
-	_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, errOut)
+	_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, true, errOut)
 	return err
 }
 
@@ -1294,7 +1300,7 @@ func cmdSkillEdit(st Store, cfg Config, name string, library, local bool, out, e
 	if filepath.Dir(dir) != filepath.Join(st.Root, configDir, "skills") {
 		return nil // library file — nothing installed to refresh
 	}
-	_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, errOut)
+	_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, true, errOut)
 	return err
 }
 
@@ -1368,7 +1374,7 @@ Current skill:
 	}
 	fmt.Fprintln(out, "Refined", path, "via", ag.Name)
 	if src.Kind == "repo" {
-		_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, errOut)
+		_, err := syncSkills(st, cfg, skillTargets(cfg), false, true, true, errOut)
 		return err
 	}
 	return nil
@@ -1399,7 +1405,7 @@ func cmdSkillUse(st Store, cfg Config, targets []string, name string, out, errOu
 		fmt.Fprintln(errOut, "note: .spec/skills/"+name+" exists and takes precedence")
 	}
 	cfg.Skills = unionStrings(cfg.Skills, []string{name})
-	_, err := syncSkills(st, cfg, targets, false, true, errOut)
+	_, err := syncSkills(st, cfg, targets, false, true, true, errOut)
 	return err
 }
 
@@ -1558,7 +1564,7 @@ func cmdSkillAdopt(st Store, cfg Config, targets []string, name string, out, err
 		fmt.Fprintln(errOut, "note: still in global skills: — the repo copy shadows the library one")
 	}
 	fmt.Fprintf(out, "Adopted skill %q → %s\n", name, repoSkillDir(st.Root, name))
-	_, err = syncSkills(st, cfg, targets, false, true, errOut)
+	_, err = syncSkills(st, cfg, targets, false, true, true, errOut)
 	return err
 }
 
@@ -1732,7 +1738,7 @@ func cmdSkillImport(st Store, cfg Config, targets []string, source, sel string, 
 		}
 		fmt.Fprintf(out, "Removed source %s\n", d)
 	}
-	_, err = syncSkills(st, cfg, targets, false, true, errOut)
+	_, err = syncSkills(st, cfg, targets, false, true, true, errOut)
 	return err
 }
 
@@ -1784,7 +1790,7 @@ func cmdSkillImportAll(st Store, cfg Config, targets []string, out, errOut io.Wr
 			}
 		}
 	}
-	_, err := syncSkills(st, cfg, targets, false, true, errOut)
+	_, err := syncSkills(st, cfg, targets, false, true, true, errOut)
 	return err
 }
 

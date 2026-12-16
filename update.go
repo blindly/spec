@@ -175,15 +175,18 @@ func cmdUpdate(out, errOut io.Writer, requested string, verbose bool) error {
 // resyncAfterUpdate re-runs `spec sync` through the just-installed
 // binary so embedded-skill installs pick up the new version (this process
 // still holds the old embedded copy). Repo sync when cwd is inside a
-// spec-managed tree; global sync always. Best-effort — the update
-// already succeeded, so failures are notes, not errors.
+// spec-managed tree — with --no-hooks, so a binary update never writes
+// git hooks into a repo that merely happened to be the cwd; `spec sync`
+// or `spec init` remain the explicit hook installers. Global sync
+// always. Best-effort — the update already succeeded, so failures are
+// notes, not errors.
 func resyncAfterUpdate(self string, out, errOut io.Writer, verbose bool) {
 	syncArgs := []string{"sync"}
 	if !verbose {
 		syncArgs = append(syncArgs, "--quiet") // side-effect sync — problems only
 	}
 	if _, err := mustStore(); err == nil {
-		run := exec.Command(self, syncArgs...)
+		run := exec.Command(self, append(append([]string{}, syncArgs...), "--no-hooks")...)
 		run.Stdout, run.Stderr = out, errOut
 		if err := run.Run(); err != nil {
 			fmt.Fprintf(errOut, "note: 'spec sync' did not fully sync — see the findings above\n")

@@ -1416,7 +1416,7 @@ func TestSkillExternalTargetAbsoluteLink(t *testing.T) {
 
 	var out bytes.Buffer
 	targets := []string{filepath.Join("..", "ext")}
-	if _, err := syncSkills(st, loadConfig(st.Root), targets, false, false, &out); err != nil {
+	if _, err := syncSkills(st, loadConfig(st.Root), targets, false, false, true, &out); err != nil {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(base, "ext", "local")

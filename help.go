@@ -296,8 +296,9 @@ spec skill import [<name|path|url> [<name>]]  # pull a skill into .spec/skills/ 
                                 # local dirs; repo root or git URL picks a .spec/skills
                                 # entry; --library: into the library; in-repo sources are moved)
 spec skill check|sync [--force]   # verify / regenerate installs — links to the source (--global: user dirs)
-spec sync [--force]               # canonical repo integration sync: skills, pointers/ignores,
-                                # and resolved hooks (.spec/hooks additions/overrides; --global: user skills)
+spec sync [--force] [--no-hooks]  # canonical repo integration sync: skills, pointers/ignores,
+                                # and resolved hooks (.spec/hooks additions/overrides; --global: user
+                                # skills; --no-hooks: skills/pointers only)
 spec apply <id> # run the configured agent to implement a spec
 spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
@@ -450,12 +451,14 @@ var commandDocs = []commandDoc{
                                        persona library (~/.config/spec/personas/); use selects
                                        one for this repo; view cats one (default: active) to stdout`},
 	{"status", `  spec status [--json]               Summarize repository spec state`},
-	{"sync", `  spec sync [--global|--all-repos] [--force] [--quiet]   Regenerate spec-managed integration state:
+	{"sync", `  spec sync [--global|--all-repos] [--force] [--quiet] [--no-hooks]
+                                       Regenerate spec-managed integration state:
                                        repo skills, generated pointers/ignores, and resolved
                                        git hooks (.spec/hooks additions/overrides plus
-                                       built-in defaults). --all-repos syncs registered local
-                                       repositories. --global syncs desired and recorded user-level
-                                       skill paths; unrelated local skills are not audited.
+                                       built-in defaults). --no-hooks skips git-hook writes —
+                                       skills and pointers still sync. --all-repos syncs registered
+                                       local repositories. --global syncs desired and recorded
+                                       user-level skill paths; unrelated local skills are not audited.
                                        --force does not bypass global ownership checks.
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps [--json]                   List specs in flight (not yet done) — the queue, not the dashboard;

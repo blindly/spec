@@ -36,8 +36,12 @@ Addresses: REQ-016, REQ-017
 
 - `spec update` — after the binary is replaced, re-exec **the new
   binary** (the running process still holds the old embedded skill):
-  - `spec sync` when cwd is inside a spec-managed repo
-    (`mustStore` succeeds)
+  - `spec sync --no-hooks` when cwd is inside a spec-managed repo
+    (`mustStore` succeeds). The resync refreshes skill installs,
+    pointers, and ignores but never writes git hooks — a binary update
+    must not install hooks into a repo merely because it was the cwd
+    (TASK-033). Hooks install via `spec sync`/`spec init`; `spec check`
+    warns when they are missing or outdated.
   - `spec sync --global` always, covering desired and recorded user-level
     paths, not unrelated harness-local skills (FEAT-083)
   - Best-effort: the update already succeeded, so a sync that exits
@@ -56,7 +60,7 @@ Addresses: REQ-016, REQ-017
 
 ## Acceptance Criteria
 
-- [x] `spec update` runs `spec sync` (repo, when in one) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
+- [x] `spec update` runs `spec sync --no-hooks` (repo, when in one — skills/pointers only, never git-hook writes, TASK-033) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
 - [x] `spec update` picks the most recent release carrying the platform asset — a broken/incomplete release (empty asset list, e.g. a tag that failed the VERSION check) is skipped with a note, never strands updates; an explicit `--version`-style tag request stays strict; drafts and prereleases are never selected
 - [x] `spec check` fails on missing/stale/orphaned or blocked managed state with appropriate diff-first guidance; exact repo copies pass as valid fallback installs
 - [x] Tests cover the check audit statuses (FAIL and WARN cases)

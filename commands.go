@@ -114,7 +114,7 @@ func initRepo(out, errOut io.Writer, opts initOptions) error {
 	st := Store{Root: "."}
 	cfg := loadConfig(".")
 	targets := skillTargets(cfg)
-	if _, err := syncSkills(st, cfg, targets, false, false, out); err != nil {
+	if _, err := syncSkills(st, cfg, targets, false, false, true, out); err != nil {
 		return err
 	}
 	if err := cmdSkillGlobal(out, errOut, "sync", "", false, true); err != nil {

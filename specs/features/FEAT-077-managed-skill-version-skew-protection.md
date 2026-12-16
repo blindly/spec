@@ -6,7 +6,7 @@ promoted_from: IDEA-004
 status: implemented
 title: Managed-skill version-skew protection
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: fa36c81e3922048aa1701f6f20f57ec3a14ff6de
 ---
 
 # Managed-skill version-skew protection

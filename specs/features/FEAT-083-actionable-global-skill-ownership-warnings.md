@@ -5,7 +5,7 @@ id: FEAT-083
 status: implemented
 title: Actionable global skill ownership warnings
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: fa36c81e3922048aa1701f6f20f57ec3a14ff6de
 ---
 
 # Actionable global skill ownership warnings

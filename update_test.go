@@ -97,3 +97,27 @@ func TestPostUpdateRepoSyncNotePointsAtFindings(t *testing.T) {
 		t.Fatalf("sync finding should point at diff inspection:\n%s", out.String())
 	}
 }
+
+// TASK-033: the post-update repo resync refreshes skill/pointer state but
+// must never write git hooks into the cwd repo — hooks install via
+// explicit `spec sync`/`spec init` only.
+func TestPostUpdateResyncSkipsHooks(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "spec")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	build := exec.Command("go", "build", "-o", bin, ".")
+	if data, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, data)
+	}
+	st := setupRepo(t)
+	gitInit(t, st)
+
+	var out, errOut bytes.Buffer
+	resyncAfterUpdate(bin, &out, &errOut, false)
+	for _, name := range []string{"pre-commit", "commit-msg", "pre-push"} {
+		if _, err := os.Stat(filepath.Join(st.Root, ".git", "hooks", name)); !os.IsNotExist(err) {
+			t.Fatalf("update resync installed %s hook:\n%s\n%s", name, out.String(), errOut.String())
+		}
+	}
+}
