@@ -1,12 +1,12 @@
 ---
-covers: [review.go, diff.go, review_test.go, agentconfig.go, agentconfig_test.go, config.go, suggest.go, facts.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/project/PROJ-001-spec.md, internal/config/agent.go, internal/agent/output.go]
+covers: [internal/cli/exitcode.go, internal/cmdreview/review.go, internal/cmdreview/diff.go, internal/cmdreview/review_test.go, review_test.go, internal/config/agent.go, agentconfig_test.go, internal/cmdcheck/agentconfig_test.go, internal/cmdconfig/agentconfig_test.go, internal/config/config.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdcheck/check.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, skills/spec_test.go, specs/project/PROJ-001-spec.md, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-086
 promoted_from: IDEA-015
 status: implemented
 title: spec review command for agent-driven code review
 type: feature
-verified: c919c66cadef9b4e90b353e14fd56acca8acddbf
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec review command for agent-driven code review

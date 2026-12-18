@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, review.go, spec_test.go]
+covers: [internal/cmdspec/refine.go, internal/cli/exitcode.go, internal/cmdreview/review.go, internal/cmdspec/spec_test.go]
 created: 2026-12-14
 id: FEAT-116
 status: implemented

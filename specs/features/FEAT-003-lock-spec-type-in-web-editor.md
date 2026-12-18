@@ -1,11 +1,11 @@
 ---
-covers: [internal/web/render.go, web.go, commands.go]
+covers: [internal/web/render.go, internal/cmdweb/web.go, internal/cmdspec/new.go]
 created: 2026-11-01
 id: FEAT-003
 status: implemented
 title: Lock spec type in web editor
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Lock spec type in web editor

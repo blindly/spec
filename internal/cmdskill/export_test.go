@@ -1,0 +1,23 @@
+package cmdskill
+
+type TestAccessManagedSkillProof = managedSkillProof
+
+var TestAccessAgentGlobalSkillDirs = agentGlobalSkillDirs
+var TestAccessAssertSkillTestAbsent = assertSkillTestAbsent
+var TestAccessContains = contains
+var TestAccessEmbeddedSkillDigest = embeddedSkillDigest
+var TestAccessEnsureSpecHooks = ensureSpecHooks
+var TestAccessGlobalSkillTestHome = globalSkillTestHome
+var TestAccessMeasureSkillInstall = measureSkillInstall
+var TestAccessMustGitHooksDir = mustGitHooksDir
+var TestAccessReadRepoHook = readRepoHook
+var TestAccessReadSkillTestInventory = readSkillTestInventory
+var TestAccessRunGlobalSkillTestSync = runGlobalSkillTestSync
+var TestAccessSaveSkillInventory = saveSkillInventory
+var TestAccessSetupOverlappingRepoGlobalSkill = setupOverlappingRepoGlobalSkill
+var TestAccessSkillInventoryPath = skillInventoryPath
+var TestAccessSkillStamp = skillStamp
+var TestAccessSkillTestLstat = skillTestLstat
+var TestAccessSkillTestSymlink = skillTestSymlink
+var TestAccessSpecHookManifestFile = specHookManifestFile
+var TestAccessWriteSkillAt = writeSkillAt

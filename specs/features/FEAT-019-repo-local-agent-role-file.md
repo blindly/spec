@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, role.go, agent.go, main.go, help.go, commands.go, driftcmd.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/repo/role.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, main.go, internal/cmddoc/help.go, internal/cmdspec/apply.go, internal/cmdspec/draft.go, internal/cmdspec/refine.go, internal/cmdreport/status.go, internal/cmdreview/driftcmd.go]
 created: 2026-11-02
 id: FEAT-019
 status: implemented
 title: Repo-local agent role file
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Repo-local agent role file

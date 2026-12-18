@@ -1,5 +1,5 @@
 ---
-covers: [internal/web/render.go, archive.go, commands.go, help.go, inbox.go, main.go, store.go, web.go, agent.go, config.go, templates.go, internal/spec/spec.go, internal/spec/store.go, internal/agent/output.go]
+covers: [internal/web/render.go, internal/cmdspec/archive.go, internal/repo/repo.go, internal/cmdreport/report.go, internal/cmdspec/apply.go, internal/cmddoc/help.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, main.go, internal/repo/store.go, internal/spec/spec.go, internal/spec/store.go, internal/cmdweb/web.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/config/config.go, internal/repo/templates.go, skills/payload.go]
 created: 2026-11-01
 depends_on: [FEAT-006, FEAT-008]
 id: FEAT-007

@@ -1,11 +1,11 @@
 ---
-covers: [update.go, facts.go, skill.go, spec_test.go, skill_test.go, update_test.go, help.go, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
+covers: [internal/cmdupdate/update.go, internal/cmdcheck/check.go, internal/cmdskill/skill.go, internal/cmdskill/spec_test.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdupdate/update_test.go, internal/cmddoc/help.go, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
 created: 2026-11-20
 id: FEAT-031
 status: implemented
 title: Post-update resync and skill install audit
 type: feature
-verified: 1751242ee09496a41c39f0b3615b1b669685dcc7
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Post-update resync and skill install audit

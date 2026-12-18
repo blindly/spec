@@ -1,12 +1,12 @@
 ---
-covers: [internal/web/render.go, agent.go, commands.go, config.go, help.go, inbox.go, main.go, store.go, templates.go, web.go, system.go, internal/spec/spec.go, internal/spec/store.go, internal/agent/output.go]
+covers: [internal/web/render.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/new.go, internal/cmdreport/report.go, internal/config/config.go, internal/cmddoc/help.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, main.go, internal/repo/store.go, internal/spec/spec.go, internal/spec/store.go, internal/repo/templates.go, skills/payload.go, internal/cmdweb/web.go, internal/cmdreview/system.go, internal/git/drift.go]
 created: 2026-11-01
 depends_on: FEAT-006
 id: FEAT-008
 status: implemented
 title: Inbox for untyped ideas
 type: feature
-verified: bd9aa60bb623fafbd7b8da0e019fba9b38f07d8d
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Inbox for untyped ideas

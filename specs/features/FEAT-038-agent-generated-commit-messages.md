@@ -1,12 +1,12 @@
 ---
-covers: [commit.go, commit_agent_test.go, agent.go, help.go, README.md, internal/agent/output.go]
+covers: [internal/cmdgit/commit.go, internal/git/git.go, internal/cmdgit/commit_agent_test.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmddoc/help.go, README.md]
 created: 2026-11-23
 depends_on: [FEAT-037, FEAT-036, FEAT-014]
 id: FEAT-038
 status: implemented
 title: spec commit --agent — agent-generated commit messages
 type: feature
-verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec commit --agent — agent-generated commit messages

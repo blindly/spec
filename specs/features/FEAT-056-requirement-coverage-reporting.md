@@ -1,11 +1,11 @@
 ---
-covers: [internal/cli/report.go, commands.go, archive_test.go, spec_test.go, task_test.go]
+covers: [internal/cli/report.go, internal/cmdreport/report.go, internal/cmdreport/status.go, internal/repo/repo.go, internal/cmdspec/archive_test.go, internal/cmdweb/archive_test.go, internal/cmdreport/spec_test.go, internal/cmdhelp/task_test.go, internal/cmdspec/task_test.go, internal/cmdweb/task_test.go, task_test.go]
 created: 2026-12-03
 id: FEAT-056
 status: implemented
 title: Requirement coverage reporting
 type: feature
-verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Requirement coverage reporting

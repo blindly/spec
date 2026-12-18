@@ -1,5 +1,5 @@
 ---
-covers: [suggest.go, suggest_test.go, commands.go, help.go, completion.go, README.md]
+covers: [internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmdconfig/configcmd.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md]
 created: 2026-12-01
 id: FEAT-051
 status: implemented

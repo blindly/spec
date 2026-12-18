@@ -1,12 +1,12 @@
 ---
-covers: [acceptance.go, acceptance_test.go, commands.go, config.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+covers: [internal/cmdreview/acceptance.go, internal/cmdreview/acceptance_test.go, internal/cmdspec/apply.go, internal/config/config.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
 id: FEAT-108
 promoted_from: IDEA-008
 status: implemented
 title: Independent post-apply acceptance review
 type: feature
-verified: 5a9234795af6ede814d2d661eb90e234339a6701
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Independent post-apply acceptance review

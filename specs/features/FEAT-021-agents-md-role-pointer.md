@@ -1,11 +1,11 @@
 ---
-covers: [role.go, persona.go, templates.go, role_test.go, persona_test.go]
+covers: [internal/repo/role.go, internal/repo/persona.go, internal/repo/templates.go, skills/payload.go, internal/repo/role_test.go, role_test.go, internal/repo/persona_test.go, persona_test.go]
 created: 2026-11-02
 id: FEAT-021
 status: implemented
 title: AGENTS.md role pointer
 type: feature
-verified: 97b41706fe9da631c5436a2cba877d0fae845f03
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # AGENTS.md role pointer

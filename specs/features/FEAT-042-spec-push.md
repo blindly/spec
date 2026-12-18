@@ -1,12 +1,12 @@
 ---
-covers: [push.go, commands.go, main.go, help.go, completion.go, internal/git/git.go, internal/git/coverage.go]
+covers: [internal/cmdgit/push.go, internal/cmdcheck/validate.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/git/git.go, internal/git/coverage.go]
 created: 2026-11-25
 depends_on: [FEAT-036, FEAT-037]
 id: FEAT-042
 status: implemented
 title: spec push — Go-native push with coverage enforcement
 type: feature
-verified: 9fe58b17f78b393c46f7f4ecf6b9fafcfed7bbaf
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec push — Go-native push with coverage enforcement

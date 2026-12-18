@@ -1,5 +1,5 @@
 ---
-covers: [internal/agent/catalog.go, suggest.go, agent.go, agentconfig.go, suggest_test.go, README.md, help.go, internal/config/agent.go, internal/config/config.go, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/catalog.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/config/agent.go, internal/cmdconfig/suggest_test.go, suggest_test.go, README.md, internal/cmddoc/help.go, internal/config/config.go]
 created: 2026-12-06
 depends_on: [FEAT-072]
 id: FEAT-075

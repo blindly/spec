@@ -1,12 +1,12 @@
 ---
-covers: [version.go, version_test.go, commit.go, config.go, main.go, help.go, completion.go]
+covers: [internal/buildinfo/stamp.go, internal/cmdgit/version.go, internal/cmdgit/version_test.go, internal/cmdgit/commit.go, internal/git/git.go, internal/config/config.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go]
 created: 2026-11-24
 depends_on: [FEAT-037, FEAT-036]
 id: FEAT-039
 status: implemented
 title: VERSION stamping in spec commit and spec release
 type: feature
-verified: d50354f31a482b6107ab406c679b4811aa7e1704
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # FEAT-039: VERSION stamping in spec commit and `spec release`

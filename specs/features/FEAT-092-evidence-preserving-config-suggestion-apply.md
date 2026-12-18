@@ -1,5 +1,5 @@
 ---
-covers: [internal/agent/catalog.go, suggest.go, suggest_test.go, devin_models_test.go]
+covers: [internal/agent/catalog.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmdconfig/devin_models_test.go]
 created: 2026-12-10
 depends_on: [FEAT-051, FEAT-091]
 id: FEAT-092
@@ -7,7 +7,7 @@ promoted_from: IDEA-022
 status: implemented
 title: Evidence-preserving config suggestion apply
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Evidence-preserving config suggestion apply

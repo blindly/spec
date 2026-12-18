@@ -1,11 +1,11 @@
 ---
-covers: [skill.go, skilldiff.go, frontmatter.go, internal/spec/frontmatter.go, config.go, help.go, completion.go, skill_test.go, README.md, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
+covers: [internal/cmdskill/skill.go, internal/cmdskill/skilldiff.go, internal/spec/frontmatter.go, internal/config/config.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, README.md, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
 created: 2026-11-23
 id: FEAT-033
 status: implemented
 title: Skill discovery, diff, and library hygiene
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Skill discovery, diff, and library hygiene

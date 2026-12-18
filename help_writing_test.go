@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/blindly/spec/internal/cmddoc"
 )
 
 func TestHelpNewTeachesCraft(t *testing.T) {
@@ -50,13 +52,13 @@ func TestHelpWritingTopic(t *testing.T) {
 
 // The writing guide must not shadow a command and is advertised in usage.
 func TestWritingTopicRegistered(t *testing.T) {
-	if _, ok := commandDocByName["writing"]; ok {
+	if _, ok := cmddoc.CommandDocByName["writing"]; ok {
 		t.Fatal("writing must be a topic, not a command")
 	}
-	if _, ok := topicDocByName["writing"]; !ok {
+	if _, ok := cmddoc.TopicDocByName["writing"]; !ok {
 		t.Fatal("writing topic not registered")
 	}
-	if !strings.Contains(usage, "spec help writing") {
+	if !strings.Contains(cmddoc.Usage, "spec help writing") {
 		t.Fatal("usage should advertise spec help writing")
 	}
 }

@@ -1,12 +1,12 @@
 ---
-covers: [skill.go, facts.go, skill_tracked_test.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/cmdskill/skill.go, internal/cmdcheck/check.go, internal/cmdskill/skill_tracked_test.go, internal/cmdskill/skill_tracked_integration_test.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-12-11
 id: FEAT-101
 promoted_from: IDEA-016
 status: implemented
 title: Detect tracked generated skill installs
 type: feature
-verified: 179376a4eba2ea43ce26bcbaa40dacaf67115f3c
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Detect tracked generated skill installs

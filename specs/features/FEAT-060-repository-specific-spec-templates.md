@@ -1,11 +1,11 @@
 ---
-covers: [internal/web/render.go, templates.go, commands.go, inbox.go, web.go, help.go, templates_test.go, README.md, skills/spec/SKILL.md]
+covers: [internal/web/render.go, internal/repo/templates.go, skills/payload.go, internal/cmdspec/new.go, internal/cmdspec/draft.go, internal/cmdspec/refine.go, internal/cmdcheck/validate.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdweb/web.go, internal/cmddoc/help.go, internal/cmdspec/templates_test.go, internal/cmdweb/templates_test.go, internal/repo/templates_test.go, templates_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-060
 status: implemented
 title: Repository-specific spec templates
 type: feature
-verified: 9442617140dc2f1b0fe36e7e303e2365361667a4
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Repository-specific spec templates

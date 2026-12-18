@@ -1,5 +1,5 @@
 ---
-covers: [flow.go, flow_test.go, main.go, commands.go, agent.go, internal/agent/prompt.go, acceptance.go, review.go, completion.go, help.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdspec/flow.go, internal/cmdspec/flow_test.go, flow_test.go, main.go, internal/cmdspec/apply.go, internal/cmdspec/accept.go, internal/cmdspec/refine.go, internal/cmdspec/args.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/agent/prompt.go, internal/cmdreview/acceptance.go, internal/cli/exitcode.go, internal/cmdreview/review.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-18
 id: FEAT-119
 status: implemented
@@ -71,7 +71,7 @@ Addresses: REQ-045
   prompt(s) that would run without executing anything, mirroring `spec
   apply --print`.
 - Requirement (g): Flow MUST refuse archived specs, ideas (direct to
-  `spec promote`), done-status specs, and — if FEAT-118 lands — deferred
+  `spec promote`), done-status specs, and deferred
   specs unless `--force`. It MUST NOT run `spec commit`; finishing prints
   the suggested commit command instead.
 - Requirement (h): The review stage MUST be skipped with a note when the
@@ -81,13 +81,13 @@ Addresses: REQ-045
 
 ## Design
 
-- New `flow.go` implements `cmdFlow`; `main.go` registers `flow` with
-  flag parsing matching `apply`'s manual style (Go's flag package stops
-  at the first positional arg).
-- Stage plan: a `[]flowStage` computed once from spec status and flag
+- `internal/cmdspec/flow.go` implements `CmdFlow` and parses flags using
+  the same manual style as `apply` (Go's flag package stops at the
+  first positional arg). `main.go` registers the command.
+- Stage plan: a slice of stages computed once from spec status and flag
   bounds; each stage is a function taking `(in, out, errOut)` and
-  delegating to the existing implementation (`refine`, `cmdAccept`,
-  `cmdApply`, `cmdReview`) rather than duplicating logic. Stages re-read
+  delegating to the existing implementation (`Refine`, `CmdAccept`,
+  `CmdApply`, `ReviewChanges`) rather than duplicating logic. Stages re-read
   spec state at their start, so a pre-apply hook that rewrites the spec
   is honored.
 - Refine-as-remediation: preview unresolved placeholders and, when
@@ -95,7 +95,9 @@ Addresses: REQ-045
   sections and feature coverage. If an issue is found and a design agent is
   configured, refine and recheck. Never probe arbitrary hooks: the accept
   and apply stages still run their configured hooks, which can also report
-  repo-wide problems. With no design agent, proceed to the downstream gate.
+  repo-wide problems. With no design agent, both execution and `--print`
+  omit refine from the plan (unless `--force-refine` was requested) and
+  proceed to the downstream gate.
 - Confirmation: print the stage plan with agent roles and ask [y/N] once.
   Non-interactive runs require `--yes`. Approval covers optional post-apply
   acceptance review and drift rewrites when those reviews are enabled.
@@ -113,8 +115,9 @@ Addresses: REQ-045
   earlier stages change the working tree.
 - Deferral is enforced via `Spec.IsDeferred`; `--force` only overrides that
   refusal. It does not bypass placeholders or a configured hook.
-- Docs: `help.go` workflow section and README gain the command; the spec
-  skill's lifecycle description notes flow as the single-command path.
+- Docs: the workflow section in `internal/cmddoc/help.go` and the README
+  describe the command; the spec skill notes flow as the single-command
+  lifecycle path.
 
 ## Acceptance Criteria
 

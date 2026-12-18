@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, reminders.go, reminders_test.go, commands.go, agent.go, facts.go, main.go, skills/spec/SKILL.md, spec_test.go, README.md, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/repo/reminders.go, internal/repo/reminders_test.go, internal/cmdreport/status.go, internal/cmdspec/apply.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdcheck/check.go, internal/repo/checkscope.go, internal/repo/facts.go, main.go, skills/spec/SKILL.md, skills/spec_test.go, README.md]
 created: 2026-11-05
 id: FEAT-023
 status: implemented
 title: Recurring task reminders
 type: feature
-verified: 61c58ac3433a89451931945bf225b6676001bf6d
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Recurring task reminders

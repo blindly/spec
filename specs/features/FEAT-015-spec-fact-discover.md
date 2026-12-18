@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, factdiscover.go, factdiscover_test.go, facts.go, help.go, main.go]
+covers: [internal/agent/prompt.go, internal/repo/factdiscover.go, internal/repo/factdiscover_test.go, internal/repo/facts.go, internal/cmddoc/help.go, main.go]
 created: 2026-11-02
 id: FEAT-015
 status: implemented
 title: spec fact discover
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec fact discover

@@ -1,11 +1,12 @@
 ---
+covers: [internal/cmddoc/help.go, internal/cmddoc/help_topics.go, help_writing_test.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
-covers: [help.go, help_topics.go, help_writing_test.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 id: FEAT-105
 promoted_from: IDEA-015
 status: implemented
 title: spec help new teaches spec-writing craft
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec help new teaches spec-writing craft

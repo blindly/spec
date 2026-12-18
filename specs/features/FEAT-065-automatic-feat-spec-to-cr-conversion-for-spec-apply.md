@@ -1,12 +1,12 @@
 ---
-covers: [preapply.go, preapply_test.go, commands.go, worktree.go, config.go, apply_test.go, spec_test.go, help.go, README.md, skills/spec/SKILL.md, internal/config/config.go, internal/git/worktree.go]
+covers: [internal/cmdspec/preapply.go, internal/cmdspec/preapply_test.go, internal/cmdspec/apply.go, internal/cmdspec/worktree.go, internal/config/config.go, internal/cmdspec/apply_test.go, internal/cmdspec/spec_test.go, skills/spec_test.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, internal/git/worktree.go]
 created: 2026-12-04
 id: FEAT-065
 promoted_from: IDEA-007
 status: implemented
 title: Automatic FEAT spec to CR conversion for spec apply
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Automatic FEAT spec to CR conversion for spec apply

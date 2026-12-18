@@ -1,12 +1,12 @@
 ---
-covers: [drift.go, driftcmd.go, jsonout.go, drift_test.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/drift.go]
+covers: [internal/git/drift.go, internal/cmdreview/driftcmd.go, internal/cmdreview/drift_json.go, apply_drift_test.go, drift_docs_test.go, internal/cmdreview/drift_test.go, internal/cmdspec/apply_drift_test.go, internal/cmdweb/drift_test.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-12
 id: FEAT-109
 promoted_from: IDEA-011
 status: implemented
 title: Stronger coverage inference
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Stronger coverage inference

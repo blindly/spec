@@ -1,10 +1,11 @@
 ---
-covers: [facts.go, skill.go, main.go, help.go, completion.go, facts_test.go, README.md]
+covers: [internal/cmdcheck/check.go, internal/repo/checkscope.go, internal/cmdskill/skill.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/repo/facts_test.go, README.md]
 created: 2026-12-03
 id: FEAT-058
 status: implemented
 title: Scoped spec check
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Scoped spec check

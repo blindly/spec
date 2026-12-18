@@ -1,12 +1,12 @@
 ---
-covers: [inbox.go, refine_idea_test.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdspec/refine_idea_test.go, refine_idea_test.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-05
 id: FEAT-069
 promoted_from: IDEA-004
 status: implemented
 title: Batch first-pass refinement for inbox ideas
 type: feature
-verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Batch first-pass refinement for inbox ideas

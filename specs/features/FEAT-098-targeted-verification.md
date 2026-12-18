@@ -1,12 +1,12 @@
 ---
-covers: [config.go, commands.go, main.go, help.go, README.md, spec_test.go, args_test.go, apply_test.go, commit.go, completion.go, done.go, suggest.go, suggest_test.go, verify.go, verifyconfig.go, verify_test.go, internal/config/verify.go, internal/config/verify_test.go, internal/config/config.go]
+covers: [internal/config/config.go, internal/maintenance/pipelines.go, internal/cmdspec/apply.go, main.go, internal/cmddoc/help.go, README.md, internal/cmdspec/spec_test.go, internal/cmdconfig/spec_test.go, internal/maintenance/args_test.go, internal/cmdspec/apply_test.go, internal/cmdgit/commit.go, internal/git/git.go, internal/cmdhelp/completion.go, internal/cmdspec/done.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmdreview/verify_paths.go, internal/config/verify.go, internal/maintenance/verify.go, internal/maintenance/verify_integration_test.go, internal/maintenance/verify_test.go, verify_test.go, internal/config/verify_test.go]
 created: 2026-12-11
 id: FEAT-098
 promoted_from: IDEA-007
 status: implemented
 title: Targeted verification
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Targeted verification

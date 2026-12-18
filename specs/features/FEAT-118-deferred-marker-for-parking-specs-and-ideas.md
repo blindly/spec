@@ -1,10 +1,11 @@
 ---
-covers: [internal/spec/spec.go, commands.go, advise.go, inbox.go, inbox_triage.go, jsonout.go, web.go, internal/cli/ps.go, defer.go, defer_test.go, refine_idea_test.go, help.go, README.md, completion.go, crossrepo.go, crossrepo_test.go, main.go, skills/spec/SKILL.md]
+covers: [internal/spec/spec.go, internal/cmdspec/accept.go, internal/cmdspec/apply.go, internal/cmdspec/archive.go, internal/cmdreport/roadmap.go, internal/cmdcheck/dependency.go, internal/cmdreport/status.go, internal/cmdreport/advise.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdspec/inbox_triage.go, internal/cmdreport/roadmap_json.go, internal/cmdreport/status_json.go, internal/cmdreport/ps_json.go, internal/cmdspec/inbox_json.go, internal/cmdweb/web.go, internal/cli/ps.go, internal/cmdspec/defer.go, defer_test.go, internal/cmdweb/defer_test.go, internal/cmdspec/refine_idea_test.go, refine_idea_test.go, internal/cmddoc/help.go, README.md, internal/cmdhelp/completion.go, internal/cmdcheck/crossrepo.go, internal/cmdcheck/crossrepo_test.go, internal/cmdreport/crossrepo_test.go, main.go, skills/spec/SKILL.md]
 created: 2026-12-18
 id: FEAT-118
 status: implemented
 title: Deferred marker for parking specs and ideas
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Deferred marker for parking specs and ideas

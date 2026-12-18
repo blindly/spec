@@ -1,5 +1,5 @@
 ---
-covers: commands.go
+covers: internal/cmdspec/apply.go
 created: 2026-11-01
 id: FEAT-001
 status: implemented

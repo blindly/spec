@@ -1,11 +1,12 @@
 ---
-covers: [internal/agent/catalog.go, agent.go, skill.go, suggest.go, config.go, help.go, README.md, spec_test.go, skill_test.go, suggest_test.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/catalog.go, internal/agent/run.go, internal/cmdskill/skill.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/config/config.go, internal/cmddoc/help.go, README.md, internal/agent/command_regression_test.go, internal/cmdconfig/spec_test.go, internal/cmdcheck/spec_test.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/agent/output.go]
 created: 2026-12-05
+depends_on: [FEAT-045, FEAT-068]
 id: FEAT-071
 status: implemented
-depends_on: [FEAT-045, FEAT-068]
 title: first-class freehand agent support
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # first-class freehand agent support

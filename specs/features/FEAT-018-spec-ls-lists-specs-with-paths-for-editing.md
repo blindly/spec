@@ -1,11 +1,11 @@
 ---
-covers: [internal/cli/report.go, commands.go, main.go, help.go, spec_test.go]
+covers: [internal/cli/report.go, internal/cmdreport/report.go, main.go, internal/cmddoc/help.go, internal/cmdreport/spec_test.go]
 created: 2026-11-02
 id: FEAT-018
 status: implemented
 title: spec ls lists specs with paths for editing
 type: feature
-verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec ls lists specs with paths for editing

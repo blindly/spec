@@ -1,10 +1,11 @@
 ---
-covers: [migrate.go, migrate_test.go, main.go, help.go, completion.go, README.md]
+covers: [internal/cmdconfig/migrate.go, internal/repoinfo/files.go, internal/cmdconfig/migrate_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md]
+depends_on: FEAT-047
 id: FEAT-048
-type: feature
 status: implemented
-depends_on: [FEAT-047]
 title: spec migrate — named convention migrations
+type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 ## Summary

@@ -1,12 +1,12 @@
 ---
-covers: [commands.go, audit_test.go, main.go, help.go, completion.go, preset.go, suggest.go, internal/config/config.go, README.md]
+covers: [internal/maintenance/pipelines.go, internal/maintenance/audit_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/cmdconfig/preset.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/config/config.go, README.md]
 created: 2026-12-15
 id: FEAT-117
 promoted_from: IDEA-029
 status: implemented
 title: spec audit — configured non-gating health checks
 type: feature
-verified: 7520e8b1cbb67da149074330c76bea9e5db91129
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec audit — configured non-gating health checks

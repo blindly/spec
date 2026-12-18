@@ -1,11 +1,11 @@
 ---
-covers: [commands.go, done.go, main.go, store.go, templates.go, help.go, completion.go, task_test.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go, internal/spec/store.go]
+covers: [internal/cmdcheck/validate.go, internal/cmdspec/done.go, main.go, internal/repo/store.go, internal/spec/spec.go, internal/spec/store.go, internal/repo/templates.go, skills/payload.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/cmdhelp/task_test.go, internal/cmdspec/task_test.go, internal/cmdweb/task_test.go, task_test.go, README.md, AGENTS.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-057
 status: implemented
 title: Task completion metadata and spec done
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Task completion metadata and spec done

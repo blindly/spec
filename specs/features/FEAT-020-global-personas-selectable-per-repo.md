@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, persona.go, role.go, config.go, agent.go, commands.go, main.go, help.go, role_test.go, persona_test.go, internal/config/config.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/repo/persona.go, internal/repo/role.go, internal/config/config.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdreport/status.go, internal/cmdspec/apply.go, internal/cmdspec/draft.go, internal/cmdspec/refine.go, main.go, internal/cmddoc/help.go, internal/repo/role_test.go, role_test.go, internal/repo/persona_test.go, persona_test.go]
 created: 2026-11-02
 id: FEAT-020
 status: implemented
 title: Global personas selectable per repo
 type: feature
-verified: 97b41706fe9da631c5436a2cba877d0fae845f03
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Global personas selectable per repo

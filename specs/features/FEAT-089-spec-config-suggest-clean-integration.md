@@ -1,5 +1,5 @@
 ---
-covers: [suggest.go, suggest_test.go, help.go, README.md, specs/project/PROJ-001-spec.md, specs/features/FEAT-051-spec-config-suggest-repo-detected-config-entries.md, specs/features/FEAT-088-spec-clean-run-the-clean-command-list.md]
+covers: [internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmddoc/help.go, README.md, specs/project/PROJ-001-spec.md, specs/features/FEAT-051-spec-config-suggest-repo-detected-config-entries.md, specs/features/FEAT-088-spec-clean-run-the-clean-command-list.md]
 created: 2026-12-09
 depends_on: FEAT-088
 id: FEAT-089

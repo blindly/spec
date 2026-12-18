@@ -1,11 +1,11 @@
 ---
-covers: [commands.go, skill.go, update.go, completion.go, spec_test.go, skill_test.go, completion_test.go, help.go, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
+covers: [internal/cmdskill/init.go, internal/repo/pointers.go, internal/cmdskill/skill.go, internal/cmdupdate/update.go, internal/cmdhelp/completion.go, internal/cmdskill/spec_integration_test.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, completion_test.go, internal/cmddoc/help.go, README.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
 created: 2026-11-20
 id: FEAT-032
 status: implemented
 title: Self-maintaining generated files
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Self-maintaining generated files

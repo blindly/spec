@@ -1,10 +1,11 @@
 ---
-covers: [persona.go, persona_validation.go, persona_test.go, internal/agent/prompt.go, suggest.go, suggest_test.go, facts.go, describe.go, help.go, README.md]
+covers: [internal/repo/persona.go, internal/repo/persona_meta.go, internal/repo/persona_test.go, persona_test.go, internal/agent/prompt.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmdcheck/check.go, internal/cmdconfig/describe.go, internal/repoinfo/detect.go, internal/cmddoc/help.go, README.md]
 created: 2026-12-14
 id: FEAT-114
 status: implemented
 title: Validate configured persona
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Validate configured persona

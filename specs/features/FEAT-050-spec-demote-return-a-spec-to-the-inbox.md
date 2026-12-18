@@ -1,10 +1,11 @@
 ---
-covers: [inbox.go, main.go, help.go, completion.go, README.md, demote_test.go]
+covers: [internal/cmdspec/inbox.go, internal/repo/metadata.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, internal/cmdspec/demote_test.go]
 created: 2026-12-01
 id: FEAT-050
 status: implemented
 title: spec demote — return a spec to the inbox
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec demote — return a spec to the inbox

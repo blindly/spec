@@ -1,11 +1,11 @@
 ---
-covers: [commit.go, commit_test.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdgit/commit.go, internal/git/git.go, internal/cmdgit/commit_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, skills/spec/SKILL.md]
 created: 2026-11-23
 id: FEAT-037
 status: implemented
 title: spec commit — staging, message, and spec attestation
 type: feature
-verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec commit — staging, message, and spec attestation

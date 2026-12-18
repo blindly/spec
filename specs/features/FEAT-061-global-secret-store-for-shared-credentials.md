@@ -1,12 +1,12 @@
 ---
-covers: [facts.go, globalsecrets.go, globalsecrets_test.go, factcheck.go, factdiscover.go, agent.go, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/repo/facts.go, internal/repo/globalsecrets.go, internal/repo/globalsecrets_test.go, internal/repo/factcheck.go, internal/repo/factdiscover.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go]
 created: 2026-12-03
 id: FEAT-061
 promoted_from: IDEA-001
 status: implemented
 title: Global secret store for shared credentials
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Global secret store for shared credentials

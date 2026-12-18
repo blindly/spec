@@ -1,5 +1,5 @@
 ---
-covers: [internal/web/render.go, commands.go, config.go, web.go, agent.go, archive.go, help.go, main.go, templates.go, system.go, internal/agent/output.go]
+covers: [internal/web/render.go, internal/cmdreport/status.go, internal/config/config.go, internal/cmdweb/web.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/archive.go, internal/repo/repo.go, internal/cmddoc/help.go, main.go, internal/repo/templates.go, skills/payload.go, internal/cmdreview/system.go, internal/git/drift.go]
 created: 2026-11-01
 id: FEAT-006
 status: implemented

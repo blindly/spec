@@ -1,12 +1,12 @@
 ---
-covers: [internal/cli/report.go, jsonout.go, jsonout_test.go, commands.go, inbox.go, driftcmd.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cli/report.go, internal/cmdreport/list_json.go, internal/cmdreport/roadmap_json.go, internal/cmdreport/ps_json.go, internal/cmdreport/status_json.go, internal/cmdspec/inbox_json.go, internal/cmdreview/drift_json.go, internal/repo/jsonout.go, internal/cmdreport/jsonout_test.go, internal/cmdreview/jsonout_test.go, internal/cmdspec/jsonout_test.go, internal/cmdreport/report.go, internal/cmdreport/status.go, internal/cmdreport/ps.go, internal/cmdreport/roadmap.go, internal/cmdreport/args.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdreview/driftcmd.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-11
 id: FEAT-100
 promoted_from: IDEA-010
 status: implemented
 title: Machine-readable command output
 type: feature
-verified: e6ad93ef2bfa962e020a13219a72dcd69a45ad47
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Machine-readable command output

@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/catalog.go, agent.go, suggest.go, suggest_test.go, facts.go, facts_test.go, spec_test.go, agentconfig_test.go, devin_models_test.go, testdata/devin-models.txt, help.go, README.md, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/catalog.go, internal/agent/run.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmdcheck/check.go, internal/repo/facts_test.go, internal/agent/command_regression_test.go, internal/cmdcheck/spec_test.go, agentconfig_test.go, internal/cmdcheck/agentconfig_test.go, internal/cmdconfig/agentconfig_test.go, internal/cmdconfig/devin_models_test.go, internal/cmdconfig/testdata/devin-models.txt, internal/cmddoc/help.go, README.md, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-079
 status: implemented
 title: devin model catalog and injection support
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # devin model catalog and injection support

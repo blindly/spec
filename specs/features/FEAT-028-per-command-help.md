@@ -1,11 +1,11 @@
 ---
-covers: [help.go, main.go, spec_test.go, completion_test.go]
+covers: [internal/cmddoc/help.go, main.go, main_test.go, completion_test.go]
 created: 2026-11-18
 id: FEAT-028
 status: implemented
 title: Per-command help
 type: feature
-verified: 1753f80038be75249b0777d513bb30848de17789
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Per-command help

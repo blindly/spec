@@ -1,11 +1,11 @@
 ---
-covers: [internal/cli/ps.go, main.go, commands.go, help.go, completion.go, spec_test.go, README.md]
+covers: [internal/cli/ps.go, main.go, internal/cmdreport/ps.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, main_test.go, README.md]
 created: 2026-11-23
 id: FEAT-035
 status: implemented
 title: spec ps — the in-flight queue
 type: feature
-verified: e6ad93ef2bfa962e020a13219a72dcd69a45ad47
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec ps — the in-flight queue

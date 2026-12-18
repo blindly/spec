@@ -3,13 +3,19 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/blindly/spec/internal/cmdreport"
+	"github.com/blindly/spec/internal/cmdspec"
+	"github.com/blindly/spec/internal/config"
+	"github.com/blindly/spec/internal/repo"
+	"github.com/blindly/spec/internal/spec"
+	"github.com/blindly/spec/internal/testutil"
+	"github.com/blindly/spec/internal/testutil/repofixture"
 )
 
 func runDeferralCommand(t *testing.T, args ...string) string {
@@ -32,15 +38,15 @@ func readDeferralJSON[T any](t *testing.T, args ...string) T {
 }
 
 func TestDeferredSpecsLeaveReadinessAndPreserveStatus(t *testing.T) {
-	st := setupRepo(t)
-	accepted := featureWithStatus(t, st, "Ready to implement", "accepted")
-	proposed := featureWithStatus(t, st, "Ready to approve", "proposed")
-	blocked := featureWithStatus(t, st, "Has a prerequisite", "accepted")
-	if err := setSpecMeta(st.Get(blocked), map[string][]string{"depends_on": {accepted}}); err != nil {
+	st := repofixture.Setup(t)
+	accepted := testutil.FeatureWithStatus(t, st, "Ready to implement", "accepted")
+	proposed := testutil.FeatureWithStatus(t, st, "Ready to approve", "proposed")
+	blocked := testutil.FeatureWithStatus(t, st, "Has a prerequisite", "accepted")
+	if err := repo.SetSpecMeta(st.Get(blocked), map[string][]string{"depends_on": {accepted}}); err != nil {
 		t.Fatal(err)
 	}
 	before := runDeferralCommand(t, "roadmap")
-	baseline := readDeferralJSON[adviceReport](t, "advise", "--json").Signals
+	baseline := readDeferralJSON[cmdreport.AdviceReport](t, "advise", "--json").Signals
 	if baseline.ReadyWork.Count != 1 || baseline.ReadyWork.Items[0].ID != accepted ||
 		baseline.Acceptable.Count != 1 || baseline.Acceptable.Items[0].ID != proposed {
 		t.Fatalf("unexpected baseline: ready=%+v acceptable=%+v", baseline.ReadyWork, baseline.Acceptable)
@@ -50,32 +56,32 @@ func TestDeferredSpecsLeaveReadinessAndPreserveStatus(t *testing.T) {
 	runDeferralCommand(t, "defer", proposed)
 	runDeferralCommand(t, "defer", blocked)
 	s := st.Get(accepted)
-	if metaGet(s.Meta, "status", "") != "accepted" || metaGet(s.Meta, "deferred", "") != "true" {
+	if spec.MetaGet(s.Meta, "status", "") != "accepted" || spec.MetaGet(s.Meta, "deferred", "") != "true" {
 		t.Fatalf("defer changed status or failed to set marker: %v", s.Meta)
 	}
 	text := runDeferralCommand(t, "roadmap")
-	if roadmapSection(text, "Ready to advance") != "" || roadmapSection(text, "Blocked") != "" {
+	if testutil.RoadmapSection(text, "Ready to advance") != "" || testutil.RoadmapSection(text, "Blocked") != "" {
 		t.Fatalf("deferred work is still in readiness sections:\n%s", text)
 	}
-	deferred := roadmapSection(text, "Deferred")
+	deferred := testutil.RoadmapSection(text, "Deferred")
 	for _, want := range []string{accepted, proposed, blocked, "(feature, accepted)", "wait for feedback"} {
 		if !strings.Contains(deferred, want) {
 			t.Errorf("Deferred section missing %q:\n%s", want, text)
 		}
 	}
-	rm := readDeferralJSON[roadmapJSON](t, "roadmap", "--json")
+	rm := readDeferralJSON[cmdreport.RoadmapJSON](t, "roadmap", "--json")
 	if len(rm.Deferred) != 3 || len(rm.Ready) != 0 || len(rm.Blocked) != 0 {
 		t.Errorf("unexpected roadmap JSON: %+v", rm)
 	}
-	advice := readDeferralJSON[adviceReport](t, "advise", "--json")
+	advice := readDeferralJSON[cmdreport.AdviceReport](t, "advise", "--json")
 	if advice.Signals.ReadyWork.Count != 0 || advice.Signals.Acceptable.Count != 0 ||
 		advice.Baseline.Kind == "ready-work" || advice.Baseline.Kind == "accept" {
 		t.Errorf("deferred specs still recommended: %+v", advice)
 	}
-	if ps := readDeferralJSON[psJSON](t, "ps", "--json"); len(ps.InFlight) != 0 {
+	if ps := readDeferralJSON[cmdreport.PsJSON](t, "ps", "--json"); len(ps.InFlight) != 0 {
 		t.Errorf("deferred specs still in flight: %+v", ps.InFlight)
 	}
-	status := readDeferralJSON[jsonStatus](t, "status", "--json")
+	status := readDeferralJSON[cmdreport.JsonStatus](t, "status", "--json")
 	if status.ByStatus["accepted"] != 2 || status.ByStatus["proposed"] != 1 || status.ByStatus["deferred"] != 0 {
 		t.Errorf("unexpected lifecycle counts: %v", status.ByStatus)
 	}
@@ -84,7 +90,7 @@ func TestDeferredSpecsLeaveReadinessAndPreserveStatus(t *testing.T) {
 	if code := run([]string{"archive", accepted}, &out, &errOut); code == 0 || !strings.Contains(errOut.String(), "only specs") {
 		t.Errorf("deferred accepted spec should not be archivable: %d %s%s", code, out.String(), errOut.String())
 	}
-	cfg := loadConfig(st.Root)
+	cfg := config.LoadConfig(st.Root)
 	if cfg.ValidStatus("deferred") || cfg.IsDone("deferred") || cfg.IsDone(s.Status()) {
 		t.Error("deferral must not add a lifecycle or done status")
 	}
@@ -102,31 +108,31 @@ func TestDeferredSpecsLeaveReadinessAndPreserveStatus(t *testing.T) {
 	if got := runDeferralCommand(t, "roadmap"); got != before {
 		t.Errorf("undefer did not restore roadmap:\n%s\nwant:\n%s", got, before)
 	}
-	restored := readDeferralJSON[adviceReport](t, "advise", "--json").Signals
+	restored := readDeferralJSON[cmdreport.AdviceReport](t, "advise", "--json").Signals
 	if !reflect.DeepEqual(restored.ReadyWork, baseline.ReadyWork) || !reflect.DeepEqual(restored.Acceptable, baseline.Acceptable) {
 		t.Error("undefer did not restore advice candidates")
 	}
 }
 
 func TestDeferredPrerequisitesRemainBlocked(t *testing.T) {
-	st := setupRepo(t)
-	feature := featureWithStatus(t, st, "Implemented prerequisite", "implemented")
-	adr := createTyped(t, st, "adr", "Accepted prerequisite", "accepted")
-	imported := createTyped(t, st, "imported", "Active prerequisite", "draft")
-	task := taskWithStatus(t, st, "Completed prerequisite", "implemented")
+	st := repofixture.Setup(t)
+	feature := testutil.FeatureWithStatus(t, st, "Implemented prerequisite", "implemented")
+	adr := repofixture.CreateTyped(t, st, "adr", "Accepted prerequisite", "accepted")
+	imported := repofixture.CreateTyped(t, st, "imported", "Active prerequisite", "draft")
+	task := repofixture.TaskWithStatus(t, st, "Completed prerequisite", "implemented")
 	deps := []string{feature, adr.ID(), imported.ID(), task.ID()}
-	dependent := featureWithStatus(t, st, "Dependent", "accepted")
-	if err := setSpecMeta(st.Get(dependent), map[string][]string{"depends_on": deps}); err != nil {
+	dependent := testutil.FeatureWithStatus(t, st, "Dependent", "accepted")
+	if err := repo.SetSpecMeta(st.Get(dependent), map[string][]string{"depends_on": deps}); err != nil {
 		t.Fatal(err)
 	}
-	before := readDeferralJSON[roadmapJSON](t, "roadmap", "--json")
+	before := readDeferralJSON[cmdreport.RoadmapJSON](t, "roadmap", "--json")
 	if len(before.Ready) != 1 || before.Ready[0].ID != dependent {
 		t.Fatalf("prerequisites should initially be satisfied: %+v", before)
 	}
 	for _, id := range deps {
 		runDeferralCommand(t, "defer", id)
 	}
-	rm := readDeferralJSON[roadmapJSON](t, "roadmap", "--json")
+	rm := readDeferralJSON[cmdreport.RoadmapJSON](t, "roadmap", "--json")
 	if len(rm.Ready) != 0 || len(rm.Blocked) != 1 || rm.Blocked[0].Spec.ID != dependent || len(rm.Blocked[0].Blockers) != len(deps) {
 		t.Fatalf("dependent should be blocked by each parked prerequisite: %+v", rm)
 	}
@@ -138,34 +144,34 @@ func TestDeferredPrerequisitesRemainBlocked(t *testing.T) {
 }
 
 func TestDeferredIdeasStayListedAndPromotable(t *testing.T) {
-	st := setupRepo(t)
-	live := ideaWithNotes(t, st, "Tune query cache", "warm the query cache on startup for faster first requests", nil)
-	parked := ideaWithNotes(t, st, "Tune query cache at startup", "warm the query cache on startup for faster first requests", nil)
-	refined := newIdea(t, st, "Refined but parked", map[string][]string{"status": {ideaRefined}, "suggested_type": {"feature"}})
+	st := repofixture.Setup(t)
+	live := testutil.IdeaWithNotes(t, st, "Tune query cache", "warm the query cache on startup for faster first requests", nil)
+	parked := testutil.IdeaWithNotes(t, st, "Tune query cache at startup", "warm the query cache on startup for faster first requests", nil)
+	refined := repofixture.NewIdea(t, st, "Refined but parked", map[string][]string{"status": {repo.IdeaRefined}, "suggested_type": {"feature"}})
 	for _, id := range []string{parked.ID(), refined.ID()} {
 		runDeferralCommand(t, "defer", id)
 	}
-	advice := readDeferralJSON[adviceReport](t, "advise", "--json").Signals
+	advice := readDeferralJSON[cmdreport.AdviceReport](t, "advise", "--json").Signals
 	if advice.UntriagedInbox.Count != 1 || advice.UntriagedInbox.Items[0].ID != live.ID() || advice.RefinedIdeas.Count != 0 {
 		t.Errorf("unexpected inbox signals: untriaged=%+v refined=%+v", advice.UntriagedInbox, advice.RefinedIdeas)
 	}
-	triage := readDeferralJSON[triageJSON](t, "inbox", "triage", "--json")
+	triage := readDeferralJSON[cmdspec.TriageJSON](t, "inbox", "triage", "--json")
 	if len(triage.Ideas) != 1 || triage.Ideas[0].ID != live.ID() || len(triage.Ideas[0].Similar) != 0 {
 		t.Errorf("parked ideas leaked into the default triage report: %+v", triage)
 	}
-	explicit := readDeferralJSON[triageJSON](t, "inbox", "triage", "--json", parked.ID())
+	explicit := readDeferralJSON[cmdspec.TriageJSON](t, "inbox", "triage", "--json", parked.ID())
 	if len(explicit.Ideas) != 1 || explicit.Ideas[0].ID != parked.ID() {
 		t.Errorf("explicit triage should still work for parked ideas: %+v", explicit)
 	}
-	inbox := readDeferralJSON[inboxJSON](t, "inbox", "--json")
+	inbox := readDeferralJSON[cmdspec.InboxJSON](t, "inbox", "--json")
 	if len(inbox.Ideas) != 3 || !inbox.Ideas[1].Deferred || inbox.Ideas[1].Status != "new" ||
-		!inbox.Ideas[2].Deferred || inbox.Ideas[2].Status != ideaRefined {
+		!inbox.Ideas[2].Deferred || inbox.Ideas[2].Status != repo.IdeaRefined {
 		t.Errorf("parked ideas should stay listed with unchanged status: %+v", inbox)
 	}
 	if got := runDeferralCommand(t, "inbox"); !strings.Contains(got, "new (deferred)") || !strings.Contains(got, "refined (deferred)") {
 		t.Errorf("missing deferred annotation in inbox:\n%s", got)
 	}
-	rm := readDeferralJSON[roadmapJSON](t, "roadmap", "--json")
+	rm := readDeferralJSON[cmdreport.RoadmapJSON](t, "roadmap", "--json")
 	if len(rm.Ideas) != 0 || len(rm.Deferred) != 2 {
 		t.Errorf("parked ideas should appear only in Deferred: %+v", rm)
 	}
@@ -180,35 +186,15 @@ func TestDeferredIdeasStayListedAndPromotable(t *testing.T) {
 		t.Errorf("batch refinement should skip parked ideas: %s", got)
 	}
 	runDeferralCommand(t, "undefer", parked.ID())
-	triage = readDeferralJSON[triageJSON](t, "inbox", "triage", "--json")
+	triage = readDeferralJSON[cmdspec.TriageJSON](t, "inbox", "triage", "--json")
 	if len(triage.Ideas) != 1 || triage.Ideas[0].ID != parked.ID() {
 		t.Errorf("undeferred idea did not return to triage: %+v", triage)
 	}
 }
 
-func TestDeferredBoardVisibleByDefault(t *testing.T) {
-	st := setupRepo(t)
-	accepted := featureWithStatus(t, st, "Parked feature", "accepted")
-	idea := newIdea(t, st, "Parked idea", map[string][]string{"status": {ideaRefined}})
-	runDeferralCommand(t, "defer", accepted)
-	runDeferralCommand(t, "defer", idea.ID())
-	h := testWebHandler(st, loadConfig(st.Root), "token")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/board", nil))
-	if w.Code != http.StatusOK {
-		t.Fatalf("/board returned %d", w.Code)
-	}
-	_, column, ok := strings.Cut(w.Body.String(), "<h2>Deferred ")
-	if !ok || !strings.Contains(column, `href="/spec/`+accepted+`"`) ||
-		!strings.Contains(column, `href="/spec/`+idea.ID()+`"`) ||
-		strings.Contains(w.Body.String(), "<h2>ready ") || strings.Contains(w.Body.String(), "<h2>accepted ") {
-		t.Errorf("board should group parked entries without advertising readiness:\n%s", w.Body.String())
-	}
-}
-
 func TestDeferAndUndeferNoOpsAndErrors(t *testing.T) {
-	st := setupRepo(t)
-	id := featureWithStatus(t, st, "Accepted", "accepted")
+	st := repofixture.Setup(t)
+	id := testutil.FeatureWithStatus(t, st, "Accepted", "accepted")
 	path := st.Get(id).Path
 	assertNoWrite := func(args ...string) {
 		t.Helper()
@@ -245,7 +231,7 @@ func TestIsDeferredMarkerValues(t *testing.T) {
 		value string
 		want  bool
 	}{{"true", true}, {"yes", true}, {"1", true}, {"TRUE", true}, {"false", false}, {"no", false}, {"0", false}, {"", false}} {
-		s := Spec{Meta: map[string][]string{"deferred": {tc.value}, "status": {"accepted"}}}
+		s := spec.Spec{Meta: map[string][]string{"deferred": {tc.value}, "status": {"accepted"}}}
 		if s.IsDeferred() != tc.want || s.Status() != "accepted" {
 			t.Errorf("deferred: %q: got parked=%v, status=%s", tc.value, s.IsDeferred(), s.Status())
 		}

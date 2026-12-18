@@ -1,11 +1,11 @@
 ---
-covers: [skill.go, skill_test.go, config.go, commands.go, main.go, help.go, spec_test.go, templates.go, internal/skills/files.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/cmdskill/skill.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/config/config.go, internal/cmdskill/init.go, main.go, internal/cmddoc/help.go, internal/cmdskill/spec_integration_test.go, internal/cmdskill/spec_test.go, internal/repo/templates.go, skills/payload.go, internal/skills/files.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-11-16
 id: FEAT-026
 status: implemented
 title: Global skill library with per-repo management
 type: feature
-verified: 1751242ee09496a41c39f0b3615b1b669685dcc7
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Global skill library with per-repo management

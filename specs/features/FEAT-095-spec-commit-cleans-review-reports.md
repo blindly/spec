@@ -1,12 +1,12 @@
 ---
-covers: [commit.go, commit_test.go, review.go, spec_test.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, specs/features/FEAT-037-spec-commit.md, specs/features/FEAT-086-spec-review-command-for-agent-driven-code-review.md, specs/features/FEAT-088-spec-clean-run-the-clean-command-list.md]
+covers: [internal/cmdgit/commit.go, internal/git/git.go, internal/cmdgit/commit_test.go, internal/cli/exitcode.go, internal/cmdreview/review.go, skills/spec_test.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, specs/features/FEAT-037-spec-commit.md, specs/features/FEAT-086-spec-review-command-for-agent-driven-code-review.md, specs/features/FEAT-088-spec-clean-run-the-clean-command-list.md]
 created: 2026-12-10
 depends_on: [FEAT-037, FEAT-086]
 id: FEAT-095
 status: implemented
 title: spec commit cleans review reports
 type: feature
-verified: c919c66cadef9b4e90b353e14fd56acca8acddbf
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec commit cleans review reports

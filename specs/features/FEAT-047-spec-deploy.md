@@ -1,11 +1,11 @@
 ---
-covers: [config.go, commands.go, main.go, help.go, completion.go, deploy_test.go]
+covers: [internal/config/config.go, internal/maintenance/pipelines.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/maintenance/deploy_test.go]
 depends_on: FEAT-046
 id: FEAT-047
 status: implemented
 title: spec deploy — run the deploy: pipeline
 type: feature
-verified: 7c74a493774d556d4cd12dc9c790c7b9cb0e8c31
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 ## Summary

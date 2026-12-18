@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, agent.go, commands.go, spec_test.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/apply.go, internal/cmdspec/draft.go, internal/cmdspec/refine.go, internal/cmdspec/bootstrap.go, internal/cmdspec/spec_test.go, internal/agent/command_regression_test.go]
 created: 2026-11-02
 id: FEAT-017
 status: implemented
 title: Bounded agent prompts and bootstrap repo scan
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Bounded agent prompts and bootstrap repo scan

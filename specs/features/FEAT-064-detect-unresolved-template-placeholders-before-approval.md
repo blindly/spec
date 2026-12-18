@@ -1,12 +1,12 @@
 ---
-covers: [placeholders.go, placeholders_test.go, commands.go, facts.go, help.go, task_test.go, apply_test.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdcheck/placeholders.go, internal/cmdspec/placeholders_test.go, internal/cmdspec/accept.go, internal/cmdspec/apply.go, internal/cmdcheck/check.go, internal/cmddoc/help.go, internal/cmdhelp/task_test.go, internal/cmdspec/task_test.go, internal/cmdweb/task_test.go, task_test.go, internal/cmdspec/apply_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-04
 id: FEAT-064
 promoted_from: IDEA-005
 status: implemented
 title: Detect unresolved template placeholders before approval
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Detect unresolved template placeholders before approval

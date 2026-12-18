@@ -1,10 +1,11 @@
 ---
-covers: [agent.go, suggest.go, suggest_test.go, agentconfig_test.go, spec_test.go, help.go, README.md, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/run.go, internal/agent/catalog.go, internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, agentconfig_test.go, internal/cmdcheck/agentconfig_test.go, internal/cmdconfig/agentconfig_test.go, internal/agent/command_regression_test.go, internal/cmdcheck/spec_test.go, internal/cmddoc/help.go, README.md, internal/agent/output.go]
 created: 2026-12-07
 id: FEAT-080
 status: implemented
 title: claude model injection support
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # claude model injection support

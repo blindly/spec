@@ -1,12 +1,12 @@
 ---
-covers: [specdiff.go, specdiff_test.go, help.go, README.md, skills/spec/SKILL.md, spec_test.go, specs/features/FEAT-096-spec-aware-diff-readiness-report.md]
+covers: [internal/cmdreview/specdiff.go, internal/cmdreview/specdiff_test.go, specdiff_test.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, skills/spec_test.go, specs/features/FEAT-096-spec-aware-diff-readiness-report.md]
 created: 2026-12-10
 depends_on: FEAT-096
 id: FEAT-097
 status: implemented
 title: correlate diff coverage with spec updates
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # correlate diff coverage with spec updates

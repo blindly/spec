@@ -5,7 +5,7 @@ status: implemented
 title: Package-manager-consistent config suggestions
 type: feature
 depends_on: [FEAT-051, FEAT-091]
-covers: [suggest.go, suggest_test.go]
+covers: [internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go]
 ---
 
 # Package-manager-consistent config suggestions

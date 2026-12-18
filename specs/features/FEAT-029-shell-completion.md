@@ -1,11 +1,11 @@
 ---
-covers: [completion.go, main.go, help.go, completion_test.go]
+covers: [internal/cmdhelp/completion.go, main.go, internal/cmddoc/help.go, completion_test.go]
 created: 2026-11-18
 id: FEAT-029
 status: implemented
 title: Shell completion
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Shell completion

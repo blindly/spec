@@ -1,12 +1,12 @@
 ---
-covers: [internal/web/render.go, agent.go, apply_test.go, archive.go, commands.go, completion.go, config.go, drift.go, help.go, inbox.go, main.go, store.go, system.go, task_test.go, templates.go, web.go, README.md, AGENTS.md, skills/spec/SKILL.md, internal/spec/spec.go, internal/spec/store.go, internal/git/drift.go, internal/agent/output.go]
+covers: [internal/web/render.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/apply_test.go, internal/cmdspec/archive.go, internal/repo/repo.go, internal/cmdspec/new.go, internal/cmdspec/accept.go, internal/cmdspec/apply.go, internal/cmdcheck/validate.go, internal/cmdreport/roadmap.go, internal/cmdreport/report.go, internal/cmdhelp/completion.go, internal/config/config.go, internal/git/drift.go, internal/cmddoc/help.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, main.go, internal/repo/store.go, internal/spec/spec.go, internal/spec/store.go, internal/cmdreview/system.go, internal/cmdhelp/task_test.go, internal/cmdspec/task_test.go, internal/cmdweb/task_test.go, task_test.go, internal/repo/templates.go, skills/payload.go, internal/cmdweb/web.go, README.md, AGENTS.md, skills/spec/SKILL.md]
 created: 2026-12-02
 depends_on: ADR-005
 id: FEAT-055
 status: implemented
 title: Executable task work items
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Executable task work items

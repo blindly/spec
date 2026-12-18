@@ -1,11 +1,11 @@
 ---
-covers: [preset.go, preset_test.go, commands.go, completion.go, help.go, internal/config/config.go, README.md]
+covers: [internal/cmdconfig/preset.go, internal/cmdconfig/preset_test.go, internal/cmdconfig/configcmd.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, internal/config/config.go, README.md]
 created: 2026-12-14
 id: FEAT-113
 status: implemented
 title: config presets for repo build and deploy settings
 type: feature
-verified: 7520e8b1cbb67da149074330c76bea9e5db91129
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # config presets for repo build and deploy settings

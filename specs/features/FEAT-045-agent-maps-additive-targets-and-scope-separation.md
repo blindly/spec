@@ -1,5 +1,5 @@
 ---
-covers: [skill.go, config.go, commands.go, skill_test.go, spec_test.go, help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/cmdskill/skill.go, internal/config/config.go, internal/cmdskill/init.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdskill/spec_test.go, internal/cmddoc/help.go, skills/spec/SKILL.md, README.md, internal/skills/files.go, internal/skills/agents.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 id: FEAT-045
 type: feature
 status: implemented

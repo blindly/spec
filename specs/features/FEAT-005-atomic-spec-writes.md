@@ -1,5 +1,5 @@
 ---
-covers: [store.go, internal/spec/store.go]
+covers: [internal/spec/store.go]
 created: 2026-11-01
 id: FEAT-005
 status: implemented

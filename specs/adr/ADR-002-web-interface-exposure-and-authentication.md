@@ -1,5 +1,5 @@
 ---
-covers: [internal/web/render.go, web.go]
+covers: [internal/web/render.go, internal/cmdweb/web.go]
 created: 2026-11-01
 id: ADR-002
 status: accepted

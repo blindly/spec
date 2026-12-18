@@ -1,11 +1,11 @@
 ---
-covers: [templates.go, skill.go, skillownership.go, skill_test.go, skillownership_test.go, spec_test.go, help.go, help_topics.go, help_topics_test.go, README.md, skills/spec/SKILL.md, skills/patterns/SKILL.md, specs/features/FEAT-070-distribute-spec-ready-as-a-managed-global-skill.md, specs/features/FEAT-077-managed-skill-version-skew-protection.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
+covers: [internal/repo/templates.go, skills/payload.go, internal/cmdskill/skill.go, internal/cmdskill/skillownership.go, main.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdskill/skillownership_integration_test.go, internal/cmdskill/skillownership_test.go, internal/cmdskill/spec_test.go, internal/cmddoc/help.go, internal/cmddoc/help_topics.go, help_topics_test.go, README.md, skills/spec/SKILL.md, skills/patterns/SKILL.md, specs/features/FEAT-070-distribute-spec-ready-as-a-managed-global-skill.md, specs/features/FEAT-077-managed-skill-version-skew-protection.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go]
 created: 2026-12-07
 id: FEAT-085
 status: implemented
 title: Distribute patterns as a managed operational skill
 type: feature
-verified: e6f6cc10cd8e4179e56422fdc311b7b3e55a3efe
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Distribute patterns as a managed operational skill

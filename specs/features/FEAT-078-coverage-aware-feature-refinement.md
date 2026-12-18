@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, agent.go, commands.go, templates.go, refine_idea_test.go, spec_test.go, driftcmd.go, help.go, README.md, refine_coverage.go, refine_coverage_test.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/refine.go, internal/cmdspec/apply.go, internal/repo/templates.go, skills/payload.go, internal/cmdspec/refine_idea_test.go, refine_idea_test.go, internal/cmdspec/spec_test.go, internal/cmdreview/driftcmd.go, internal/cmddoc/help.go, README.md, internal/cmdspec/refine_coverage.go, internal/cmdspec/refine_coverage_test.go]
 created: 2026-12-07
 id: FEAT-078
 status: implemented
 title: coverage-aware feature refinement
 type: feature
-verified: 71a8e9fe80ecc3426ec11941632591dd3a5a3b33
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # coverage-aware feature refinement

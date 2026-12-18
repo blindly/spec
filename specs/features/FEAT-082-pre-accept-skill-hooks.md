@@ -1,11 +1,11 @@
 ---
-covers: [preapply.go, preapply_test.go, preaccept_test.go, commands.go, main.go, config.go, help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, spec_test.go, placeholders_test.go]
+covers: [internal/cmdspec/preapply.go, internal/cmdspec/preapply_test.go, internal/cmdspec/preaccept_test.go, internal/cmdspec/accept.go, main.go, internal/config/config.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, internal/cmdspec/spec_test.go, internal/cmdspec/placeholders_test.go]
 created: 2026-12-07
 id: FEAT-082
 status: implemented
 title: Pre-accept skill hooks
 type: feature
-verified: 39204da6777664d3d9a3403e830e4ec831e036d4
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Pre-accept skill hooks

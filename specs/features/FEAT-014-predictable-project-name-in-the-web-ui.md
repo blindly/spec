@@ -1,5 +1,5 @@
 ---
-covers: [internal/web/render.go, help.go, web.go]
+covers: [internal/web/render.go, internal/cmddoc/help.go, internal/cmdweb/web.go]
 created: 2026-11-02
 id: FEAT-014
 status: implemented

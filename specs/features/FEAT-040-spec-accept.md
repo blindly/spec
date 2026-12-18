@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, main.go, help.go, completion.go, spec_test.go]
+covers: [internal/cmdspec/accept.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/cmdspec/spec_test.go]
 created: 2026-11-24
 id: FEAT-040
 status: implemented

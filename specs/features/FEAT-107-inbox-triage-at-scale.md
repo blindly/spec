@@ -1,11 +1,12 @@
 ---
-covers: [inbox.go, inbox_triage.go, inbox_triage_test.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+covers: [internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdspec/inbox_triage.go, internal/cmdspec/inbox_triage_test.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
 id: FEAT-107
 promoted_from: IDEA-006
 status: implemented
 title: Inbox triage at scale
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Inbox triage at scale

@@ -1,12 +1,12 @@
 ---
-covers: [crossrepo.go, crossrepo_test.go, commands.go, graph.go, jsonout.go, facts.go, config.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/config/config.go]
+covers: [internal/cmdcheck/crossrepo.go, internal/cmdcheck/crossrepo_test.go, internal/cmdreport/crossrepo_test.go, internal/cmdcheck/dependency.go, internal/cmdcheck/validate.go, internal/cmdreport/roadmap.go, internal/cmdreport/graph.go, internal/cmdreport/roadmap_json.go, internal/cmdcheck/check.go, internal/config/config.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
 id: FEAT-103
 promoted_from: IDEA-005
 status: implemented
 title: Cross-repo spec references
 type: feature
-verified: e6ad93ef2bfa962e020a13219a72dcd69a45ad47
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Cross-repo spec references

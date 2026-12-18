@@ -1,11 +1,11 @@
 ---
-covers: [commands.go, spec_test.go]
+covers: [internal/cmdspec/bootstrap.go, main_test.go]
 created: 2026-11-02
 id: FEAT-022
 status: implemented
 title: Bootstrap marks project spec implemented
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Bootstrap marks project spec implemented

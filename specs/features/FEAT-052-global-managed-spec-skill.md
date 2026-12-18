@@ -1,11 +1,12 @@
 ---
-covers: [skill.go, skill_test.go, spec_test.go, commands.go, update.go, help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/cmdskill/skill.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdskill/spec_integration_test.go, internal/cmdskill/spec_test.go, internal/cmdskill/init.go, internal/cmdupdate/update.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-12-02
+depends_on: [FEAT-025, FEAT-026, FEAT-030, FEAT-045]
 id: FEAT-052
 status: implemented
 title: global managed spec skill
 type: feature
-depends_on: [FEAT-025, FEAT-026, FEAT-030, FEAT-045]
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # global managed spec skill

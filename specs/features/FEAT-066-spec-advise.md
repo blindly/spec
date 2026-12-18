@@ -1,12 +1,12 @@
 ---
-covers: [advise.go, advise_test.go, commands.go, main.go, help.go, completion.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdreport/advise.go, internal/cmdreport/advise_test.go, internal/cmdreport/roadmap.go, internal/cmdcheck/dependency.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-04
 id: FEAT-066
 promoted_from: IDEA-007
 status: implemented
 title: spec advise command
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec advise command

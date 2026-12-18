@@ -1,12 +1,12 @@
 ---
-covers: [internal/cli/ps.go, internal/agent/journal.go, applyjournal.go, applyjournal_test.go, commands.go, worktree.go, jsonout.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/worktree.go]
+covers: [internal/cli/ps.go, internal/agent/journal.go, internal/cmdspec/applyjournal.go, internal/cmdspec/applyjournal_test.go, internal/cmdspec/apply.go, internal/cmdreport/ps.go, internal/cmdspec/worktree.go, internal/cmdreport/ps_json.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/git/worktree.go]
 created: 2026-12-11
 id: FEAT-104
 promoted_from: IDEA-009
 status: implemented
 title: Apply run journal and resume
 type: feature
-verified: 71a8e9fe80ecc3426ec11941632591dd3a5a3b33
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Apply run journal and resume

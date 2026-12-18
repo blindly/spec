@@ -1,5 +1,5 @@
 ---
-covers: [commands.go, agent.go, internal/agent/output.go]
+covers: [internal/cmdspec/apply.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go]
 created: 2026-11-01
 depends_on: FEAT-001
 id: FEAT-002

@@ -1,5 +1,5 @@
 ---
-covers: [internal/agent/prompt.go, agent.go, archive.go, config.go, help.go, main.go, templates.go, internal/agent/output.go]
+covers: [internal/agent/prompt.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/cmdspec/archive.go, internal/repo/repo.go, internal/config/config.go, internal/cmddoc/help.go, main.go, internal/repo/templates.go, skills/payload.go]
 created: 2026-11-02
 depends_on: [FEAT-006, FEAT-007]
 id: FEAT-010

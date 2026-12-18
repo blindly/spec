@@ -6,7 +6,7 @@ status: implemented
 title: Risk-classified config suggestions
 type: feature
 depends_on: [FEAT-051, FEAT-089]
-covers: [suggest.go, suggest_test.go, help.go, completion.go, README.md]
+covers: [internal/cmdconfig/suggest.go, internal/repoinfo/packagejson.go, internal/cmdconfig/suggest_test.go, suggest_test.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md]
 ---
 
 # Risk-classified config suggestions

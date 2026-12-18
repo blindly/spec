@@ -1,11 +1,11 @@
 ---
-covers: [internal/cli/report.go, inbox.go, commands.go, main.go, help.go, spec_test.go, inbox_test.go]
+covers: [internal/cli/report.go, internal/cmdspec/inbox.go, internal/repo/metadata.go, internal/cmdreport/report.go, main.go, internal/cmddoc/help.go, internal/cmdreport/spec_test.go, inbox_test.go, internal/cmdspec/inbox_test.go, internal/cmdweb/inbox_test.go]
 created: 2026-11-16
 id: FEAT-024
 status: implemented
 title: spec inbox lists ideas; spec ls shows only typed specs
 type: feature
-verified: 95cae9dcc3a554e19d11b06bef81438f85d56e61
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec inbox lists ideas; spec ls shows only typed specs

@@ -1,5 +1,5 @@
 ---
-covers: [agentconfig.go, agentconfig_test.go, commands.go, config.go, README.md, help.go, spec_test.go, internal/config/agent.go, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/config/agent.go, agentconfig_test.go, internal/cmdcheck/agentconfig_test.go, internal/cmdconfig/agentconfig_test.go, internal/cmdconfig/configcmd.go, internal/config/config.go, README.md, internal/cmddoc/help.go, internal/cmdconfig/spec_test.go, internal/agent/output.go, internal/agent/run.go]
 created: 2026-12-06
 id: FEAT-073
 status: implemented

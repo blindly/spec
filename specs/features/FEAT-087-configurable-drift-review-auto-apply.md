@@ -1,12 +1,12 @@
 ---
-covers: [commands.go, completion.go, config.go, driftcmd.go, drift_test.go, help.go, spec_test.go, README.md, internal/config/config.go]
+covers: [internal/cmdspec/apply.go, internal/cmdhelp/completion.go, internal/config/config.go, internal/cmdreview/driftcmd.go, apply_drift_test.go, drift_docs_test.go, internal/cmdreview/drift_test.go, internal/cmdspec/apply_drift_test.go, internal/cmdweb/drift_test.go, internal/cmddoc/help.go, README.md]
 created: 2026-12-09
 depends_on: [FEAT-012, FEAT-043]
 id: FEAT-087
 status: implemented
 title: Configurable drift review policy
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Configurable drift review policy

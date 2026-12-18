@@ -1,11 +1,11 @@
 ---
-covers: [internal/agent/prompt.go, facts.go, factcheck.go, factdiscover.go, agent.go, config.go, commands.go, facts_test.go, skills/spec/SKILL.md, help.go, main.go, README.md, .spec/config.yml, .gitignore, internal/agent/output.go, internal/agent/run.go]
+covers: [internal/agent/prompt.go, internal/repo/facts.go, internal/cmdcheck/check.go, internal/repo/factcheck.go, internal/repo/factdiscover.go, internal/agent/catalog.go, internal/agent/output.go, internal/agent/run.go, internal/repo/agent.go, internal/config/config.go, internal/cmdspec/apply.go, internal/repo/facts_test.go, skills/spec/SKILL.md, internal/cmddoc/help.go, main.go, README.md, .spec/config.yml, .gitignore]
 created: 2026-11-17
 id: FEAT-027
 status: implemented
 title: Secret facts and agent environment control
 type: feature
-verified: 28f78da9f61436a49687f5521f2d285385a43f2a
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Secret facts and agent environment control

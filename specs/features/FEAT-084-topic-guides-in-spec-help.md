@@ -1,11 +1,11 @@
 ---
-covers: [help_topics.go, help_topics_test.go, main.go, help.go, completion.go]
+covers: [internal/cmddoc/help_topics.go, help_topics_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go]
 created: 2026-12-07
 id: FEAT-084
 status: implemented
 title: Topic guides in spec help
 type: feature
-verified: 022f589647452bbe057f01ac8c4386213e91eb59
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Topic guides in spec help

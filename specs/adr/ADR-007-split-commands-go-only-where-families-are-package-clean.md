@@ -96,3 +96,13 @@ be moved then under the same rule.
 - Future contributors have a clear test for a candidate move: does the family
   already depend on packages rather than root helper functions? If yes, move
   it; if no, leave it in root.
+
+## Follow-up (TASK-039, 2026-12-18)
+
+The pilot above records the original dependency boundary. TASK-039
+removed the remaining root-only dependencies by moving shared policy and
+orchestration into importable packages together. Command families can now
+move without a facade back into the executable. The requirement that a move
+not introduce a root facade still applies; the earlier decision to leave
+orchestration in the root no longer describes the implemented layout. See
+FEAT-111 for the current package map.

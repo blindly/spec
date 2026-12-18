@@ -1,11 +1,11 @@
 ---
-covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, skill.go, commands.go, main.go, facts.go, templates.go, README.md, AGENTS.md, internal/git/hooks.go, internal/git/coverage.go, internal/skills/registry.go]
+covers: [internal/cmdskill/prepush.go, internal/cmdskill/hooks.go, internal/cmdskill/prepush_integration_test.go, internal/cmdskill/prepush_test.go, prepush_test.go, internal/cmdskill/hooks_integration_test.go, internal/cmdskill/hooks_test.go, internal/cmdskill/skill.go, internal/cmdskill/init.go, main.go, internal/cmdcheck/check.go, internal/repo/templates.go, skills/payload.go, README.md, AGENTS.md, internal/git/hooks.go, internal/git/coverage.go, internal/skills/registry.go]
 created: 2026-11-23
 id: FEAT-036
 status: implemented
 title: spec-managed pre-push hook enforces spec coverage
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec-managed pre-push hook enforces spec coverage

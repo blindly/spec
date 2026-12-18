@@ -1,12 +1,12 @@
 ---
-covers: [lint.go, lint_test.go, config.go, facts.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md, internal/config/config.go]
+covers: [internal/cmdcheck/lint.go, internal/cmdcheck/lint_test.go, internal/config/config.go, internal/cmdcheck/check.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
 id: FEAT-102
 promoted_from: IDEA-013
 status: implemented
 title: Semantic spec lint
 type: feature
-verified: 2284d3d4079893a6505ecce605f06ba4b86e164b
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Semantic spec lint

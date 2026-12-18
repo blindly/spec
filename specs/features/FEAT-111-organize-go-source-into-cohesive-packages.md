@@ -1,5 +1,5 @@
 ---
-covers: [agent.go, commands.go, spec_test.go, internal/testutil/testutil.go]
+covers: [main.go, internal/cli/report.go, internal/cli/ps.go, internal/repo/repo.go, internal/repo/agent.go, internal/cmdspec/apply.go, internal/cmdspec/flow.go, internal/cmdreport/status.go, internal/cmdcheck/check.go, internal/cmdskill/init.go, internal/cmdweb/web.go, internal/testutil/testutil.go, internal/testutil/temp_linux.go, internal/testutil/repofixture/repo.go, main_test.go, internal/cmdspec/flow_test.go, internal/cmdskill/skill_test.go, skills/payload.go]
 created: 2026-12-13
 id: FEAT-111
 status: implemented
@@ -17,7 +17,7 @@ Move spec coverage alongside the code: `covers:` entries name concrete paths, so
 
 ## Motivation
 
-The source is currently organized largely as a flat `package main`. Unrelated concerns sit side by side, and large files—especially `commands.go`—mix command families. This increases the cost of finding code and makes package boundaries invisible.
+The original flat `package main` mixed unrelated command families in large files, especially `commands.go`. This made code harder to find and forced command tests that change process state to run serially in one test binary.
 
 A mechanical move can also create widespread spec drift. Many specs cover `commands.go` or other root files; splitting or relocating those files without updating coverage would obscure meaningful drift. Compilation and tests help detect regressions, but do not by themselves prove CLI compatibility or coverage accuracy.
 
@@ -36,7 +36,7 @@ The reorganized source must:
 
 ## Design
 
-### Package map and phase order
+### Planning and prior phases
 
 Before moving code, inventory package dependencies, shared test helpers, embedded assets, and affected `covers:` entries. Write and agree on a package map and phase order based on that inventory. Identify dependency direction and resolve potential import cycles before each move; the package names below are candidates, not a mandate to create unnecessary layers:
 
@@ -75,7 +75,7 @@ execution time; it is a snapshot, not a fixed plan.
   per-spec review. Most-referenced files overall: `help.go` (91), `commands.go`
   (64), `main.go` (50), `spec_test.go` (40), `completion.go` (37).
 
-Proposed phase order (each compiles, tests, and verifies independently):
+Historical phase order through the initial command pilot (TASK-024):
 
 0. Scaffold `internal/testutil` and repoint shared test helpers; establish a
    green, drift-clean baseline.
@@ -173,12 +173,48 @@ Proposed phase order (each compiles, tests, and verifies independently):
    remaining 60+ specs through a facade-heavy split. The decision and its
    rationale are recorded in ADR-007 (accepted).
 
+### Command and test packages (TASK-039)
+
+`main.go` owns dispatch, process exit, and the embedded build stamp;
+commands parse their own arguments below that boundary. The command families
+and their tests are organized as follows:
+
+| Package | Responsibility |
+| --- | --- |
+| `internal/cmdspec` | Spec creation, lifecycle, inbox, refinement, apply and flow |
+| `internal/cmdreview` | Review, acceptance review, diff and drift |
+| `internal/cmdreport` | Status, queue, list, roadmap, graph, advice and other reports |
+| `internal/cmdcheck` | Validation, repository checks, lint and imports |
+| `internal/cmdconfig` | Initialization, configuration, presets and repository descriptions |
+| `internal/cmdskill` | Managed skills, synchronization and hooks |
+| `internal/cmdgit` | Commit, push and release |
+| `internal/maintenance` | Verify, precheck, build, deploy, audit and clean |
+| `internal/cmdweb`, `internal/cmdupdate` | Web/view commands and self-update |
+| `internal/cmddoc`, `internal/cmdhelp` | Help text and shell completion |
+
+Repository discovery, repository-scoped facts, templates, agent context,
+roles, and reminders live in `internal/repo`. `internal/repoinfo` inspects
+repository files; `internal/buildinfo` holds version metadata and stamping.
+Core `spec`, `config`, `agent`, `git`, `skills`, `web`, and `cli` packages
+remain importable. The managed skill payload is embedded directly from the
+existing `skills/` tree. Command packages use one-way imports; none calls
+back into the executable. The root wrappers left by the pilot are gone.
+
+Command tests run beside their implementations, with shared isolated Git,
+repository, and fake-agent fixtures in `internal/testutil`. Dispatch and
+selected cross-command tests stay at the root. Go runs package test binaries
+in parallel without using `t.Parallel` for tests that change process state.
+Tests use a minimal repository fixture unless they need installed skills.
+On Linux with the default `/tmp`, repository fixtures can use executable
+`/dev/shm` tmpfs to avoid contending over disk syncs; other environments
+use the standard test temporary directory.
+
 ### Package-boundary mechanics
 
 - Prefer `internal/` packages and narrow interfaces; export identifiers only where another package needs them. Do not introduce facades solely for appearance.
 - Move tests with the code they exercise. Place genuinely shared helpers in `internal/testutil` where appropriate, or keep small package-local helpers.
 - Preserve embedded asset availability and runtime lookup behavior when relocating files. Adjust build and test references as needed.
-- Keep `main.go` at the root as the executable entry point. Root-level tests may remain in `package main`; production implementation beyond the entry point belongs under `internal/`.
+- Keep `main.go` at the root as the executable entry point. Root-level dispatch tests may remain in `package main`. Production command implementation belongs under `internal/`; embedded skill assets retain their existing paths.
 
 ### Coverage migration
 
@@ -216,23 +252,15 @@ Record the checks and any unresolved issues with the phase. A failed check block
 - [x] An agreed package map, dependency direction, coverage inventory, and phase order are written before code moves begin.
 - [x] Each phase records its intended Spec Impact, moves a cohesive scope, and passes the phase verification checks before the next phase begins.
 - [x] Every affected spec covers the relevant destination files in the same change as the move or split; no coverage is removed merely to suppress drift. New drift is resolved or explicitly verified, and `spec check` has no new unresolved warnings.
-- [x] `commands.go` is split by command family where families are package-clean (reporting and queue moved to `internal/cli`); orchestration-heavy families stay in the command layer per ADR-007, and no facade layer is introduced to force symmetry.
-- [x] The root executable remains buildable with `go build -o spec .`; production code other than the entry point lives in `internal/` packages.
+- [x] Command orchestration is split by family into internal packages, without facades back into `package main`.
+- [x] The root executable remains buildable with `go build -o spec .`; command implementations live in `internal/` packages.
 - [x] Existing tests pass, and regression checks demonstrate unchanged commands, flags, exit behavior, output contracts, and ADR-006 JSON behavior.
 
 ## Outcome
 
-Implemented across phases 0–6. Core `Spec`/`Store`, `Config`, git, skills,
-agent (output, execution, model catalog, prompt building, apply journal),
-and web rendering now live in cohesive `internal/` packages. `internal/cli`
-gained the package-clean command families (`list`/`ls`, `search`, `export`,
-`trace`, `ps`); the root command package retains the `commands` table and
-thin wrappers plus the orchestration-heavy families.
-
-Phase 6 is pilot-complete by decision, not omission: ADR-007 records that
-`commands.go` splits only where a family already depends on packages, with
-orchestration-heavy families (`status`, `apply`, `review`, `acceptance`,
-`validate`, `new`/`bootstrap`, `commit`/`push`/`release`) staying in the
-command layer rather than moving behind facades. Every phase landed with
-build/vet/tests green, `spec check` clean, and no stale specs left after
-verifying accurate ones.
+The initial phases extracted the core packages and piloted the reporting
+and queue boundary (ADR-007). TASK-039 completed the command-layer split by
+moving the shared orchestration with its callers rather than introducing
+root facades. Only executable wiring and selected integration tests remain
+at the root. Repository-local tests run in multiple processes while the
+CLI, module path, and covered behaviors stay the same.

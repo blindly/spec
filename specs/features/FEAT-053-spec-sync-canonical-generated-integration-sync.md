@@ -1,12 +1,12 @@
 ---
-covers: [main.go, skill.go, commands.go, update.go, help.go, completion.go, README.md, templates.go, skills/spec/SKILL.md, spec_test.go, prepush_test.go, hooks.go, hooks_test.go, internal/skills/files.go, internal/skills/registry.go]
+covers: [main.go, internal/cmdskill/skill.go, internal/cmdskill/init.go, internal/repo/pointers.go, internal/cmdupdate/update.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, internal/repo/templates.go, skills/payload.go, skills/spec/SKILL.md, internal/cmdskill/spec_integration_test.go, internal/cmdskill/prepush_integration_test.go, internal/cmdskill/prepush_test.go, prepush_test.go, internal/cmdskill/hooks.go, internal/cmdskill/hooks_integration_test.go, internal/cmdskill/hooks_test.go, internal/skills/files.go, internal/skills/registry.go]
 created: 2026-12-02
 depends_on: [FEAT-036, FEAT-052]
 id: FEAT-053
 status: implemented
 title: spec sync — canonical generated-integration sync
 type: feature
-verified: d50354f31a482b6107ab406c679b4811aa7e1704
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec sync — canonical generated-integration sync

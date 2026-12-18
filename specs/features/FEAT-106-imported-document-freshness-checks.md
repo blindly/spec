@@ -1,11 +1,12 @@
 ---
-covers: [imported.go, imported_test.go, commands.go, main.go, completion.go, help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
+covers: [internal/cmdcheck/imported.go, internal/cmdcheck/imported_test.go, internal/cmdcheck/import.go, internal/cmdcheck/validate.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, specs/project/PROJ-001-spec.md]
 created: 2026-12-11
 id: FEAT-106
 promoted_from: IDEA-012
 status: implemented
 title: Imported-document freshness checks
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Imported-document freshness checks

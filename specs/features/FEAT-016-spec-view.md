@@ -1,11 +1,11 @@
 ---
-covers: [commands.go, config.go, help.go, main.go, spec_test.go, view.go]
+covers: [internal/cmdspec/edit.go, internal/config/config.go, internal/cmddoc/help.go, main.go, internal/cmdweb/view_test.go, internal/cmdweb/view.go]
 created: 2026-11-02
 id: FEAT-016
 status: implemented
 title: spec view
 type: feature
-verified: b4e420a69259da3f82ca5556a41d034f7d8a8757
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec view

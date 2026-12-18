@@ -1,11 +1,11 @@
 ---
-covers: [commands.go, worktree.go, apply_test.go, main.go, help.go, completion.go, README.md, internal/git/worktree.go]
+covers: [internal/cmdspec/apply.go, internal/cmdspec/worktree.go, internal/cmdspec/apply_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, internal/git/worktree.go]
 created: 2026-12-03
 id: FEAT-059
 status: implemented
 title: Apply in isolated git worktree
 type: feature
-verified: 70c6f1888b577f4bafc57f572f1e69fa9c70b7d0
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Apply in isolated git worktree

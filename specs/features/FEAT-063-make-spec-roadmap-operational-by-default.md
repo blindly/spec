@@ -1,12 +1,12 @@
 ---
-covers: [commands.go, main.go, completion.go, help.go, roadmap_test.go, inbox_test.go, README.md, skills/spec/SKILL.md]
+covers: [internal/cmdreport/roadmap.go, internal/cmdcheck/dependency.go, main.go, internal/cmdhelp/completion.go, internal/cmddoc/help.go, internal/cmdreport/roadmap_test.go, inbox_test.go, internal/cmdspec/inbox_test.go, internal/cmdweb/inbox_test.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-03
 id: FEAT-063
 promoted_from: IDEA-004
 status: implemented
 title: Make spec roadmap operational by default
 type: feature
-verified: 8ca39a45b404e1dc9eacc54cffdbdbf963d6ac9d
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Make spec roadmap operational by default

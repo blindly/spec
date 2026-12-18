@@ -1,12 +1,12 @@
 ---
-covers: [skill.go, skilldiff.go, skill_test.go, spec_test.go, commands.go, update.go, update_test.go, facts.go, facts_test.go, help.go, README.md, skillownership.go, skillownership_test.go, skill_legacy_test.go, internal/skills/diff.go, internal/skills/inventory.go, internal/skills/files.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/cmdskill/skill.go, internal/cmdskill/skilldiff.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdskill/spec_test.go, internal/cmdskill/init.go, internal/cmdupdate/update.go, internal/cmdupdate/update_test.go, internal/cmdcheck/check.go, internal/repo/facts_test.go, internal/cmddoc/help.go, README.md, internal/cmdskill/skillownership.go, main.go, internal/cmdskill/skillownership_integration_test.go, internal/cmdskill/skillownership_test.go, internal/cmdskill/skill_legacy_test.go, internal/skills/diff.go, internal/skills/inventory.go, internal/skills/files.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-12-07
 id: FEAT-077
 promoted_from: IDEA-004
 status: implemented
 title: Managed-skill version-skew protection
 type: feature
-verified: fa36c81e3922048aa1701f6f20f57ec3a14ff6de
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Managed-skill version-skew protection

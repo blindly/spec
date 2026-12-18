@@ -1,12 +1,12 @@
 ---
-covers: [prepush.go, hooks.go, prepush_test.go, hooks_test.go, facts.go, templates.go, skills/spec/SKILL.md, README.md, AGENTS.md, help.go, internal/git/hooks.go]
+covers: [internal/cmdskill/prepush.go, internal/cmdskill/hooks.go, internal/cmdskill/prepush_integration_test.go, internal/cmdskill/prepush_test.go, prepush_test.go, internal/cmdskill/hooks_integration_test.go, internal/cmdskill/hooks_test.go, internal/cmdcheck/check.go, internal/repo/templates.go, skills/payload.go, skills/spec/SKILL.md, README.md, AGENTS.md, internal/cmddoc/help.go, internal/git/hooks.go]
 created: 2026-12-02
 depends_on: [FEAT-036, FEAT-053]
 id: FEAT-054
 status: implemented
 title: Repo-owned hooks in .spec/hooks
 type: feature
-verified: fa36c81e3922048aa1701f6f20f57ec3a14ff6de
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Repo-owned hooks in .spec/hooks

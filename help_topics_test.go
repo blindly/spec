@@ -4,14 +4,16 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/blindly/spec/internal/cmddoc"
 )
 
 // Topics must never shadow commands: command lookup wins, topics are a
 // fallback, and unknown arguments mention the available guides.
 func TestHelpResolutionOrder(t *testing.T) {
-	for _, d := range topicDocs {
-		if _, ok := commandDocByName[d.name]; ok {
-			t.Errorf("topic %q shadows a command — rename it", d.name)
+	for _, d := range cmddoc.TopicDocs {
+		if _, ok := cmddoc.CommandDocByName[d.Name]; ok {
+			t.Errorf("topic %q shadows a command — rename it", d.Name)
 		}
 	}
 
@@ -59,12 +61,12 @@ func TestHelpResolutionOrder(t *testing.T) {
 
 // The main usage output advertises the guides so users can find them.
 func TestUsageAdvertisesTopics(t *testing.T) {
-	if !strings.Contains(usage, "spec help hooks") {
+	if !strings.Contains(cmddoc.Usage, "spec help hooks") {
 		t.Error("usage should advertise spec help hooks")
 	}
-	for _, d := range topicDocs {
-		if !strings.Contains(usage, "spec help "+d.name) {
-			t.Errorf("usage should advertise spec help %s", d.name)
+	for _, d := range cmddoc.TopicDocs {
+		if !strings.Contains(cmddoc.Usage, "spec help "+d.Name) {
+			t.Errorf("usage should advertise spec help %s", d.Name)
 		}
 	}
 }

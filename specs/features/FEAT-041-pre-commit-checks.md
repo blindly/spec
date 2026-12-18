@@ -1,12 +1,12 @@
 ---
-covers: [config.go, commit.go, prepush.go, hooks.go, commands.go, main.go, help.go, completion.go, precheck_test.go, internal/git/hooks.go]
+covers: [internal/config/config.go, internal/cmdgit/commit.go, internal/git/git.go, internal/cmdskill/prepush.go, internal/cmdskill/hooks.go, internal/maintenance/pipelines.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, internal/cmdgit/precheck_test.go, internal/maintenance/precheck_test.go, internal/git/hooks.go]
 created: 2026-11-25
 depends_on: [FEAT-037, FEAT-036]
 id: FEAT-041
 status: implemented
 title: Pre-commit checks
 type: feature
-verified: 556c5d3844fdb0e4b147eb5f88cee26e38cb2ffb
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Pre-commit checks

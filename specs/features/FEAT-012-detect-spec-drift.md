@@ -1,12 +1,12 @@
 ---
-covers: [internal/web/render.go, commands.go, drift.go, driftcmd.go, drift_test.go, facts.go, help.go, main.go, system.go, templates.go, web.go, internal/git/git.go, internal/git/drift.go]
+covers: [internal/web/render.go, internal/cmdspec/apply.go, internal/git/drift.go, internal/cmdreview/driftcmd.go, apply_drift_test.go, drift_docs_test.go, internal/cmdreview/drift_test.go, internal/cmdspec/apply_drift_test.go, internal/cmdweb/drift_test.go, internal/cmdcheck/check.go, internal/repo/checkscope.go, internal/repo/facts.go, internal/cmddoc/help.go, main.go, internal/cmdreview/system.go, internal/repo/templates.go, skills/payload.go, internal/cmdweb/web.go, internal/git/git.go]
 created: 2026-11-02
 depends_on: [FEAT-010, FEAT-011]
 id: FEAT-012
 status: implemented
 title: Detect spec drift
 type: feature
-verified: 9fe58b17f78b393c46f7f4ecf6b9fafcfed7bbaf
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Detect spec drift

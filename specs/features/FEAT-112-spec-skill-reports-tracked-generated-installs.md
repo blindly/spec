@@ -1,10 +1,11 @@
 ---
-covers: [skill.go, skill_tracked_test.go, internal/skills/tracked.go]
+covers: [internal/cmdskill/skill.go, internal/cmdskill/skill_tracked_test.go, internal/cmdskill/skill_tracked_integration_test.go, internal/skills/tracked.go]
 created: 2026-12-14
 id: FEAT-112
 status: implemented
 title: spec skill reports tracked generated installs
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec skill reports tracked generated installs

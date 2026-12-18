@@ -1,11 +1,12 @@
 ---
-covers: [config.go, commands.go, main.go, help.go, completion.go, README.md, clean_test.go, driftcmd.go]
+covers: [internal/config/config.go, internal/maintenance/pipelines.go, internal/maintenance/args.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md, clean_test.go, internal/maintenance/clean_test.go, internal/cmdreview/driftcmd.go]
 created: 2026-12-09
 depends_on: FEAT-046
 id: FEAT-088
 status: implemented
 title: spec clean — run the clean command list
 type: feature
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # spec clean — run the clean command list

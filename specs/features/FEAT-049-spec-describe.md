@@ -1,11 +1,11 @@
 ---
-covers: [describe.go, describe_test.go, main.go, help.go, completion.go, README.md]
+covers: [internal/cmdconfig/describe.go, internal/repoinfo/detect.go, internal/cmdconfig/describe_test.go, main.go, internal/cmddoc/help.go, internal/cmdhelp/completion.go, README.md]
 depends_on: FEAT-048
 id: FEAT-049
 status: implemented
 title: spec describe — detected project stack
 type: feature
-verified: 97b41706fe9da631c5436a2cba877d0fae845f03
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 ## Summary

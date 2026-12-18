@@ -1,5 +1,5 @@
 ---
-covers: [internal/web/render.go, web.go, web_test.go, drift_test.go, help.go, README.md]
+covers: [internal/web/render.go, internal/cmdweb/web.go, internal/cmdweb/web_test.go, apply_drift_test.go, drift_docs_test.go, internal/cmdreview/drift_test.go, internal/cmdspec/apply_drift_test.go, internal/cmdweb/drift_test.go, internal/cmddoc/help.go, README.md]
 created: 2026-12-03
 depends_on: ADR-002
 id: FEAT-062
@@ -7,7 +7,7 @@ promoted_from: IDEA-001
 status: implemented
 title: Web interface authentication
 type: feature
-verified: 7025a2a97cd68f206b960d21f44153a49c2cc7ec
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Web interface authentication

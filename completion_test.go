@@ -8,11 +8,17 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/blindly/spec/internal/agent"
+	"github.com/blindly/spec/internal/cmddoc"
+	"github.com/blindly/spec/internal/cmdhelp"
+	"github.com/blindly/spec/internal/testutil"
+	"github.com/blindly/spec/internal/testutil/repofixture"
 )
 
 // FEAT-028: spec <cmd> --help / spec help <cmd> print that command's block.
 func TestCommandHelp(t *testing.T) {
-	st := setupRepo(t)
+	st := repofixture.Setup(t)
 	_ = st
 	for _, args := range [][]string{
 		{"skill", "--help"},
@@ -35,7 +41,7 @@ func TestCommandHelp(t *testing.T) {
 // block; unknown commands still error.
 func TestCommandHelpCoverage(t *testing.T) {
 	for name := range commands {
-		if _, ok := commandDocByName[name]; !ok {
+		if _, ok := cmddoc.CommandDocByName[name]; !ok {
 			t.Fatalf("command %q has no help block", name)
 		}
 	}
@@ -49,12 +55,12 @@ func TestCommandHelpCoverage(t *testing.T) {
 		}
 	}
 	// Full help shares the usage blocks but omits command-only details.
-	for _, doc := range commandDocs {
-		if !strings.Contains(out.String(), doc.block) {
-			t.Fatalf("full help missing block for %q", doc.name)
+	for _, doc := range cmddoc.CommandDocs {
+		if !strings.Contains(out.String(), doc.Block) {
+			t.Fatalf("full help missing block for %q", doc.Name)
 		}
-		if !strings.HasPrefix(commandDocByName[doc.name], doc.block) {
-			t.Fatalf("command help missing shared block for %q", doc.name)
+		if !strings.HasPrefix(cmddoc.CommandDocByName[doc.Name], doc.Block) {
+			t.Fatalf("command help missing shared block for %q", doc.Name)
 		}
 	}
 	var errOut bytes.Buffer
@@ -89,7 +95,7 @@ func TestFullHelpIsGeneric(t *testing.T) {
 		}
 	}
 	lower := strings.ToLower(bare)
-	for name := range knownAdapters {
+	for name := range agent.KnownAdapters {
 		if regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`).MatchString(lower) {
 			t.Errorf("full help names adapter %q", name)
 		}
@@ -145,7 +151,7 @@ func TestCompletionScripts(t *testing.T) {
 		{"fish", []string{"complete -c spec", "spec __complete spec-id", "use unuse adopt"}},
 	} {
 		var out bytes.Buffer
-		if err := cmdCompletion(&out, io.Discard, []string{tc.shell}); err != nil {
+		if err := cmdhelp.CmdCompletion(&out, io.Discard, []string{tc.shell}); err != nil {
 			t.Fatalf("%s: %v", tc.shell, err)
 		}
 		for _, m := range tc.markers {
@@ -155,40 +161,40 @@ func TestCompletionScripts(t *testing.T) {
 		}
 	}
 	var errOut bytes.Buffer
-	if err := cmdCompletion(io.Discard, &errOut, []string{"tcsh"}); err == nil {
+	if err := cmdhelp.CmdCompletion(io.Discard, &errOut, []string{"tcsh"}); err == nil {
 		t.Fatal("unknown shell should error")
 	}
 }
 
 // FEAT-029: dynamic kinds resolve repo state; static kinds always work.
 func TestCompleteCandidates(t *testing.T) {
-	st := setupRepo(t)
+	st := repofixture.Setup(t)
 	if _, err := st.Create("feature", "Widget spec", "# x\n", nil); err != nil {
 		t.Fatal(err)
 	}
 	var ids bytes.Buffer
-	cmdCompleteKinds(&ids, []string{"spec-id"})
+	cmdhelp.CmdCompleteKinds(&ids, []string{"spec-id"})
 	if !strings.Contains(ids.String(), "FEAT-001") {
 		t.Fatalf("spec-id candidates missing FEAT-001:\n%s", ids.String())
 	}
 	var out bytes.Buffer
-	cmdCompleteKinds(&out, []string{"shell"})
+	cmdhelp.CmdCompleteKinds(&out, []string{"shell"})
 	if out.String() != "bash\nzsh\nfish\n" {
 		t.Fatalf("shell candidates: %q", out.String())
 	}
 	out.Reset()
-	cmdCompleteKinds(&out, []string{"skill"})
+	cmdhelp.CmdCompleteKinds(&out, []string{"skill"})
 	if !strings.Contains(out.String(), "spec") {
 		t.Fatalf("skill candidates missing built-in:\n%s", out.String())
 	}
 	out.Reset()
-	cmdCompleteKinds(&out, []string{"persona-or-none"})
+	cmdhelp.CmdCompleteKinds(&out, []string{"persona-or-none"})
 	if !strings.Contains(out.String(), "none") {
 		t.Fatalf("persona-or-none missing none:\n%s", out.String())
 	}
 	// every commands-map command has a table entry
 	for name := range commands {
-		if _, ok := completionTable[name]; !ok {
+		if _, ok := cmdhelp.CompletionTable[name]; !ok {
 			t.Fatalf("command %q missing from completionTable", name)
 		}
 	}
@@ -203,11 +209,11 @@ func TestCompleteOutsideRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	cmdCompleteKinds(&out, []string{"spec-id"})
+	cmdhelp.CmdCompleteKinds(&out, []string{"spec-id"})
 	if out.String() != "" {
 		t.Fatalf("spec-id outside a repo should be empty, got %q", out.String())
 	}
-	cmdCompleteKinds(&out, []string{"shell"})
+	cmdhelp.CmdCompleteKinds(&out, []string{"shell"})
 	if out.String() == "" {
 		t.Fatal("static kinds should work outside a repo")
 	}
@@ -216,9 +222,9 @@ func TestCompleteOutsideRepo(t *testing.T) {
 // spec completion <shell> --install writes to the shell's user dir.
 func TestCompletionInstall(t *testing.T) {
 	dir := t.TempDir()
-	setHome(t, dir)
+	testutil.SetHome(t, dir)
 	var out bytes.Buffer
-	if err := cmdCompletion(&out, io.Discard, []string{"fish", "--install"}); err != nil {
+	if err := cmdhelp.CmdCompletion(&out, io.Discard, []string{"fish", "--install"}); err != nil {
 		t.Fatal(err)
 	}
 	p := filepath.Join(dir, ".config", "fish", "completions", "spec.fish")

@@ -1,12 +1,12 @@
 ---
-covers: [templates.go, skill.go, skilldiff.go, skill_test.go, spec_test.go, preapply.go, preapply_test.go, commands.go, config.go, update.go, help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, .spec/config.yml, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
+covers: [internal/repo/templates.go, skills/payload.go, internal/cmdskill/skill.go, internal/cmdskill/skilldiff.go, internal/cmdskill/skill_integration_test.go, internal/cmdskill/skill_test.go, internal/cmdskill/spec_test.go, internal/cmdspec/preapply.go, internal/cmdspec/preapply_test.go, internal/cmdskill/init.go, internal/cmdspec/apply.go, internal/cmdspec/accept.go, internal/config/config.go, internal/cmdupdate/update.go, internal/cmddoc/help.go, README.md, skills/spec/SKILL.md, skills/spec-ready/SKILL.md, skills/spec-ready/pre-invoke.py, .spec/config.yml, internal/skills/diff.go, internal/skills/files.go, internal/skills/inspect.go, internal/skills/install.go, internal/skills/source.go, internal/skills/resolve.go, internal/skills/tracked.go, internal/skills/registry.go]
 created: 2026-12-05
 depends_on: [FEAT-052, FEAT-065]
 id: FEAT-070
 status: implemented
 title: Distribute spec-ready as a managed global skill
 type: feature
-verified: 28f78da9f61436a49687f5521f2d285385a43f2a
+verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 ---
 
 # Distribute spec-ready as a managed global skill
