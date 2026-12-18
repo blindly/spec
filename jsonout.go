@@ -49,6 +49,7 @@ type jsonIdea struct {
 	Title         string `json:"title"`
 	Path          string `json:"path"`
 	Archived      bool   `json:"archived"`
+	Deferred      bool   `json:"deferred"`
 	SuggestedType string `json:"suggested_type,omitempty"`
 	Debris        bool   `json:"debris"`
 }
@@ -76,6 +77,7 @@ func buildInboxJSON(st Store, cfg Config, all bool) inboxJSON {
 			Title:         s.Title(),
 			Path:          relSlash(st.Root, s.Path),
 			Archived:      s.Archived,
+			Deferred:      s.IsDeferred(),
 			SuggestedType: metaGet(s.Meta, "suggested_type", ""),
 			Debris:        debris,
 		})
@@ -164,11 +166,12 @@ type jsonBlocked struct {
 }
 
 type roadmapJSON struct {
-	Mode    string             `json:"mode"`
-	Ready   []jsonRoadmapSpec  `json:"ready"`
-	Blocked []jsonBlocked      `json:"blocked"`
-	Ideas   []jsonRoadmapSpec  `json:"ideas"`
-	Groups  []jsonRoadmapGroup `json:"groups,omitempty"`
+	Mode     string             `json:"mode"`
+	Ready    []jsonRoadmapSpec  `json:"ready"`
+	Blocked  []jsonBlocked      `json:"blocked"`
+	Ideas    []jsonRoadmapSpec  `json:"ideas"`
+	Deferred []jsonRoadmapSpec  `json:"deferred"`
+	Groups   []jsonRoadmapGroup `json:"groups,omitempty"`
 }
 
 type jsonRoadmapGroup struct {
@@ -182,7 +185,7 @@ func roadmapSpecJSON(st Store, s Spec) jsonRoadmapSpec {
 
 func buildOperationalRoadmapJSON(st Store, cfg Config) roadmapJSON {
 	rm := collectOperationalRoadmap(st, cfg)
-	res := roadmapJSON{Mode: "operational", Ready: []jsonRoadmapSpec{}, Blocked: []jsonBlocked{}, Ideas: []jsonRoadmapSpec{}}
+	res := roadmapJSON{Mode: "operational", Ready: []jsonRoadmapSpec{}, Blocked: []jsonBlocked{}, Ideas: []jsonRoadmapSpec{}, Deferred: []jsonRoadmapSpec{}}
 	for _, e := range rm.ready {
 		res.Ready = append(res.Ready, roadmapSpecJSON(st, e.spec))
 	}
@@ -198,6 +201,9 @@ func buildOperationalRoadmapJSON(st Store, cfg Config) roadmapJSON {
 	}
 	for _, s := range rm.ideas {
 		res.Ideas = append(res.Ideas, roadmapSpecJSON(st, s))
+	}
+	for _, s := range rm.deferred {
+		res.Deferred = append(res.Deferred, roadmapSpecJSON(st, s))
 	}
 	return res
 }
@@ -220,7 +226,7 @@ func buildInventoryRoadmapJSON(st Store, cfg Config) roadmapJSON {
 	}
 	sort.Strings(extra)
 	order = append(order, extra...)
-	res := roadmapJSON{Mode: "inventory", Ready: []jsonRoadmapSpec{}, Blocked: []jsonBlocked{}, Ideas: []jsonRoadmapSpec{}, Groups: []jsonRoadmapGroup{}}
+	res := roadmapJSON{Mode: "inventory", Ready: []jsonRoadmapSpec{}, Blocked: []jsonBlocked{}, Ideas: []jsonRoadmapSpec{}, Deferred: []jsonRoadmapSpec{}, Groups: []jsonRoadmapGroup{}}
 	for _, status := range order {
 		items := groups[status]
 		if len(items) == 0 {

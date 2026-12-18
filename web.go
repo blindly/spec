@@ -178,8 +178,12 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 			b.WriteString(`<table class="inbox"><thead><tr><th>id</th><th>idea</th><th>status</th><th>suggested</th><th>created</th><th></th></tr></thead><tbody>`)
 			for _, s := range ideas {
 				id := html.EscapeString(s.ID())
+				status := html.EscapeString(s.Status())
+				if s.IsDeferred() {
+					status += ` <span class="badge">deferred</span>`
+				}
 				fmt.Fprintf(&b, `<tr><td><a href="/spec/%s">%s</a></td><td>%s</td><td>%s</td><td>%s</td><td class="muted">%s</td><td>`,
-					id, id, html.EscapeString(s.Title()), html.EscapeString(s.Status()), suggestedBadge(s),
+					id, id, html.EscapeString(s.Title()), status, suggestedBadge(s),
 					html.EscapeString(metaGet(s.Meta, "created", "")))
 				if s.Status() != ideaDiscarded {
 					b.WriteString(promoteForm(s, token))
@@ -353,14 +357,21 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 		// board is work in progress: specs that describe the current system
 		// live in /system and archived ones in /archive. Ideas stay in the
 		// inbox, except refined ones, which show first as "ready" (FEAT-013).
-		var specsAll, ready []Spec
+		// Deferred entries have their own column regardless of status.
+		var specsAll, ready, deferred []Spec
 		archived, system := 0, 0
 		for _, s := range st.Specs() {
+			systemSpec := inSystem(cfg, s)
+			if systemSpec {
+				system++
+			}
 			switch {
 			case s.Archived:
 				archived++
-			case inSystem(cfg, s):
-				system++
+			case s.IsDeferred():
+				deferred = append(deferred, s)
+			case systemSpec:
+				// Non-deferred system specs appear only in /system.
 			case s.IsCompletedTask():
 				// Completed tasks are available through direct and history views.
 			case s.IsIdea():
@@ -419,7 +430,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 		}
 		var b strings.Builder
 		b.WriteString(`<h1>Board</h1>`)
-		if len(specsAll) == 0 && len(ready) == 0 {
+		if len(specsAll) == 0 && len(ready) == 0 && len(deferred) == 0 {
 			b.WriteString(`<p>No work in progress — <a href="/new">create a spec</a>, or promote an idea from the <a href="/">inbox</a>.</p>` + footerLinks)
 			render(w, "board", b.String())
 			return
@@ -432,7 +443,7 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 			toggle = fmt.Sprintf(`<p class="toggle"><a href="%s">hide finished</a></p>`, r.URL.Path)
 		}
 		toggle += footerLinks
-		if len(cols) == 0 && len(ready) == 0 {
+		if len(cols) == 0 && len(ready) == 0 && len(deferred) == 0 {
 			b.WriteString(`<p>Nothing in progress.</p>` + toggle)
 			render(w, "board", b.String())
 			return
@@ -455,6 +466,15 @@ func webHandler(st Store, cfg Config, secrets webSecrets) http.Handler {
 				fmt.Fprintf(&b, `<div class="card"><a href="/spec/%s">%s</a><div class="title">%s</div><div class="type">%s</div></div>`,
 					s.ID(), html.EscapeString(s.ID()), html.EscapeString(s.Title()),
 					html.EscapeString(s.Type()))
+			}
+			b.WriteString("</div>")
+		}
+		if len(deferred) > 0 {
+			fmt.Fprintf(&b, `<div class="col"><h2>Deferred <span class="count">%d</span></h2>`, len(deferred))
+			for _, s := range deferred {
+				id := html.EscapeString(s.ID())
+				fmt.Fprintf(&b, `<div class="card"><a href="/spec/%s">%s</a><div class="title">%s</div><div class="type">%s · %s</div></div>`,
+					id, id, html.EscapeString(s.Title()), html.EscapeString(s.Type()), html.EscapeString(s.Status()))
 			}
 			b.WriteString("</div>")
 		}

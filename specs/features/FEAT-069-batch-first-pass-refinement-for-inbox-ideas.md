@@ -25,7 +25,7 @@ Addresses REQ-004 (configured agent execution), REQ-006 (safe writes), REQ-013 (
 
 - Refine active, unrefined inbox ideas using the same bounded workflow as `spec refine <IDEA-id>` and the design agent class from FEAT-068. Apply the same agent configuration and output validation as single-idea refinement.
 - Preserve each idea’s ID and inbox location. Save the refined body, suggested type, and refined status together after successful validation. Leave the original idea intact if refinement or saving fails.
-- Skip already-refined ideas on reruns. Exclude discarded and archived ideas from the batch.
+- Skip already-refined ideas on reruns. Exclude discarded, archived, and deferred ideas from the batch.
 - Show the current idea ID and report refined, skipped, and failed ideas at the end. Include counts, IDs, and a reason for each failure.
 
 ## Design
@@ -38,7 +38,7 @@ Exit with a nonzero status if any attempted refinement fails. A run with no elig
 
 ## Acceptance Criteria
 
-- [x] Given raw, refined, discarded, and archived ideas, `spec inbox refine` attempts only the raw active ideas, one at a time in ID order. It reports already-refined active ideas as skipped.
+- [x] Given raw, refined, discarded, archived, and deferred ideas, `spec inbox refine` attempts only the raw active ideas, one at a time in ID order. It reports already-refined active ideas as skipped.
 - [x] A successful refinement uses the same bounded workflow and FEAT-068 design agent configuration as single-idea refinement. It saves the refined body, suggested type, and refined status on the original inbox idea.
 - [x] Successfully refined ideas become eligible for `spec advise`. The batch creates no typed specs and performs no promotion or acceptance.
 - [x] If an idea fails because of an agent error, invalid output, or a save error, the original idea remains intact. Earlier successes are retained, later eligible ideas are attempted, and the command exits with a nonzero status.

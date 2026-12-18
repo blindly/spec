@@ -117,7 +117,7 @@ func loadCrossRepoStatus(cfg Config, ref crossRepoRef) crossRepoStatus {
 // crossRepoSatisfied applies the same satisfaction semantics the local
 // roadmap and lint use, generalized to any upstream type.
 func crossRepoSatisfied(cfg Config, s Spec) bool {
-	if s.Archived || cfg.IsDone(s.Status()) || s.IsIdea() {
+	if s.Archived || cfg.IsDone(s.Status()) || s.IsIdea() || s.IsDeferred() {
 		return false
 	}
 	switch s.Type() {

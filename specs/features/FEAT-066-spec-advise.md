@@ -91,11 +91,12 @@ The snapshot is assembled from existing cheap, read-only state:
 - drifted living specs from existing drift detection
 - accepted, dependency-ready projects, features, and tasks using the same
   operational roadmap readiness logic as `spec roadmap`
-- dependency-ready specs that are not yet accepted — they need `spec accept`
+- dependency-ready specs that are not yet accepted — they need `spec accept`;
+  both this and the ready-work signal exclude deferred specs (FEAT-118)
 - due reminders
 - unresolved template placeholders in typed non-draft, non-done specs
 - refined inbox ideas that the roadmap already treats as ready to promote
-- active inbox ideas that are neither refined nor discarded — raw inbox
+- active inbox ideas that are not refined, discarded, or deferred — raw inbox
   entries waiting for triage
 - global-scoped check failures as a separate environment advisory
 
@@ -120,8 +121,8 @@ order — work first, maintenance last:
    an active typed spec.
 6. `spec promote <id> <type>` — promote the first refined idea when it has a
    suggested type; otherwise inspect it with `spec view <id>`.
-7. `spec inbox triage` — active inbox ideas that are neither refined nor
-   discarded are waiting for triage.
+7. `spec inbox triage` — active inbox ideas that are not refined, discarded,
+   or deferred are waiting for triage.
 8. `spec remind list` — inspect the first due reminder.
 9. `spec drift <id>` — inspect the first drifted living spec.
 10. `git status --short` — a dirty worktree (uncommitted files outside

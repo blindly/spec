@@ -30,7 +30,7 @@ closed deliberately instead of silently duplicated.
 
 Triage is intentionally conservative: it never auto-promotes or auto-merges,
 similarity is advisory, and every mutating choice asks for confirmation unless
-`--yes` is passed. Deferring leaves the idea untouched, so a triage pass is
+`--yes` is passed. Skipping leaves the idea untouched, so a triage pass is
 safe to interrupt.
 
 ## Requirements
@@ -44,8 +44,10 @@ Addresses: REQ-035
 `spec inbox triage [--json] [--yes] [IDEA-id...]`
 
 - No IDs: active ideas only — type `idea`, not archived, status in
-  `idea_statuses` and not `discarded` — in ID order. Explicit IDs select those
-  ideas regardless of discard status (archived ideas are refused), so a
+  `idea_statuses`, not `discarded` and not deferred — in ID order. Deferred
+  ideas also stay out of the similarity pool unless explicitly selected.
+  Explicit IDs select ideas regardless of discard status or deferral
+  (archived ideas are refused), so a
   previous discard can be revisited.
 - `--json`: read-only report (ADR-006): one object with `ideas` (id, status,
   title, suggested type, path, `similar` IDs and `similarity` scores) and
@@ -73,7 +75,7 @@ ideas with rounded scores. Prompt:
 - `m` — mark the idea a duplicate: set status `discarded` and
   `duplicate_of: <ID>`, leaving the notes in place as history. No body merge;
   the surviving idea keeps its content. Refuses a missing or self target.
-- `s` — skip/defer: leave the idea unchanged and move on.
+- `s` — skip: leave the idea unchanged and move on.
 - `q` — stop the pass; remaining ideas are untouched. Any other input
   re-prompts for that idea.
 
@@ -92,8 +94,8 @@ three meaningful tokens and score at or above a conservative threshold
 
 No agent calls, no automatic promotion or merging, and no web-UI change.
 Merging bodies is out of scope: duplicates are closed with a cross-reference,
-not concatenated. No new status values; `defer` is just leaving the idea
-alone.
+not concatenated. Skipping a triage item does not set the persistent marker;
+use `spec defer <id>` separately to park it (FEAT-118).
 
 ## Acceptance Criteria
 

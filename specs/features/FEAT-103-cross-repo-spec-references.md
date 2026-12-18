@@ -59,7 +59,7 @@ directly via the existing `Store`; nothing is cached and no network is used.
 Upstream satisfaction mirrors the local type-aware rules: an `alias:ID` is
 satisfied when the upstream spec is an implemented unarchived
 project/feature/task, an accepted unarchived ADR, or an active unarchived
-imported document; done-status and idea objects never satisfy.
+imported document; done-status, idea, and deferred objects never satisfy.
 
 ### Surfaces
 

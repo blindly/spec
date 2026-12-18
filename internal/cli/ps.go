@@ -93,7 +93,7 @@ func LastJournalByTarget(root string) map[string]agent.JournalEntry {
 func InFlightSpecs(st spec.Store, cfg config.Config) []spec.Spec {
 	var flight []spec.Spec
 	for _, s := range st.Specs() {
-		if s.Archived || s.IsIdea() {
+		if s.Archived || s.IsIdea() || s.IsDeferred() {
 			continue
 		}
 		if cfg.IsDone(s.Status()) || s.Status() == "implemented" {

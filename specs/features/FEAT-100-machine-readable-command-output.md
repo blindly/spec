@@ -47,6 +47,10 @@ the selection, and arrays (never null) for list fields. Diagnostics go to
 stderr with a nonzero exit; warnings that accompany a success may also go to
 stderr so stdout stays valid JSON.
 
+With FEAT-118, `inbox --json` exposes a `deferred` boolean on each idea.
+Operational `roadmap --json` groups parked entries into a separate
+`deferred` array without modifying their `status` values.
+
 ## Acceptance Criteria
 
 - [x] `ls`, `inbox`, `status`, `drift`, and `roadmap` accept `--json` and

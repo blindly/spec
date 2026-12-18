@@ -35,7 +35,9 @@ Addresses: REQ-011
 - **Config key `done_statuses`**, default `[deprecated, rejected]`: the
   statuses that mean "no longer valid". It's configurable because
   `statuses:` is too.
-- **Board default:** columns for done statuses are hidden. Below the board,
+- **Board default:** parked entries are grouped in a visible Deferred column
+  (FEAT-118), regardless of their underlying status. Columns for done
+  statuses are otherwise hidden. Below the board,
   a line reads "N finished spec(s) hidden — show". It links to
   `/board?all=1`, which shows every column, and that view has a "hide
   finished" link back.

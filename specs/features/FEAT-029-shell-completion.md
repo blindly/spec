@@ -44,7 +44,7 @@ Addresses: REQ-019
   `spec ls --paths`-style helpers or direct calls — and degrade to
   static completion outside a repo.
 - Dynamic arguments: spec ids (`edit`, `view`, `apply`, `refine`,
-  `archive`, `unarchive`, `discard`, `promote`, `covers`, `verified`,
+  `archive`, `unarchive`, `defer`, `undefer`, `discard`, `promote`, `covers`, `verified`,
   `drift`); skill names (`skill use|unuse|adopt|push|rm|edit|view|
   refine|which|diff`); persona names (`persona use|edit|refine|view`);
   repository fact keys (`fact get|unset`), global secret keys

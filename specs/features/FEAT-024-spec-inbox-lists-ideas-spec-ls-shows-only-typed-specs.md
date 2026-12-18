@@ -39,7 +39,8 @@ Addresses: REQ-013, REQ-011
   `suggested_type` is set (a refined idea's next step).
 - Consistent with the board and `spec ls`: discarded ideas are hidden by
   default; `--all` shows them, and also unhides archived ideas (marked
-  `(archived)` after the status, same as `spec ls --all`). `--paths`
+  `(archived)` after the status, same as `spec ls --all`). Deferred ideas
+  remain listed and show `(deferred)` after their status (FEAT-118). `--paths`
   prints paths only, for scripting.
 - `cmdList` skips `IsIdea()` entries unconditionally — `ls` means typed
   objects, including tasks; `--all` still means "include archived", it does

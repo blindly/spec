@@ -332,6 +332,9 @@ func cmdInbox(in io.Reader, out, errOut io.Writer, args []string) error {
 		if s.Archived {
 			note = " (archived)"
 		}
+		if s.IsDeferred() {
+			note += " (deferred)"
+		}
 		if t := metaGet(s.Meta, "suggested_type", ""); t != "" {
 			suggested = "→ " + t
 		}
@@ -355,8 +358,8 @@ type inboxRefineFailure struct {
 }
 
 // cmdInboxRefine batch-refines raw active inbox ideas in ID order. Refined
-// ideas are skipped, discarded and archived ideas are excluded, and one bad
-// refinement does not stop the remaining ideas.
+// ideas are skipped; discarded, archived, and deferred ideas are excluded.
+// One bad refinement does not stop the remaining ideas.
 func cmdInboxRefine(out, errOut io.Writer) error {
 	st, err := mustStore()
 	if err != nil {
@@ -367,7 +370,7 @@ func cmdInboxRefine(out, errOut io.Writer) error {
 	var eligible []Spec
 	var skipped []string
 	for _, s := range st.Specs() {
-		if !s.IsIdea() || s.Archived || !valid[s.Status()] || s.Status() == ideaDiscarded {
+		if !s.IsIdea() || s.Archived || s.IsDeferred() || !valid[s.Status()] || s.Status() == ideaDiscarded {
 			continue
 		}
 		if s.Status() == ideaRefined {

@@ -65,7 +65,7 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
      suggests a type (`spec inbox refine` batch-refines raw ideas). Clear a
      large inbox with `spec inbox triage`: it walks active ideas in ID order
      with context and advisory similarity hints, offering promote, discard,
-     mark-duplicate, skip (defer), or quit; mutations confirm unless `--yes`,
+     mark-duplicate, skip, or quit; mutations confirm unless `--yes`,
      and `spec inbox triage --json` gives a deterministic read-only report.
      Then `spec promote <IDEA-id> [project|feature|task|adr]`
      (defaults to the suggestion; deletes the idea; the new spec gets
@@ -195,13 +195,19 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   that restores behavior a spec already documents.
 - Statuses come from `.spec/config.yml` (`statuses:`); default lifecycle is
   draft → proposed → accepted → implemented (plus deprecated/rejected).
+  `spec defer <id> [reason...]` parks a spec or inbox idea with a separate
+  `deferred: true` marker; `spec undefer <id>` removes it without changing
+  status. Deferred entries stay visible on the roadmap and web board but
+  are excluded from readiness, the in-flight queue, and default inbox
+  triage and batch refinement. Deferred ideas can still be promoted
+  explicitly. Deferral does not make an entry done or archivable.
 - Declare prerequisites with `depends_on:` frontmatter (not loose
   related-to references). `spec roadmap` uses direct dependencies to show
   ready versus blocked work, `spec graph` shows the raw graph, and
   `spec validate` fails on unknown ids and cycles. Satisfaction is
   type-aware: implemented unarchived projects/features, implemented tasks
   (even when archived as execution history), accepted unarchived ADRs, and
-  active unarchived imported documents.
+  active unarchived imported documents. Deferred specs never satisfy dependencies.
 - **Imported documents can track their source.** `spec import` records a
   SHA-256 of the source and body; `spec check` warns (advisory, never fails)
   when a tracked, unfrozen import's source changed or vanished. Use

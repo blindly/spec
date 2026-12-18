@@ -76,6 +76,8 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		}
 		return cmdNew(o, e, "idea", strings.Join(a, " "))
 	},
+	"defer":      func(a []string, o, e io.Writer) error { return cmdDefer(o, a) },
+	"undefer":    func(a []string, o, e io.Writer) error { return cmdUndefer(o, a) },
 	"discard":    func(a []string, o, e io.Writer) error { return cmdDiscard(o, a) },
 	"archive":    func(a []string, o, e io.Writer) error { return cmdArchive(o, a) },
 	"unarchive":  func(a []string, o, e io.Writer) error { return cmdUnarchive(o, a) },

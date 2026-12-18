@@ -32,7 +32,7 @@ Addresses: REQ-013, REQ-011
 
 ## Design
 
-- **Board:** a first column, **ready**, lists non-archived ideas with status
+- **Board:** a first column, **ready**, lists non-archived, non-deferred ideas with status
   `refined`, newest first. Each card shows the id, title, the suggested-type
   badge, and a promote form with a type select preselected to the suggested
   type. New and discarded ideas never appear on the board. The column is

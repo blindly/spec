@@ -80,7 +80,9 @@ Addresses: REQ-013, REQ-001
 - With an empty inbox: "Inbox empty — capture an idea above, or go to the
   board".
 - New and discarded ideas never appear on the board; refined ideas appear in
-  its "ready" column (FEAT-013).
+  its "ready" column (FEAT-013). Parked ideas keep their status and stay
+  in the inbox with a deferred badge; on the board they appear in the
+  Deferred column instead (FEAT-118).
 - Promote and discard POSTs require the same form token as the other write
   forms.
 

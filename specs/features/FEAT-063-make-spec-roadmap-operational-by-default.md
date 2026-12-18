@@ -41,7 +41,11 @@ An ADR with status `implemented` is not treated as settled: ADRs settle by accep
 
 Imported documents are not roadmap entries because they are reference material rather than work. They can still appear as dependencies.
 
-Refined inbox ideas are not typed work and do not participate in dependency evaluation. They appear in a separate `Ready to promote` section. New and discarded ideas remain inbox-only.
+Non-deferred refined inbox ideas appear in a separate `Ready to promote`
+section and are never treated as typed prerequisites. New and discarded
+ideas normally remain inbox-only. All non-archived deferred entries appear
+in `Deferred` instead of a readiness section, regardless of type or status
+(FEAT-118).
 
 ### Dependency satisfaction
 
@@ -53,7 +57,7 @@ Dependency satisfaction is type-aware:
 - An ADR dependency is satisfied when its status is `accepted` and it is not archived. An implemented ADR is not satisfied because acceptance is the ADR terminal state.
 - An imported dependency is satisfied while it is not archived and not in a done status.
 - An idea is never a satisfied dependency because it has not become typed work.
-- Archived projects, features, and ADRs, specs in done statuses, ideas, and unknown ids are unsatisfied. Unknown ids already fail validation, but roadmap rendering reports them as missing rather than crashing or silently ignoring them.
+- Archived projects, features, and ADRs, deferred specs, specs in done statuses, ideas, and unknown ids are unsatisfied. Unknown ids already fail validation, but roadmap rendering reports them as missing rather than crashing or silently ignoring them.
 
 These rules use the existing semantic statuses `implemented` and `accepted`; additional custom active statuses are included as active work and do not satisfy dependencies.
 
@@ -85,7 +89,9 @@ Entries retain links to their spec files and include type and status. Dependency
 
 ## Acceptance Criteria
 
-- [x] The default roadmap excludes implemented projects, features, and tasks, plus done statuses, archived specs, accepted ADRs, imported documents, and new or discarded ideas.
+- [x] The default roadmap excludes archived specs. Implemented projects,
+  features, and tasks, done statuses, accepted ADRs, imported documents, and
+  new or discarded ideas appear only if grouped under Deferred.
 - [x] Draft, proposed, and accepted projects, features, tasks, and unresolved ADRs appear as ready or blocked as appropriate.
 - [x] Refined ideas appear only in `Ready to promote`.
 - [x] Dependency satisfaction follows the type-aware matrix, including the archived-completed-task case and the implemented-ADR anomaly.

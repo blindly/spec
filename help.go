@@ -45,9 +45,9 @@ spec discard IDEA-004              # decided against (kept, hidden in the inbox)
 Refining an idea records the agent's ` + "`suggested_type`" + ` (shown as a badge in
 the inbox and preselected for promote). ` + "`spec inbox refine`" + ` runs the same
 first pass over every raw active idea, serially in ID order; it requires a
-configured design agent, skips already-refined ideas, excludes discarded and
-archived ideas, continues after individual failures, and exits nonzero if any
-refinement fails. Run the separate promotion command when the idea is ready.
+configured design agent, skips already-refined ideas, and excludes discarded,
+archived, and deferred ideas. It continues after individual failures and exits
+nonzero if any refinement fails. Run the separate promotion command when the idea is ready.
 Without an agent, refine only guesses the type from keywords, labelled
 "heuristic". ` + "`spec promote`" + ` with no type uses the suggestion.
 
@@ -338,6 +338,8 @@ var commandDocs = []commandDoc{
 	{"demote", `  spec demote <id>...                 Return a draft/proposed/accepted spec to the inbox as an
                                        idea (implemented and done-status objects are ineligible)`},
 	{"discard", `  spec discard <id>...               Mark ideas as discarded`},
+	{"defer", `  spec defer <id> [reason...]        Park a spec or idea without changing status`},
+	{"undefer", `  spec undefer <id>                  Remove the deferral marker and reason`},
 	{"archive", `  spec archive <id>... [--force]     Move deprecated/rejected specs, implemented tasks, and discarded ideas to specs/archive/`},
 	{"unarchive", `  spec unarchive <id>...             Move archived specs back`},
 	{"new", `  spec new <project|feature|task|adr|idea> [--kind <kind>] <title>
@@ -402,17 +404,18 @@ var commandDocs = []commandDoc{
   spec inbox cleanup                 Remove promotion debris (hand-set promoted_to:/bad status)
   spec inbox refine                  Refine every raw active inbox idea serially with the configured
                                        design agent; skips already-refined ideas, excludes
-                                       discarded/archived ideas, continues after individual failures,
-                                       and exits nonzero if any fail
+                                       discarded, archived, and deferred ideas; continues after
+                                       individual failures and exits nonzero if any fail
   spec inbox triage [--json] [--yes] [id…]
-                                     Review active ideas in ID order with context and advisory
-                                       similarity hints; promote, discard, mark duplicate, skip
-                                       (defer), or quit. --json is a deterministic read-only report;
+                                     Review active, non-deferred ideas in ID order with advisory
+                                       similarity hints; promote, discard, mark duplicate, skip,
+                                       or quit. Pass IDs to select ideas explicitly.
+                                       --json is a deterministic read-only report;
                                        --yes skips per-action confirmation`},
 	{"search", `  spec search <query>                Search specifications`},
 	{"validate", `  spec validate                      Validate specifications`},
 	{"export", `  spec export [file.json]            Export metadata as JSON`},
-	{"roadmap", `  spec roadmap [--inventory] [--json] [file.md] Show active work as ready or blocked; refined ideas ready to promote.
+	{"roadmap", `  spec roadmap [--inventory] [--json] [file.md] Show ready and blocked work, refined ideas ready to promote, and deferred entries.
                                      Cross-repo depends_on (alias:SPEC-ID) appears as external blockers`},
 	{"graph", `  spec graph [--format text|mermaid|dot|json] [--edges KIND]... [--impact FILE|ID]
                                      Spec relationship graph: depends_on (default), covers,
@@ -461,7 +464,7 @@ var commandDocs = []commandDoc{
                                        user-level skill paths; unrelated local skills are not audited.
                                        --force does not bypass global ownership checks.
                                        spec skill sync remains supported`},
-	{"ps", `  spec ps [--json]                   List specs in flight (not yet done) — the queue, not the dashboard;
+	{"ps", `  spec ps [--json]                   List the in-flight queue, excluding deferred entries;
                                        marks each with its last apply-journal run when recorded`},
 	{"advise", `  spec advise [--agent|--no-agent] [--all] [--json]
                                        Read-only next-action advice from deterministic repository signals.

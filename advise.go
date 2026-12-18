@@ -356,14 +356,14 @@ func adviceRefinedIdeaRefs(st Store, cfg Config) adviceRefs {
 }
 
 // adviceUntriagedIdeaRefs lists active inbox ideas that have not been
-// refined or discarded — raw inbox entries waiting for triage.
+// refined, discarded, or deferred — raw inbox entries waiting for triage.
 func adviceUntriagedIdeaRefs(st Store) adviceRefs {
 	var ideas []Spec
 	for _, s := range st.Specs() {
 		if !s.IsIdea() || s.Archived {
 			continue
 		}
-		if s.Status() == ideaRefined || s.Status() == ideaDiscarded {
+		if s.Status() == ideaRefined || s.Status() == ideaDiscarded || s.IsDeferred() {
 			continue
 		}
 		ideas = append(ideas, s)
@@ -465,7 +465,7 @@ func selectAdvice(s adviceSignals) (adviceCandidate, adviceLanes, []adviceCandid
 		add(true, adviceCandidate{
 			Lane: "triage", Kind: "inbox-triage", Action: "Triage untriaged inbox ideas", ID: r.ID, Title: r.Title,
 			Command: "spec inbox triage",
-			Reason:  fmt.Sprintf("%d active idea(s) in the inbox have not been refined or discarded (%s first)", s.UntriagedInbox.Count, r.ID),
+			Reason:  fmt.Sprintf("%d active idea(s) in the inbox have not been refined, discarded, or deferred (%s first)", s.UntriagedInbox.Count, r.ID),
 		})
 	}
 	if s.DueReminders.Count > 0 {

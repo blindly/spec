@@ -72,6 +72,13 @@ func TestCrossRepoResolutionAndSatisfaction(t *testing.T) {
 	if !pending.found || pending.satisfied {
 		t.Fatalf("expected unsatisfied upstream feature, got %+v", pending)
 	}
+	if err := setSpecMeta(up.Get(upFeature), map[string][]string{"deferred": {"true"}}); err != nil {
+		t.Fatal(err)
+	}
+	parked := roadmapDependencyState(cfg, nil, "ts-engine:"+upFeature)
+	if parked.missing || !parked.external || parked.satisfied || parked.status != "implemented" {
+		t.Fatalf("deferred upstream work should block without changing status: %+v", parked)
+	}
 	missing := loadCrossRepoStatus(cfg, crossRepoRef{alias: "ts-engine", specID: "FEAT-999"})
 	if missing.found || missing.status != "missing" {
 		t.Fatalf("expected missing spec, got %+v", missing)

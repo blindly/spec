@@ -12,7 +12,7 @@ import (
 
 // Inbox triage (FEAT-107): walk active ideas in ID order with inline context
 // and advisory, offline similarity hints, offering promote/discard/duplicate/
-// skip/quit. Similarity never mutates anything; deferring leaves the idea as
+// skip/quit. Similarity never mutates anything; skipping leaves the idea as
 // it was. `--json` exposes the same review deterministically without prompts.
 
 // triageInteractive is a var so tests can drive the interactive loop.
@@ -137,7 +137,7 @@ func triageIdeaSet(st Store, ids []string, cfg Config) ([]Spec, error) {
 	}
 	valid := stringSet(cfg.IdeaStatuses)
 	for _, s := range st.Specs() {
-		if !s.IsIdea() || s.Archived || !valid[s.Status()] || s.Status() == ideaDiscarded {
+		if !s.IsIdea() || s.Archived || s.IsDeferred() || !valid[s.Status()] || s.Status() == ideaDiscarded {
 			continue
 		}
 		out = append(out, s)
@@ -146,14 +146,13 @@ func triageIdeaSet(st Store, ids []string, cfg Config) ([]Spec, error) {
 }
 
 // triagePool returns the ideas used for similarity hints: every active idea,
-// plus any explicitly selected ones (which may be discarded) so a review of a
-// discarded idea can still find its overlap among live ideas.
+// plus any explicitly selected ones (which may be discarded or deferred).
 func triagePool(st Store, cfg Config, ideas []Spec) []Spec {
 	seen := map[string]bool{}
 	var pool []Spec
 	valid := stringSet(cfg.IdeaStatuses)
 	for _, s := range st.Specs() {
-		if !s.IsIdea() || s.Archived || !valid[s.Status()] || s.Status() == ideaDiscarded {
+		if !s.IsIdea() || s.Archived || s.IsDeferred() || !valid[s.Status()] || s.Status() == ideaDiscarded {
 			continue
 		}
 		seen[s.ID()] = true
@@ -255,7 +254,7 @@ func cmdInboxTriage(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 	reader := bufio.NewReader(in)
 	counts := map[string]int{}
-	fmt.Fprintf(out, "Triaging %d idea(s). Defer with 's'; quit with 'q'.\n\n", len(ideas))
+	fmt.Fprintf(out, "Triaging %d idea(s). Skip with 's'; quit with 'q'.\n\n", len(ideas))
 	for _, s := range ideas {
 		matches := triageSimilarIdeas(s, pool)
 		fmt.Fprintf(out, "%s  [%s]%s\n  %s\n", s.ID(), s.Status(), suggestedSuffix(s), s.Title())

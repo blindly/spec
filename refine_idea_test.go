@@ -350,7 +350,7 @@ func TestInboxRefineHelp(t *testing.T) {
 		t.Fatalf("help exit %d: %s", code, errOut.String())
 	}
 	text := out.String()
-	for _, want := range []string{"spec inbox refine", "raw active inbox idea", "already-refined", "discarded/archived", "exits nonzero"} {
+	for _, want := range []string{"spec inbox refine", "raw active inbox idea", "already-refined", "discarded, archived, and deferred", "exits nonzero"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("help missing %q:\n%s", want, text)
 		}

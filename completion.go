@@ -30,6 +30,8 @@ var completionTable = map[string]cmdComp{
 	"inbox":      {subs: []string{"cleanup", "refine", "triage"}, flags: []string{"--all", "-a", "--paths", "--json", "--yes"}},
 	"new":        {flags: []string{"--kind"}, flagArgs: map[string]string{"--kind": "task-kind"}, args: []string{"spec-type"}},
 	"promote":    {flags: []string{"--force"}, args: []string{"spec-id", "promotable-type"}},
+	"defer":      {args: []string{"spec-id", ""}},
+	"undefer":    {args: []string{"spec-id"}},
 	"discard":    {args: []string{"spec-id"}},
 	"archive":    {flags: []string{"--force"}, args: []string{"spec-id"}},
 	"unarchive":  {args: []string{"spec-id"}},

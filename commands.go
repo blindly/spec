@@ -1527,7 +1527,7 @@ func roadmapDependencyState(cfg Config, byID map[string]Spec, id string) roadmap
 	case "imported":
 		d.satisfied = !s.Archived && !cfg.IsDone(s.Status())
 	}
-	if cfg.IsDone(s.Status()) || s.IsIdea() {
+	if cfg.IsDone(s.Status()) || s.IsIdea() || s.IsDeferred() {
 		d.satisfied = false
 	}
 	return d
@@ -1560,7 +1560,7 @@ func crossRepoRoadmapDependency(cfg Config, ref crossRepoRef) roadmapDependency 
 // activeRoadmapSpec reports whether s is forward-looking typed work for the
 // operational roadmap. ADRs settle by acceptance rather than implementation.
 func activeRoadmapSpec(cfg Config, s Spec) bool {
-	if s.Archived || s.IsIdea() || cfg.IsDone(s.Status()) {
+	if s.Archived || s.IsIdea() || s.IsDeferred() || cfg.IsDone(s.Status()) {
 		return false
 	}
 	switch s.Type() {
@@ -1614,9 +1614,10 @@ func writeRoadmapEntry(b *strings.Builder, root string, s Spec) {
 }
 
 type operationalRoadmap struct {
-	ready   []roadmapEntry
-	blocked []roadmapEntry
-	ideas   []Spec
+	ready    []roadmapEntry
+	blocked  []roadmapEntry
+	ideas    []Spec
+	deferred []Spec
 }
 
 // collectOperationalRoadmap is the shared readiness calculation behind
@@ -1630,8 +1631,12 @@ func collectOperationalRoadmap(st Store, cfg Config) operationalRoadmap {
 	}
 	for _, s := range specs {
 		switch {
+		case s.Archived:
+			continue
+		case s.IsDeferred():
+			out.deferred = append(out.deferred, s)
 		case s.IsIdea():
-			if !s.Archived && s.Status() == ideaRefined {
+			if s.Status() == ideaRefined {
 				out.ideas = append(out.ideas, s)
 			}
 		case activeRoadmapSpec(cfg, s):
@@ -1703,6 +1708,16 @@ func writeOperationalRoadmap(st Store, cfg Config) string {
 			}
 			fmt.Fprintf(&b, "- **%s** — [%s](%s) (idea, refined%s)\n",
 				idea.ID(), idea.Title(), roadmapSpecLink(st.Root, idea.Path), suggested)
+		}
+		wrote = true
+	}
+	if len(rm.deferred) > 0 {
+		b.WriteString("\n## Deferred\n\n")
+		for _, s := range rm.deferred {
+			writeRoadmapEntry(&b, st.Root, s)
+			if reason := metaGet(s.Meta, "deferred_reason", ""); reason != "" {
+				fmt.Fprintf(&b, "  - %s\n", strings.Join(strings.Fields(reason), " "))
+			}
 		}
 		wrote = true
 	}

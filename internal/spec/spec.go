@@ -40,6 +40,15 @@ func (s Spec) Type() string {
 }
 func (s Spec) Status() string { return MetaGet(s.Meta, "status", InitialStatus(s.Type())) }
 
+// IsDeferred reports whether s is parked without changing lifecycle status.
+func (s Spec) IsDeferred() bool {
+	switch strings.ToLower(MetaGet(s.Meta, "deferred", "")) {
+	case "true", "yes", "1":
+		return true
+	}
+	return false
+}
+
 // IsIdea reports whether s is an untyped inbox idea.
 func (s Spec) IsIdea() bool { return s.Type() == "idea" }
 

@@ -214,10 +214,10 @@ and implement specs. A local web UI provides browsing and editing.
 - REQ-035: An inbox can be triaged at scale through `spec inbox triage`: an
   interactive pass over active ideas in ID order with inline context and
   conservative, offline similarity hints, offering promote, discard,
-  mark-duplicate, skip (defer), or quit. Mutating choices are confirmed unless
-  `--yes`, similarity is advisory and never auto-merges, deferring leaves the
-  idea unchanged, and a deterministic `--json` report exposes the same review
-  to harnesses without prompting.
+  mark-duplicate, skip, or quit. The default pass excludes deferred ideas.
+  Mutating choices are confirmed unless `--yes`, similarity is advisory and
+  never auto-merges, and skipping leaves the idea unchanged. A deterministic
+  `--json` report exposes the same review to harnesses without prompting.
 - REQ-036: After a successful explicit apply, an independent acceptance
   reviewer can compare a target spec's acceptance criteria with the actual
   diff and verification outcome and record a structured verdict (`satisfied`,
@@ -275,6 +275,25 @@ and implement specs. A local web UI provides browsing and editing.
   command exits non-zero when anything reports a finding or fails, but no
   spec gate ever invokes it: `verify` stays the gate, `audit` only
   reports.
+- REQ-044: Users can park a spec or inbox idea without changing its
+  lifecycle status. A `deferred: true` frontmatter marker removes the spec
+  from roadmap readiness, advice candidates, and untriaged-idea counts
+  while preserving its status, so any status can compose with parked
+  (accepted + deferred, refined + deferred) and removing the marker
+  restores the exact prior state. Deferred entries stay visible — grouped
+  separately on the roadmap and web board — `spec defer`/`spec undefer`
+  toggle the marker, and a deferred spec never satisfies
+  `depends_on`, so dependents remain blocked.
+- REQ-045: Users can drive a spec through its full lifecycle with one
+  command. `spec flow <id>` plans and runs the remaining stages — refine,
+  accept, apply, review — from the spec's current state, resolving each
+  stage's configured agent role and reusing the existing per-stage gates
+  (pre-accept/pre-apply skills, placeholders, verify, acceptance and
+  drift review). It stops at the first failed stage, prints a stage plan
+  up front, confirms once before spending agent runs, and resumes
+  naturally on re-run because stages are gated by current spec state.
+  Bounds (`--from`, `--to`) and a dry-run plan (`--print`) are supported;
+  commit stays a deliberate separate step.
 
 ## Architecture
 

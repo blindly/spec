@@ -33,7 +33,7 @@ Addresses: REQ-011
 
 - **`spec ps` is its own command**, not an alias: it prints the
   repository header then `In flight:` entries — every spec that is not
-  archived, not an inbox idea, not in a `done_statuses` status, and
+  archived, not deferred, not an inbox idea, not in a `done_statuses` status, and
   not `implemented` — sorted by configured status order (unknown
   statuses last), then id, via `inFlightSpecs`. For non-feature
   (record) types — adr, imported — `accepted` is additionally settled:
@@ -52,7 +52,7 @@ Addresses: REQ-011
 ## Acceptance Criteria
 
 - [x] `spec ps` prints `In flight:` entries for each non-archived,
-  non-idea spec whose status is neither done nor `implemented` —
+  non-deferred, non-idea spec whose status is neither done nor `implemented` —
   `accepted` counts as settled for record types (adr, imported), not
   for features and tasks — sorted by status order then id; nothing else but the
   repo header

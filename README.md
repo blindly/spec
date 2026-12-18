@@ -92,11 +92,13 @@ verify:
 | `spec init [--preset <name> [--include-risky] [--force]]` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs repo-scope skills into the repo's agent skill dirs, seeds the managed global `spec`, `spec-ready`, and `patterns` skills at user level, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass). With `--preset`, also applies a built-in preset and scaffolds its files — `orbit`/`orbit-vite` write `scripts/deploy.sh` and add `orbit_dest`/`orbit_sources`/`orbit_stamp` fact hints; existing files are kept unless `--force`) |
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths] [--json]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived. `--json` emits the ADR-006 machine-readable form |
-| `spec inbox refine` | Batch-refine raw active inbox ideas serially with the configured design agent; skips already-refined ideas, excludes discarded and archived ideas, continues after individual failures, and exits nonzero if any refinement fails |
-| `spec inbox triage [--json] [--yes] [IDEA-id…]` | Walk active ideas in ID order with context and advisory similarity hints, choosing promote, discard, mark-duplicate, skip (defer), or quit. Mutations confirm unless `--yes`; `--json` emits a deterministic read-only report with similar IDs and groups |
+| `spec inbox refine` | Batch-refine raw active inbox ideas serially with the configured design agent; skips already-refined ideas, excludes discarded, archived, and deferred ideas, continues after individual failures, and exits nonzero if any refinement fails |
+| `spec inbox triage [--json] [--yes] [IDEA-id…]` | Walk active, non-deferred ideas in ID order with context and advisory similarity hints, choosing promote, discard, mark-duplicate, skip, or quit. Mutations confirm unless `--yes`; `--json` emits a deterministic read-only report with similar IDs and groups |
 | `spec promote <IDEA-id> [project\|feature\|task\|adr] [--force]` | Turn an idea into a spec (defaults to its suggested type); the idea's notes go into the first section, `depends_on` references are updated, and the idea file is deleted |
 | `spec demote <SPEC-id>...` | Return a draft/proposed/accepted spec to the inbox as a refined idea (`demoted_from:` stamped, dependents' `depends_on` rewritten; a promoted spec's original IDEA id is restored if free). Implemented and deprecated/rejected specs refuse |
 | `spec discard <IDEA-id>…` | Mark ideas discarded (kept, hidden in the inbox) |
+| `spec defer <id> [reason...]` | Park a spec or inbox idea without changing its status |
+| `spec undefer <id>` | Remove the deferral marker and reason |
 | `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) plus discarded ideas and implemented tasks to `specs/archive/<type dir>/`, stamped `archived:`. Implemented project and feature specs need `--force` by default. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
 | `spec unarchive <id>…` | Move archived specs back |
 | `spec new project\|feature\|task\|adr\|idea [--kind <kind>] <title>` | Create a specification, task, or idea; task kinds are `bug`, `refactor`, `migration`, `investigation`, `chore` |
@@ -111,7 +113,7 @@ verify:
 | `spec search <query>` | Search specifications |
 | `spec validate` | Validate specs (sections, ids, links, requirements) |
 | `spec export [file.json]` | Export metadata as JSON |
-| `spec roadmap [--inventory] [--json] [file.md]` | Show active work as ready to advance or blocked by unsatisfied direct dependencies; refined ideas appear as ready to promote. `--inventory` writes the legacy status-grouped inventory. `--json` emits the ADR-006 machine-readable form (stdout only) |
+| `spec roadmap [--inventory] [--json] [file.md]` | Show active work as ready to advance or blocked by unsatisfied direct dependencies; refined ideas appear as ready to promote, and parked entries appear under Deferred. `--inventory` writes the legacy status-grouped inventory. `--json` emits the ADR-006 machine-readable form (stdout only) |
 | `spec advise [--agent\|--no-agent] [--all] [--json]` | Read-only orientation: builds a cheap deterministic snapshot, recommends one next action with evidence and an exact command, shows implementation/maintenance/triage lanes with `--all`, and optionally asks the configured agent to interpret the bounded snapshot. Never runs hooks, `verify:`, tests, or the recommended command |
 | `spec graph [--format text\|mermaid\|dot\|json] [--edges KIND]... [--impact FILE\|ID]` | Spec relationship graph. `--edges` selects derived edges: `deps` (default, `depends_on`), `covers`, `reqs` (feature → project by REQ), `facts` (`{fact:key}` uses), or `all`. `--impact` reports specs a file or id affects, following dependents transitively. Nothing is stored; the graph is rebuilt from existing frontmatter and prose |
 | `spec trace` | Requirements traceability matrix (REQ → features) |
@@ -162,7 +164,7 @@ verify:
 | `spec <command> --help` / `spec help <command>` | Print one command's usage block (same text as the main help) |
 | `spec completion <bash\|zsh\|fish>` | Print a shell completion script — commands, subcommands, flags, and dynamic args (spec ids, skill/persona names, fact keys). Install: `source <(spec completion bash)`, `spec completion zsh > ~/.zfunc/_spec`, `spec completion fish > ~/.config/fish/completions/spec.fish` |
 
-`depends_on` means a prerequisite: the depending spec is blocked until the dependency reaches its type-specific settled state. It is not a loose “related to” reference. The operational `spec roadmap` report uses direct dependencies only: project and feature dependencies are satisfied when implemented and unarchived, completed task dependencies remain satisfied when archived, ADR dependencies when accepted and unarchived, and imported documents while active and unarchived.
+`depends_on` means a prerequisite: the depending spec is blocked until the dependency reaches its type-specific settled state. It is not a loose “related to” reference. The operational `spec roadmap` report uses direct dependencies only: project and feature dependencies are satisfied when implemented and unarchived, completed task dependencies remain satisfied when archived, ADR dependencies when accepted and unarchived, and imported documents while active and unarchived. A deferred spec never satisfies a prerequisite, locally or across repositories.
 
 `depends_on` may also name work in another **local** spec-managed repo as `alias:SPEC-ID` (for example `ts-engine:FEAT-020`). The alias resolves offline: an explicit `repo_aliases: [alias=/path/to/repo]` entry wins, otherwise a bare alias matches a repo in the local registry by directory basename. `spec roadmap` shows these as `external` blockers with the upstream status, `spec graph` draws them as `external` nodes, and `spec check` warns when an alias, path, or spec cannot be resolved — never failing, since a sibling checkout may simply be absent. Cross-repo edges are read-only and one-way; this repo never writes to the referenced repo, and `spec validate` accepts `alias:SPEC-ID` without an upstream checkout.
 
@@ -335,6 +337,14 @@ useful for custom wrappers. `agent_cmd` and `verify:` commands are split
 into arguments with shell-style quoting (`'a b'`, `"a b"`, `a\ b`) but never
 run through a shell. `statuses` controls the valid status list used
 by `spec validate`, the web editor dropdown, and `spec roadmap` ordering.
+
+Use `spec defer <id> [reason...]` to set `deferred: true` and `spec undefer
+<id>` to remove it. Deferral is separate from `status:` and does not make an
+entry done or eligible for archive. Parked entries appear in the Deferred
+section of the roadmap and on the web board, but not in the `spec ps` queue
+or `spec advise` readiness candidates. Parked ideas remain in the inbox and
+can still be promoted explicitly; default inbox triage and batch refinement
+skip them.
 
 The `freehand` adapter runs `freehand -p -`, with the prompt on stdin.
 When configured, repo skill sync uses `.agents/skills` and global skill sync
