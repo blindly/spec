@@ -179,6 +179,10 @@ operational failure.
   covers the branch-review window; attributing historical commits to specs
   is a separate question.
 
+`spec flow <id>` reuses the working-tree review with the named spec.
+Unlike standalone `spec review`, flow skips an empty diff successfully.
+Findings stop the pipeline and print the report path.
+
 ## Acceptance Criteria
 
 - [x] `spec review` with a clean or empty working tree fails with exit 2 and

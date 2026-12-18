@@ -452,23 +452,7 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		return fmt.Errorf("refine requires an LLM agent (none configured; set agent/agent_cmd in .spec/config.yml)")
 	}
 	withCoverage := refinesCoverage(cfg, *s)
-	repo := repoContext(st, 50)
-	if index := patternIndex(st.Root); index != "" {
-		repo += fmt.Sprintf("## Project pattern index (.spec/patterns/README.md)\n\n%s\n\nIf an indexed pattern is relevant to this spec's domain, read the pattern file under .spec/patterns/ when your environment permits, and align the spec's requirements and design with it — cite the pattern or flag the conflict rather than contradicting it silently.\n\n", index)
-	}
-	coverageRules := ""
-	if withCoverage {
-		repo += refineFileInventory(st.Root)
-		coverageRules = coverageRefineInstructions
-	}
-	// Pin the prompt to the effective template's required sections so the
-	// agent preserves repo-defined headings instead of drifting back to the
-	// built-in format (TASK-035).
-	sections := "none"
-	if required := requiredSectionsFor(st.Root, s.Type()); len(required) > 0 {
-		sections = strings.Join(required, ", ")
-	}
-	prompt := fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, sections, s.Type(), coverageRules, repo)
+	prompt := buildRefinePrompt(st, cfg, *s)
 	fmt.Fprintf(out, "Refining %s via %s…\n", s.ID(), ag.Name)
 	output, err := ag.Run(prompt, st.Root, cfg.AgentTimeout)
 	if err != nil {
@@ -508,6 +492,26 @@ func refine(out, errOut io.Writer, id string, force bool) error {
 		fmt.Fprintf(errOut, "\n  type not changed; to switch, create it as: spec new %s %q\n", suggested, s.Title())
 	}
 	return nil
+}
+
+func buildRefinePrompt(st Store, cfg Config, s Spec) string {
+	repo := repoContext(st, 50)
+	if index := patternIndex(st.Root); index != "" {
+		repo += fmt.Sprintf("## Project pattern index (.spec/patterns/README.md)\n\n%s\n\nIf an indexed pattern is relevant to this spec's domain, read the pattern file under .spec/patterns/ when your environment permits, and align the spec's requirements and design with it — cite the pattern or flag the conflict rather than contradicting it silently.\n\n", index)
+	}
+	coverageRules := ""
+	if refinesCoverage(cfg, s) {
+		repo += refineFileInventory(st.Root)
+		coverageRules = coverageRefineInstructions
+	}
+	// Pin the prompt to the effective template's required sections so the
+	// agent preserves repo-defined headings instead of drifting back to the
+	// built-in format (TASK-035).
+	sections := "none"
+	if required := requiredSectionsFor(st.Root, s.Type()); len(required) > 0 {
+		sections = strings.Join(required, ", ")
+	}
+	return fmt.Sprintf(refinePromptFmt, s.Type(), s.ID(), s.Title(), s.Body, sections, s.Type(), coverageRules, repo)
 }
 
 // cmdList prints one aligned line per spec — id, type, status, title, and
@@ -1875,6 +1879,9 @@ type applyOpts struct {
 	NoVerify bool // skip verify commands after an agent run
 	NoReview bool // skip the post-apply drift review of other affected specs
 	Worktree bool // run one explicit target in a temporary git worktree
+
+	flow          bool // flow owns verification and the final status transition
+	allowDeferred bool // flow --force; not an apply gate override
 }
 
 // stdinIsTerminal reports whether stdin is interactive; a var so tests can
@@ -1977,13 +1984,22 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		if err != nil {
 			return err
 		}
+		if opts.flow {
+			for _, s := range targets {
+				if _, err := flowTarget(st, loadConfig(st.Root), s.ID(), opts.allowDeferred); err != nil {
+					return err
+				}
+				if !applyableStatus(s) {
+					return fmt.Errorf("pre-apply hooks left %s at %s (type %s), not an apply target", s.ID(), s.Status(), s.Type())
+				}
+			}
+		}
 	}
 
 	verifyNote := applyVerifyNote(st, cfg)
 	if opts.Print {
 		for _, s := range targets {
-			prompt := applyPrompt(st, s, verifyNote)
-			fmt.Fprintf(out, "# ---- apply prompt for %s ----\n\n%s\n\n", s.ID(), prompt)
+			printApplyPrompt(out, st, s, verifyNote, opts)
 		}
 		fmt.Fprintln(out, "# Paste the prompt(s) above into your agent CLI, or drop --print to run the configured agent directly.")
 		return nil
@@ -2008,17 +2024,25 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		if opts.Worktree {
 			outcome, ok, changed = applyInWorktree(st, cfg, ag, s, opts, out, errOut)
 		} else {
-			prompt := applyPrompt(st, s, verifyNote)
+			prompt := buildApplyPrompt(st, s, verifyNote, opts)
 			snap := snapshotTree(st.Root)
 			start := time.Now()
-			_, runErr := ag.RunLive(prompt, st.Root, cfg.AgentTimeout, out)
+			output, runErr := ag.RunLive(prompt, st.Root, cfg.AgentTimeout, out)
 			end := time.Now()
-			outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
+			if opts.flow {
+				outcome, ok = flowApplyOutcome(st, cfg, s, output, runErr, opts, out, errOut)
+			} else {
+				outcome, ok = applyOutcome(st, cfg, s.ID(), runErr, opts, out, errOut)
+			}
 			changed = changedSince(st.Root, snap)
 			recordApplyJournal(st, s.ID(), ag.Name, journalModel, prompt, start, end, false, "", changed, outcome, ok)
 		}
 		fmt.Fprintf(out, "\n%s: %s\n", s.ID(), outcome)
-		affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)
+		// Standalone apply still inspects drift after failed runs. Flow stops
+		// at the failed gate instead of launching a post-apply review agent.
+		if ok || !opts.flow {
+			affected = append(affected, trackCoverage(out, st, cfg, s.ID(), changed, ok)...)
+		}
 		results = append(results, result{s.ID(), outcome, ok, changed})
 	}
 	failed := 0
@@ -2080,6 +2104,9 @@ func cmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts applyOpts)
 		}
 	}
 	if failed > 0 {
+		if opts.flow && len(results) == 1 {
+			return errors.New(results[0].outcome)
+		}
 		var ids []string
 		for _, r := range results {
 			if !r.ok {
@@ -2133,16 +2160,32 @@ func applyOutcome(st Store, cfg Config, id string, runErr error, opts applyOpts,
 		}
 		return fmt.Sprintf("not implemented: agent finished but %s is still %s", id, s.Status()), false
 	}
-	if !opts.NoVerify && (len(cfg.Verify) > 0 || cfg.VerifyErr != nil) {
-		fmt.Fprintf(out, "\nVerifying %s…\n", id)
-		if verr := runVerify(st.Root, cfg, out, errOut); verr != nil {
-			return "verify failed: " + verr.Error(), false
-		}
+	if err := verifyApply(st, cfg, id, opts, out, errOut); err != nil {
+		return "verify failed: " + err.Error(), false
 	}
 	if timedOut {
 		return fmt.Sprintf("implemented (warning: agent timed out after %ds, but had already finished)", timeout.Secs), true
 	}
 	return "implemented", true
+}
+
+func verifyApply(st Store, cfg Config, id string, opts applyOpts, out, errOut io.Writer) error {
+	if opts.NoVerify || (len(cfg.Verify) == 0 && cfg.VerifyErr == nil) {
+		return nil
+	}
+	fmt.Fprintf(out, "\nVerifying %s…\n", id)
+	return runVerify(st.Root, cfg, out, errOut)
+}
+
+func buildApplyPrompt(st Store, s Spec, verifyNote string, opts applyOpts) string {
+	if opts.flow {
+		return flowApplyPrompt(st, s, verifyNote)
+	}
+	return applyPrompt(st, s, verifyNote)
+}
+
+func printApplyPrompt(out io.Writer, st Store, s Spec, verifyNote string, opts applyOpts) {
+	fmt.Fprintf(out, "# ---- apply prompt for %s ----\n\n%s\n\n", s.ID(), buildApplyPrompt(st, s, verifyNote, opts))
 }
 
 func cmdDraftFeature(out, errOut io.Writer, title string) error {

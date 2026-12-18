@@ -17,7 +17,9 @@ After `spec commit` successfully creates a commit, it removes transient
 `REVIEW_*.md` reports from the top level of `.spec/tmp/`. Commit is the
 lifecycle boundary for pre-commit review handoff artifacts: the reviewed
 working tree has been committed, so retaining the reports only risks reuse
-of stale findings.
+of stale findings. The final review in `spec flow` writes the same
+handoff artifact and follows the same cleanup rules; flow itself does not
+commit or remove reports.
 
 ## Motivation
 

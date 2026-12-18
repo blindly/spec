@@ -50,10 +50,11 @@ so a different model/command provides an independent opinion. `off` disables
 the post-apply pass; the standalone command still works.
 
 - `ask` (default): after a spec reaches `implemented` and verify passes,
-  prompt `[y/N]` before reviewing. Non-interactive applies skip with a note
-  rather than hanging.
+  prompt `[y/N]` before reviewing. `spec apply --yes` approves the review
+  without prompting, even when stdin is non-interactive. Without `--yes`,
+  non-interactive applies skip with a note pointing to `acceptance_review: auto`.
 - `auto`: review without prompting.
-- `off`: never review automatically.
+- `off`: never review automatically, even with `--yes`.
 
 A non-`satisfied` verdict is **advisory**: it does not un-set `implemented`,
 does not fail the apply, and never edits code. It is recorded and reported so
@@ -105,8 +106,11 @@ overwrites the recorded verdict.
   `criteria_level` findings) — carries the request echo.
 - Post-apply: after `applyOutcome` returns ok and before the drift review,
   honor the policy, run per successful target, record, and print one line per
-  verdict. `--no-review` skips it alongside drift review. The review agent is
-  resolved once; if absent, auto-review is skipped with a note, never an error.
+  verdict. `--no-review` skips it alongside drift review, even with `--yes`.
+  The review agent is resolved once; if absent, auto-review is skipped with a
+  note, never an error.
+  In `spec flow`, approval of the full plan also approves `ask`-policy
+  acceptance review; `off` still disables it.
 
 ### Non-goals
 
@@ -118,9 +122,10 @@ or drift review (other specs' staleness).
 
 - [x] `acceptance_review: ask|auto|off` is parsed, validated, and documented;
       default `ask`; invalid values join the existing config issues.
-- [x] A successful explicit apply under `ask` prompts before review and skips
-      cleanly when non-interactive; `auto` reviews without prompting; `off`
-      and `--no-review` skip it.
+- [x] A successful explicit apply under `ask` with `--yes` reviews without
+      prompting, even when non-interactive. Without `--yes`, `ask` prompts
+      interactively and skips with a note when non-interactive. `auto` reviews
+      without prompting; `off` and `--no-review` skip it even with `--yes`.
 - [x] The reviewer runs on the review agent class, receives the spec criteria,
       diff, changed files, and verify outcome, and its verdict is parsed from
       the last `acceptance:` line.

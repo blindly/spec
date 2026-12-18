@@ -174,7 +174,7 @@ func maybeAcceptanceReview(in io.Reader, out, errOut io.Writer, st Store, cfg Co
 		fmt.Fprintln(errOut, "acceptance review skipped: no review agent configured")
 		return nil
 	}
-	if cfg.AcceptanceReview == "ask" {
+	if cfg.AcceptanceReview == "ask" && !opts.Yes && !opts.flow {
 		if !stdinIsTerminal() {
 			fmt.Fprintln(errOut, "acceptance review skipped: not interactive (set acceptance_review: auto)")
 			return nil

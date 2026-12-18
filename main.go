@@ -160,6 +160,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 		}
 		return cmdRoadmapMode(o, e, file, inventory)
 	},
+	"flow": func(a []string, o, e io.Writer) error { return cmdFlow(os.Stdin, o, e, a) },
 	"apply": func(a []string, o, e io.Writer) error {
 		// `spec apply log` shows the apply-run journal (FEAT-104) instead of
 		// running anything; it's the debug view, not a resume mechanism.

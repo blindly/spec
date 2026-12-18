@@ -43,6 +43,10 @@ enough not to need a command. No `--force`: accepting an implemented
 object is a mistake, not a choice to permit — and the same logic applies
 to accepting a spec whose template placeholders were never filled in.
 
+`spec flow <id>` can run the accept transition and its same gates on
+behalf of the user after explicit approval of the printed plan. Use
+`--to accept` to stop at this checkpoint without starting implementation.
+
 ## Acceptance Criteria
 
 - [x] `spec accept` transitions draft/proposed specs and tasks to `accepted`

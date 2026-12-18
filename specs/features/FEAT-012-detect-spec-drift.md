@@ -124,6 +124,8 @@ Addresses: REQ-014
   --review`, with `verified` stamps applied automatically. A stale verdict's
   proposed rewrite still confirms interactively or applies under `--yes` or
   `drift_review: auto` (FEAT-087). `--yes` does not override `none`.
+  `spec flow` approval includes these rewrites when drift review is enabled;
+  it does not run post-apply drift review if the apply gate fails.
   These settings do not disable detection or bypass bare apply's scope
   confirmation.
 

@@ -40,6 +40,22 @@ The estimate can include files that don't exist yet. Apply can add changed
 implementation files later, and routine refinement leaves implemented
 coverage alone.
 
+## Run one spec through its lifecycle
+
+`spec flow FEAT-123` prints the plan and asks once before running the
+remaining stages: refine if needed, accept, apply, and review. Use
+`--to accept` to stop before implementation, `--to apply` to skip the final
+working-tree review, or `--from <stage>` to choose where to start. Use
+`--print` to preview prompts from the current tree without running agents
+or hooks, and `--yes` to approve in scripts. Plan approval also covers
+configured post-apply acceptance review and drift rewrites.
+
+Flow stops at the first failed stage. Fix the problem and rerun: failed
+verification leaves the spec eligible for apply, and an implemented spec
+resumes at review. Review findings fail the command and print the report
+path; a clean tree skips review. Use `--force` only to include a deferred
+spec. Flow never commits; run `spec commit` separately when ready.
+
 ## Before committing
 
 Run `spec diff` to check whether your changes include a governing project or
@@ -120,6 +136,7 @@ verify:
 | `spec draft feature <title>` | Generate a feature draft (LLM agent if configured, else heuristic) |
 | `spec refine <id> [--force]` | LLM agent rewrites an existing spec's body in place. Before feature implementation, it can add expected paths to `covers:`. For ideas: fleshes out the notes, records a `suggested_type` (new → refined), and prints the separate promotion command; without an agent, records a keyword-heuristic suggestion only. `--force` refines discarded ideas |
 | `spec accept <id>…` | Mark specs `accepted` — the human approval that lets bare `spec apply` (no ids) run them. Configured `pre_accept_skills:` hooks run once for transition candidates before validation; accept refuses specs with unresolved template placeholders after hook edits |
+| `spec flow <id> [flags]` | Plan and run the remaining lifecycle stages for one spec. `--from` and `--to` bound the stages; `--print` previews prompts, and `--yes` approves without prompting. Stops on failure; never commits |
 | `spec apply [--print\|--yes\|--no-verify\|--no-review\|--worktree\|--force] [id…]` | Run the configured agent to implement specs. Configured `pre_apply_skills:` hooks run once before execution prompts are built; `--print` outputs prompts without running hooks. Named project, feature, and task ids may be accepted or proposed; targets with unresolved template placeholders are refused unless `--force`, and the implicit sweep skips them with a warning. With no ids, run all accepted projects, features, and tasks after a confirmation (`--yes` skips it and applies stale-verdict spec rewrites). Success means the spec reached `implemented` and `verify:` passed (`--no-verify` skips it). Afterwards, specs covering changed files but not updated get a drift review (`--no-review` skips). `--worktree` runs one explicit target in a temporary clean git worktree and imports only a successful diff |
 | `spec apply log [--json] [--limit N] [target]` | Show the apply-run journal: recent runs with target, agent, model, timing, changed files, and outcome, newest first (`--limit` caps rows; a bare `target` filters to one spec). Read-only debug history; it does not resume work. `--json` follows ADR-006 |
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |

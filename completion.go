@@ -37,6 +37,8 @@ var completionTable = map[string]cmdComp{
 	"unarchive":  {args: []string{"spec-id"}},
 	"edit":       {args: []string{"spec-id"}},
 	"refine":     {flags: []string{"--force"}, args: []string{"spec-id"}},
+	"flow": {flags: []string{"--from", "--to", "--yes", "-y", "--print", "--no-refine", "--force-refine", "--force"},
+		args: []string{"spec-id"}, flagArgs: map[string]string{"--from": "flow-stage", "--to": "flow-stage"}},
 	"apply": {subs: []string{"log"}, flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
 	"drift":      {flags: []string{"--review", "--yes", "--no-auto-apply", "--json"}, args: []string{"spec-id"}},
@@ -130,6 +132,12 @@ func completeCandidates(kind string) []string {
 		return completionCommandNames()
 	case "command-or-topic":
 		return append(completionCommandNames(), topicNames()...)
+	case "flow-stage":
+		stages := make([]string, 0, len(flowStages))
+		for _, stage := range flowStages {
+			stages = append(stages, string(stage))
+		}
+		return stages
 	case "shell":
 		return []string{"bash", "zsh", "fish"}
 	case "spec-type", "promotable-type":

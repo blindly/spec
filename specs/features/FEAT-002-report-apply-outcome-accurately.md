@@ -49,7 +49,10 @@ result:
 - Verify runs the full `verify:` list, including path-mapped checks
   (same as bare `spec verify`), only when the object reached `implemented`.
   `--no-verify` skips it. Targeted verification (FEAT-098) is not this gate.
-- `apply` never changes object status itself; it only reports.
+- Standalone `spec apply` never changes object status itself; it only
+  reports. In `spec flow` (FEAT-119), the apply stage uses the same verify
+  gate but owns the final transition: the agent signals completion and the
+  stage writes `implemented` only after verify succeeds.
 - With multiple targets, `apply` continues after a failure, then prints a
   summary line per spec.
 - Exit code is 0 only if every target is reported as implemented

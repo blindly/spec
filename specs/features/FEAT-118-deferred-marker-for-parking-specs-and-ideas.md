@@ -86,6 +86,8 @@ Addresses: REQ-044
   deferred entries. The inbox listing in text and JSON
   still shows parked ideas and identifies the marker. A deferred refined
   idea stays promotable since the marker is advisory, not a lock.
+- Lifecycle flow: `spec flow` refuses a deferred spec unless `--force`
+  is given. This neither changes deferral nor overrides any stage gate.
 - Dependencies: local and cross-repo resolution treat the marker as
   unsatisfied even when the unchanged lifecycle status normally satisfies
   the prerequisite.

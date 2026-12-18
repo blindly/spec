@@ -292,8 +292,10 @@ and implement specs. A local web UI provides browsing and editing.
   drift review). It stops at the first failed stage, prints a stage plan
   up front, confirms once before spending agent runs, and resumes
   naturally on re-run because stages are gated by current spec state.
-  Bounds (`--from`, `--to`) and a dry-run plan (`--print`) are supported;
-  commit stays a deliberate separate step.
+  Flow advances to `implemented` only after verification. Review skips an
+  empty diff and reports findings as a failure with a report path. Bounds
+  (`--from`, `--to`) and a read-only plan and prompt preview (`--print`)
+  are supported; commit stays a deliberate separate step.
 
 ## Architecture
 

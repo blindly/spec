@@ -270,6 +270,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   in the normal `spec commit`. `spec status`, `spec check`, `spec advise`,
   and agent context surface due reminders. Due reminders are real repo
   obligations — do the task or flag it to the user, never ignore it.
+- `spec flow <id>` is the single-command path through refine (when needed),
+  accept, apply, and working-tree review. Preview with `--print`; approve
+  the whole plan with one confirmation or `--yes` (required in scripts).
+  Use `--to accept` to stop before implementation, `--to apply` to omit the
+  final diff review, and `--from <stage>` for an explicit restart. Fix the
+  first failed stage and rerun; review findings include a report path.
+  Flow does not commit, and `--force` only allows a deferred target.
 - `spec apply <id>` runs the configured agent on an accepted/proposed project,
   feature, or task. With no ids it targets accepted projects, features, and
   tasks and asks first (`--yes` to skip, required when non-interactive).

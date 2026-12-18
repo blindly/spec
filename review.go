@@ -60,28 +60,27 @@ type reviewScope struct {
 }
 
 func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
-	staged := false
-	base := ""
+	var opts reviewOpts
 	var ids []string
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--staged":
-			staged = true
+			opts.staged = true
 		case args[i] == "--base":
 			if i+1 >= len(args) {
 				return fmt.Errorf("usage: spec review [--staged|--base <ref>] [id...]")
 			}
 			i++
-			base = args[i]
+			opts.base = args[i]
 		case strings.HasPrefix(args[i], "--base="):
-			base = strings.TrimPrefix(args[i], "--base=")
+			opts.base = strings.TrimPrefix(args[i], "--base=")
 		case strings.HasPrefix(args[i], "--"):
 			return fmt.Errorf("unknown flag %s", args[i])
 		default:
 			ids = append(ids, args[i])
 		}
 	}
-	if staged && base != "" {
+	if opts.staged && opts.base != "" {
 		return fmt.Errorf("--staged and --base are mutually exclusive")
 	}
 
@@ -89,18 +88,47 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
+	return reviewChanges(out, errOut, st, ids, opts)
+}
+
+type reviewOpts struct {
+	staged        bool
+	base          string
+	print         bool
+	skipEmpty     bool // flow treats an empty working tree as a successful skip
+	findingsError bool // flow needs an explicit failure cause
+}
+
+func reviewChanges(out, errOut io.Writer, st Store, ids []string, opts reviewOpts) error {
 	cfg := loadConfig(st.Root)
-	rd, err := collectReviewDiff(st.Root, staged, base)
+	rd, err := collectReviewDiff(st.Root, opts.staged, opts.base)
 	if err != nil {
-		return reviewOpFailure("could not collect the diff: %v", err)
+		if !opts.print {
+			return reviewOpFailure("could not collect the diff: %v", err)
+		}
+		fmt.Fprintf(errOut, "review preview: could not collect the current diff: %v\n", err)
+		rd = reviewDiff{source: "working tree", diff: "[Current diff unavailable.]"}
 	}
 	if strings.TrimSpace(rd.diff) == "" {
-		return reviewOpFailure("no changes to review — the %s is empty", rd.source)
+		switch {
+		case opts.skipEmpty:
+			fmt.Fprintln(out, "review: skipped (nothing to review)")
+			return nil
+		case opts.print:
+			rd.diff = "[No current diff; collected after the preceding stages.]"
+		default:
+			return reviewOpFailure("no changes to review — the %s is empty", rd.source)
+		}
 	}
 
 	scope, err := selectReviewSpecs(st, ids, rd.files)
 	if err != nil {
 		return err
+	}
+
+	if opts.print {
+		fmt.Fprintf(out, "# ---- review prompt for %s ----\n\n%s\n\n", strings.Join(ids, ", "), reviewPrompt(st, cfg, rd, scope))
+		return nil
 	}
 
 	ag, err := resolveAgentFor(cfg, reviewAgent)
@@ -128,15 +156,16 @@ func cmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 		verdict = "clean"
 	}
 	fmt.Fprintf(out, "verdict: %s\n", verdict)
-	switch {
-	case !ok:
+	if !ok {
 		fmt.Fprintln(errOut, "warning: reviewer gave no verdict line — treating as findings")
-		return &exitCodeError{code: 1}
-	case clean:
-		return nil
-	default:
-		return &exitCodeError{code: 1}
 	}
+	if clean {
+		return nil
+	}
+	if opts.findingsError {
+		return fmt.Errorf("findings (see %s)", reportPath)
+	}
+	return &exitCodeError{code: 1}
 }
 
 // collectReviewDiff gathers the unified diff for the selected source plus

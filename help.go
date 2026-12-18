@@ -299,6 +299,8 @@ spec skill check|sync [--force]   # verify / regenerate installs — links to th
 spec sync [--force] [--no-hooks]  # canonical repo integration sync: skills, pointers/ignores,
                                 # and resolved hooks (.spec/hooks additions/overrides; --global: user
                                 # skills; --no-hooks: skills/pointers only)
+spec flow <id>  # refine if needed, accept, apply, and review one spec
+                # --to accept stops before implementation · --print previews
 spec apply <id> # run the configured agent to implement a spec
 spec apply      # all accepted specs, after confirmation (--yes to skip)
                 # succeeds only if status reaches implemented and verify: passes
@@ -436,13 +438,30 @@ var commandDocs = []commandDoc{
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
                                        bare 'spec apply' (no ids) run them; pre_accept_skills
                                        hooks run before validation; refuses unresolved placeholders`},
+	{"flow", `  spec flow <id> [flags]              Run the remaining stages for one spec
+
+  Stages: refine (if needed), accept, apply, review. Accepted specs start at
+  apply; implemented specs start at review. The review uses the working-tree
+  diff and skips an empty diff. Findings fail the flow and leave a report.
+
+  --from <stage>      Start at a named stage (earlier gates are not rerun)
+  --to <stage>        Stop after this stage; e.g. --to accept or --to apply
+  --yes, -y           Approve the plan without prompting (required non-interactively)
+  --print             Preview the plan and prompts from the current tree; run nothing
+  --no-refine         Never refine (overrides --force-refine)
+  --force-refine      Refine a pre-acceptance spec even if ready
+  --force             Allow a deferred spec; does not bypass any stage gates
+
+  Plan approval includes accepting the spec and any configured post-apply
+  reviews and drift rewrites. If a stage fails, fix it and rerun; flow never
+  commits. Promote ideas before using flow; archived and done specs are refused.`},
 	{"apply", `  spec apply [flags] [id...]         Run agent on accepted/proposed projects, features, or tasks
                                        (no ids: accepted work, after confirmation)
                                        pre_apply_skills hooks run first · --print outputs prompts
-                                       without running hooks · --yes skips confirmation (and applies
-                                       stale-verdict spec rewrites without prompting)
-                                       --no-verify skips verify · --no-review skips the post-apply
-                                       drift review of other affected specs · --worktree runs one
+                                       without running hooks · --yes skips confirmation, approves
+                                       ask-policy acceptance review, and applies stale-verdict rewrites
+                                       --no-verify skips verify · --no-review skips post-apply acceptance
+                                       and drift reviews · --worktree runs one
                                        explicit target in a temporary clean git worktree and imports
 	                                       only a successful diff · --force overrides eligibility and placeholder refusal
   spec apply log [--json] [--limit N] [target]
@@ -549,7 +568,7 @@ var commandDocs = []commandDoc{
                                        Exit codes: 0 all satisfied, 1 a non-satisfied verdict,
                                        2 operational failure. Uses the review agent class.
                                        After apply, acceptance_review: ask|auto|off controls an
-                                       automatic pass (ask prompts; off skips)`},
+                                       automatic pass (ask prompts unless --yes; off skips)`},
 	{"covers", `  spec covers [--infer] [id...]      Show (or infer from git history) the files each spec covers.
                                        --infer ranks candidates by co-change evidence. Bare --infer
                                        writes strong evidence for empty covers and suggests moderate

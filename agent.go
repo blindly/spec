@@ -121,7 +121,11 @@ func repoContext(st Store, maxEntries int) string {
 
 // applyPrompt builds the prompt used to implement a feature or task spec.
 func applyPrompt(st Store, s Spec, verifyNote string) string {
-	return agentpkg.ApplyPrompt(st, s, verifyNote)
+	return applyPromptWithCompletion(st, s, verifyNote, "")
+}
+
+func applyPromptWithCompletion(st Store, s Spec, verifyNote, completion string) string {
+	return agentpkg.ApplyPrompt(st, s, verifyNote, completion)
 }
 
 const (

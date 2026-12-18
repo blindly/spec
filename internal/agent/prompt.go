@@ -153,12 +153,22 @@ Repository context:
 %s`
 
 // ApplyPrompt builds the prompt used to implement a feature or task spec.
-func ApplyPrompt(st spec.Store, s spec.Spec, verifyNote string) string {
+// The default completion rule asks the agent to mark the spec implemented.
+// An orchestrator can supply a different rule if it owns that transition.
+func ApplyPrompt(st spec.Store, s spec.Spec, verifyNote, completion string) string {
 	format := ApplyPromptFmt
 	if s.Type() == "task" {
 		format = TaskApplyPromptFmt
+		if completion == "" {
+			completion = `- Set the task's frontmatter status to "implemented" only when the work is complete.
+  Leave the task status unchanged if you cannot complete the work.`
+		}
+	} else if completion == "" {
+		completion = `- When you are done, set this spec's frontmatter status to "implemented".
+  spec checks that status to decide whether the work is finished, so leave
+  it unchanged if you could not complete the spec.`
 	}
-	return fmt.Sprintf(format, s.ID(), s.Title(), s.Body, verifyNote, RepoContext(st, 50))
+	return fmt.Sprintf(format, s.ID(), s.Title(), s.Body, completion, verifyNote, RepoContext(st, 50))
 }
 
 // TaskApplyPromptFmt is the task-execution prompt.
@@ -174,8 +184,7 @@ Rules:
 - For spec-neutral work, avoid creating or updating behavior specs merely to satisfy coverage.
 - If the work changes behavior, create or update the appropriate PROJ/FEAT spec in the same change.
 - Keep existing living specs accurate and leave archived records alone.
-- Set the task's frontmatter status to "implemented" only when the work is complete.
-  Leave the task status unchanged if you cannot complete the work.
+%s
 - In your final message, list any living specs you updated and why.%s
 
 %s`
@@ -198,9 +207,7 @@ Rules:
   id, or type, and leave specs/archive/ alone (it is history). For accepted
   ADRs, don't edit the original sections: add a dated entry under a
   "## Corrections" section at the end instead.
-- When you are done, set this spec's frontmatter status to "implemented".
-  spec checks that status to decide whether the work is finished, so leave
-  it unchanged if you could not complete the spec.
+%s
 - In your final message, list any other specs you updated and why.%s
 
 %s`

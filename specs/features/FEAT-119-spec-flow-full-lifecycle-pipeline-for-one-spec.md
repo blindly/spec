@@ -1,8 +1,8 @@
 ---
-covers: [flow.go, flow_test.go, main.go, commands.go, review.go, help.go, README.md]
+covers: [flow.go, flow_test.go, main.go, commands.go, agent.go, internal/agent/prompt.go, acceptance.go, review.go, completion.go, help.go, README.md, skills/spec/SKILL.md]
 created: 2026-12-18
 id: FEAT-119
-status: draft
+status: implemented
 title: "spec flow: full lifecycle pipeline for one spec"
 type: feature
 ---
@@ -90,43 +90,48 @@ Addresses: REQ-045
   `cmdApply`, `cmdReview`) rather than duplicating logic. Stages re-read
   spec state at their start, so a pre-apply hook that rewrites the spec
   is honored.
-- Refine-as-remediation: before accept, run the cheap deterministic
-  checks (`unresolvedPlaceholders`, plus a scoped `spec check` on the
-  spec when cheap); if they fail and the design agent is configured, run
-  refine then re-check. If no design agent is configured, flow proceeds
-  to accept and lets its gates report the failure — refine is best-
-  effort, accept is the gate.
-- Confirmation: when a TTY is present and `--yes` is absent, print
-  "Plan: refine → accept → apply → review (agents: design, —, impl,
-  review)" and ask [y/N] once. Non-interactive without `--yes` fails
-  with the same convention as `spec apply` with no ids.
-- Review scoping: invoke `cmdReview` with the spec id so `selectReviewSpecs`
-  scopes the report; empty-diff error maps to "skipped (nothing to
-  review)".
-- Deferred interplay: if `Spec.IsDeferred` exists (FEAT-118), flow
-  refuses without `--force`; otherwise the check compiles to absent.
-- Journal: each stage writes through its own command, so apply journal,
-  review reports, and drift updates behave exactly as when commands are
-  run by hand — no flow-specific bookkeeping is needed for resume.
+- Refine-as-remediation: preview unresolved placeholders and, when
+  `spec-ready` is configured, target-local readiness checks such as required
+  sections and feature coverage. If an issue is found and a design agent is
+  configured, refine and recheck. Never probe arbitrary hooks: the accept
+  and apply stages still run their configured hooks, which can also report
+  repo-wide problems. With no design agent, proceed to the downstream gate.
+- Confirmation: print the stage plan with agent roles and ask [y/N] once.
+  Non-interactive runs require `--yes`. Approval covers optional post-apply
+  acceptance review and drift rewrites when those reviews are enabled.
+- Apply owns persistence through its existing journal. In flow, the agent
+  leaves the status alone and reports `SPEC-IMPLEMENTATION: complete`; apply
+  marks the spec `implemented` only after verify passes. A custom wrapper
+  that marks it `implemented` as its completion signal is also supported:
+  put it back at its pre-verify status while checking. This preserves edits
+  for a retry without needing a flow journal or changing standalone apply.
+- Review reuses the review command's implementation with an explicit spec
+  ID and the working-tree diff. An empty diff is a successful skip;
+  `findings` leave a report to consult before retrying review.
+- Preview renders the top-level stage prompts from the current spec and
+  diff, without running hooks or agents. Later prompts may differ once
+  earlier stages change the working tree.
+- Deferral is enforced via `Spec.IsDeferred`; `--force` only overrides that
+  refusal. It does not bypass placeholders or a configured hook.
 - Docs: `help.go` workflow section and README gain the command; the spec
   skill's lifecycle description notes flow as the single-command path.
 
 ## Acceptance Criteria
 
-- [ ] `spec flow FEAT-x` on a draft spec prints the plan, confirms once,
+- [x] `spec flow FEAT-x` on a draft spec prints the plan, confirms once,
   then refines (only if needed), accepts, applies, and reviews — ending
   with the spec implemented or a named failed stage.
-- [ ] `spec flow FEAT-x --to accept` leaves the spec accepted and runs no
+- [x] `spec flow FEAT-x --to accept` leaves the spec accepted and runs no
   implementation agent.
-- [ ] Killing flow mid-apply and re-running `spec flow FEAT-x` resumes at
+- [x] Killing flow mid-apply and re-running `spec flow FEAT-x` resumes at
   apply rather than re-refining; `--from accept` restarts at accept on a
   draft spec.
-- [ ] A spec whose verify fails reports `failed at apply` and exits
+- [x] A spec whose verify fails reports `failed at apply` and exits
   non-zero; nothing after apply runs.
-- [ ] `spec flow --print FEAT-x` prints plan + prompts and changes
+- [x] `spec flow --print FEAT-x` prints plan + prompts and changes
   nothing on disk.
-- [ ] Flow refuses an idea and an archived/done/deferred spec with the
+- [x] Flow refuses an idea and an archived/done/deferred spec with the
   documented messages; `--force` bypasses only the deferred refusal.
-- [ ] A `findings` review verdict exits non-zero and prints the report
+- [x] A `findings` review verdict exits non-zero and prints the report
   path; a clean tree prints `review: skipped (nothing to review)` and
   succeeds.

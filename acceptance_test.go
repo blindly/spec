@@ -160,35 +160,54 @@ func TestAcceptanceRefusesNonImplemented(t *testing.T) {
 	}
 }
 
-func TestAcceptanceReviewPolicyOffSkips(t *testing.T) {
-	st := setupRepo(t)
-	s := liveFeature(t, st, "thing", "a.go")
-	_ = s
-	writeFile(t, st, ".spec/config.yml", "acceptance_review: off\n")
-	cfg := loadConfig(st.Root)
-	if cfg.AcceptanceReview != "off" {
-		t.Fatalf("policy = %q", cfg.AcceptanceReview)
+func TestAcceptanceReviewPolicy(t *testing.T) {
+	const nonInteractiveNote = "acceptance review skipped: not interactive (set acceptance_review: auto)\n"
+	cases := []struct {
+		name, policy   string
+		opts           applyOpts
+		tty            bool
+		input          string
+		wantPrompt     bool
+		wantReview     bool
+		wantDiagnostic string
+	}{
+		{name: "ask with --yes non-interactive", policy: "ask", opts: applyOpts{Yes: true}, wantReview: true},
+		{name: "ask with --yes interactive", policy: "ask", opts: applyOpts{Yes: true}, tty: true, wantReview: true},
+		{name: "ask non-interactive", policy: "ask", wantDiagnostic: nonInteractiveNote},
+		{name: "ask confirmed", policy: "ask", tty: true, input: "y\n", wantPrompt: true, wantReview: true},
+		{name: "ask declined", policy: "ask", tty: true, input: "n\n", wantPrompt: true},
+		{name: "off with --yes", policy: "off", opts: applyOpts{Yes: true}},
+		{name: "--no-review with --yes", policy: "ask", opts: applyOpts{Yes: true, NoReview: true}},
+		{name: "auto", policy: "auto", wantReview: true},
 	}
-	res := maybeAcceptanceReview(nil, io.Discard, io.Discard, st, cfg, []Spec{*st.Get(s.ID())}, func(string) []string { return nil }, "ok", applyOpts{})
-	if res != nil {
-		t.Fatal("off policy should skip")
-	}
-}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st, s, promptFile := acceptanceRepo(t, "acceptance: satisfied\n")
+			writeFile(t, st, ".spec/config.yml", "acceptance_review: "+tc.policy+"\n"+readConfig(t, st))
+			setTerminal(t, tc.tty)
+			var out, errOut bytes.Buffer
+			res := maybeAcceptanceReview(strings.NewReader(tc.input), &out, &errOut, st, loadConfig(st.Root), []Spec{s}, func(string) []string {
+				return []string{"app.go"}
+			}, "verification passed", tc.opts)
 
-func TestAcceptanceReviewAutoRuns(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell-script fake agent")
-	}
-	st := setupRepo(t)
-	commit := gitInit(t, st)
-	s := liveFeature(t, st, "thing", "a.go")
-	fakeAcceptanceAgent(t, st, "acceptance: satisfied\n")
-	writeFile(t, st, ".spec/config.yml", "acceptance_review: auto\n"+readConfig(t, st))
-	writeFile(t, st, "a.go", "package a\n")
-	commit("init")
-	cfg := loadConfig(st.Root)
-	res := maybeAcceptanceReview(nil, io.Discard, io.Discard, st, cfg, []Spec{*st.Get(s.ID())}, func(string) []string { return []string{"a.go"} }, "verification passed", applyOpts{})
-	if len(res) != 1 || res[0].Verdict != acceptanceSatisfied {
-		t.Fatalf("auto review should run: %+v", res)
+			if got := strings.Contains(out.String(), "[y/N]"); got != tc.wantPrompt {
+				t.Errorf("confirmation prompt shown = %v, want %v; stdout: %q", got, tc.wantPrompt, out.String())
+			}
+			if got := errOut.String(); got != tc.wantDiagnostic {
+				t.Errorf("stderr = %q, want %q", got, tc.wantDiagnostic)
+			}
+			if tc.wantReview {
+				if len(res) != 1 || res[0].Verdict != acceptanceSatisfied {
+					t.Fatalf("expected a satisfied review, got %+v; stdout: %q", res, out.String())
+				}
+			} else {
+				if len(res) != 0 {
+					t.Errorf("expected no review, got %+v", res)
+				}
+				if _, err := os.Stat(promptFile); !os.IsNotExist(err) {
+					t.Errorf("expected no review agent prompt file, stat error = %v", err)
+				}
+			}
+		})
 	}
 }
