@@ -191,7 +191,7 @@ func cmdFlow(in io.Reader, out, errOut io.Writer, args []string) error {
 			reason = "--force-refine"
 		case reason != "":
 			ag, err := resolveAgentFor(cfg, designAgent)
-			if ag == nil && err == nil && !opts.print {
+			if ag == nil && err == nil {
 				fmt.Fprintf(out, "refine: skipped (%s; no design agent configured)\n", reason)
 				reason = ""
 			}

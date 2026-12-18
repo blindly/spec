@@ -304,6 +304,24 @@ func TestFlowPrintAndDeclineAreReadOnly(t *testing.T) {
 	}
 }
 
+func TestFlowPrintOmitsRefineWithoutDesignAgent(t *testing.T) {
+	st := setupRepo(t)
+	gitInit(t, st)
+	id := featureWithStatus(t, st, "preview", "draft")
+	writeBody(t, st, id, placeholderFeatureBody())
+	// No agent commands at all: execution would skip refine, so the
+	// preview must not promise a stage (or prompt) that would not run.
+	writeFile(t, st, ".spec/config.yml", "")
+	out, err := invokeFlow("", "--print", id)
+	if err != nil {
+		t.Fatalf("preview failed: %v\n%s", err, out)
+	}
+	wantFlowText(t, out, "refine: skipped (", "no design agent configured", "Plan: accept → apply → review")
+	if strings.Contains(out, "refine prompt for "+id) {
+		t.Fatalf("preview emitted a refine prompt for a stage that would not run:\n%s", out)
+	}
+}
+
 func TestFlowRefusesIneligibleTargets(t *testing.T) {
 	st := setupRepo(t)
 	idea, err := st.Create("idea", "an idea", "# Idea\n", nil)
