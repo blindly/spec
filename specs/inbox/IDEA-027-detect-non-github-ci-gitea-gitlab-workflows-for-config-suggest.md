@@ -1,7 +1,9 @@
 ---
 created: 2026-12-10
 id: IDEA-027
-status: new
+status: refined
+suggested_reason: This adds observable config-suggestion behavior for repositories using additional CI providers.
+suggested_type: feature
 title: Detect non-GitHub CI (gitea/gitlab) workflows for config suggest
 type: idea
 ---
@@ -10,6 +12,8 @@ type: idea
 
 ## Notes
 
-`ciSuggest` mines only `.github/workflows/*.yml`. Repos hosted elsewhere use the same yaml shapes in `.gitea/workflows/` (Gitea/Forgejo Actions) or `.gitlab-ci.yml` (different structure: job-level `script:` lines instead of `run:`). In a gitea-hosted repo detection sees no CI at all, so manifest defaults fill every bucket even though the workflow files express the real build/test/deploy commands.
+`config suggest` currently mines commands from GitHub Actions workflows, so repos using Gitea, Forgejo, or GitLab CI can fall back to manifest defaults even when their CI files describe the actual build, test, and deploy commands.
 
-Gitea/Forgejo workflows are close enough to GitHub Actions that the existing `run:` mining could scan both directories. GitLab CI needs a different extractor (`script:` entries per job), and CircleCI/woodpecker exist too — scope is open.
+It would be useful to mine `.gitea/workflows/` alongside `.github/workflows/`, since Gitea and Forgejo Actions use similar `run:` steps. GitLab's `.gitlab-ci.yml` needs different handling for job-level `script:` entries. Suggestions should remain useful when several CI sources exist or when a workflow contains commands that don't fit a suggestion bucket.
+
+Open questions: Should GitLab be included in the first pass, or follow Gitea/Forgejo separately? How should commands from multiple CI providers be combined or prioritized against manifest defaults? Which GitLab script forms and features are worth supporting initially, and should other systems such as CircleCI or Woodpecker be in scope?

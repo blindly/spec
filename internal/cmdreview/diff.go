@@ -34,6 +34,30 @@ type diffPath struct {
 	mode string // mode on the selected side; for deletions/rename sources, the old side
 	blob string // only used for index or committed content, not working-tree files
 	old  bool   // the path exists only on the old side of the comparison
+	diffChange
+}
+
+type diffChange struct {
+	ChangeStatus string `json:"change_status"`
+	ChangeRole   string `json:"change_role,omitempty"`
+	RelatedPath  string `json:"related_path,omitempty"`
+}
+
+// Prefer an explicit conflict, then a rename/copy destination, then a
+// source, then an ordinary known status. Keep the first raw record on ties.
+func (c diffChange) priority() int {
+	switch {
+	case c.ChangeStatus == "U":
+		return 4
+	case c.ChangeRole == "rename-to" || c.ChangeRole == "copy-to":
+		return 3
+	case c.RelatedPath != "":
+		return 2
+	case c.ChangeStatus != "?":
+		return 1
+	default:
+		return 0
+	}
 }
 
 type selectedGitDiff struct {
@@ -211,22 +235,22 @@ func (g *DiffGit) isolateSplitIndex(s *diffScratch, top, index, head string) err
 // Include untracked paths in the tracked comparison via intent-to-add
 // entries in an isolated index. A staged deletion followed by recreation
 // is then one net change (or none), not a deletion plus a new-file patch.
-func (g *DiffGit) includeUntracked(s *diffScratch, top, index, objects string) error {
+func (g *DiffGit) includeUntracked(s *diffScratch, top, index, objects string) (string, error) {
 	others, err := g.Run("ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil || others == "" {
-		return err
+		return "", err
 	}
 	if err := s.open(top); err != nil {
-		return err
+		return "", err
 	}
 	scratch := s.path
 	indexCopy := filepath.Join(scratch, "index")
 	if err := copyDiffFile(index, indexCopy, true); err != nil {
-		return err
+		return "", err
 	}
 	objectDir := filepath.Join(scratch, "objects")
 	if err := os.Mkdir(objectDir, 0o700); err != nil {
-		return err
+		return "", err
 	}
 	g.env = append(g.env, "GIT_INDEX_FILE="+indexCopy, "GIT_OBJECT_DIRECTORY="+objectDir)
 	g.options = append(g.options, "-c", "core.splitIndex=false")
@@ -235,7 +259,7 @@ func (g *DiffGit) includeUntracked(s *diffScratch, top, index, objects string) e
 	staging := *g
 	staging.env = append(append([]string{}, g.env...), "GIT_ALTERNATE_OBJECT_DIRECTORIES=")
 	if _, err := staging.Run("add", "--intent-to-add", "--all", "--no-warn-embedded-repo", "--", "."); err != nil {
-		return err
+		return "", err
 	}
 	// Git's alternate list accepts C-quoted paths (which may contain the
 	// list separator). Keep any existing alternates in the same search path.
@@ -244,7 +268,7 @@ func (g *DiffGit) includeUntracked(s *diffScratch, top, index, objects string) e
 		alternates += string(os.PathListSeparator) + extra
 	}
 	g.env = append(g.env, "GIT_ALTERNATE_OBJECT_DIRECTORIES="+alternates)
-	return nil
+	return others, nil
 }
 
 func collectGitDiff(root string, selection diffSelection, patch bool) (d selectedGitDiff, err error) {
@@ -319,8 +343,10 @@ func collectGitDiff(root string, selection diffSelection, patch bool) (d selecte
 	if err := g.isolateSplitIndex(&scratch, top, index, head); err != nil {
 		return d, err
 	}
+	var untracked string
 	if selection.source() == "working_tree" {
-		if err := g.includeUntracked(&scratch, top, index, objects); err != nil {
+		untracked, err = g.includeUntracked(&scratch, top, index, objects)
+		if err != nil {
 			return d, err
 		}
 	}
@@ -345,7 +371,7 @@ func collectGitDiff(root string, selection diffSelection, patch bool) (d selecte
 	if err != nil {
 		return d, err
 	}
-	if err := d.readInventory(inventory); err != nil {
+	if err := d.readInventory(inventory, untracked); err != nil {
 		return d, fmt.Errorf("parse git diff inventory: %w", err)
 	}
 	d.patch = patchText
@@ -371,12 +397,30 @@ func splitDiffInventoryPatch(output string, wantPatch bool) (inventory, patch st
 
 // Git --raw -z yields a header, path, and (for renames/copies) destination,
 // all NUL-terminated. --numstat -z follows, also with NUL-delimited paths.
-func (d *selectedGitDiff) readInventory(raw string) error {
+func (d *selectedGitDiff) readInventory(raw, untracked string) error {
+	others := map[string]bool{}
+	for _, path := range strings.Split(untracked, "\x00") {
+		if path != "" {
+			// ls-files marks an embedded repository with a trailing slash;
+			// its raw diff entry is a gitlink without the slash.
+			others[strings.TrimSuffix(path, "/")] = true
+		}
+	}
 	paths := map[string]diffPath{}
 	put := func(p diffPath) {
-		if prev, ok := paths[p.path]; !ok || prev.mode == "000000" || prev.old && !p.old {
-			paths[p.path] = p
+		if prev, ok := paths[p.path]; ok {
+			change := prev.diffChange
+			if p.diffChange.priority() > change.priority() {
+				change = p.diffChange
+			}
+			// Keep the original side-selection rule for spec metadata;
+			// the best status need not come from the best available blob.
+			if prev.mode != "000000" && (!prev.old || p.old) {
+				p = prev
+			}
+			p.diffChange = change
 		}
+		paths[p.path] = p
 	}
 	next := func() string {
 		s, rest, found := strings.Cut(raw, "\x00")
@@ -394,19 +438,37 @@ func (d *selectedGitDiff) readInventory(raw string) error {
 			if len(fields) != 5 || path == "" {
 				return fmt.Errorf("invalid raw path record %q", rec)
 			}
-			old := diffPath{path, fields[0], fields[2], true}
-			new := diffPath{path, fields[1], fields[3], false}
-			switch fields[4][0] {
-			case 'R', 'C':
+			status := fields[4][:1]
+			old := diffPath{path: path, mode: fields[0], blob: fields[2], old: true}
+			new := diffPath{path: path, mode: fields[1], blob: fields[3]}
+			switch status {
+			case "R", "C":
 				new.path = next()
 				if new.path == "" {
 					return fmt.Errorf("missing destination for %q", path)
 				}
+				role := "rename"
+				if status == "C" {
+					role = "copy"
+				}
+				old.diffChange = diffChange{status, role + "-from", new.path}
+				new.diffChange = diffChange{status, role + "-to", old.path}
 				put(old)
 				put(new)
-			case 'D':
+			case "D":
+				old.ChangeStatus = status
 				put(old)
 			default:
+				switch status {
+				case "A":
+					if others[path] {
+						status = "?"
+					}
+				case "M", "T", "U":
+				default:
+					status = "?"
+				}
+				new.ChangeStatus = status
 				put(new)
 			}
 			continue

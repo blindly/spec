@@ -27,6 +27,12 @@ func TestSpecSkillTeachesDiffCorrelation(t *testing.T) {
 	payload := strings.ToLower(strings.Join(strings.Fields(SpecSkillPayload()), " "))
 	for _, want := range []string{
 		"before `spec commit`, run `spec diff`",
+		"`git status --short` for raw worktree and index status",
+		"`spec diff --short` for a quick spec-aware diff for people or `spec diff --json` for automation",
+		"`spec status --json` for repository and spec health",
+		"its `ready`/`blocked` footer is advisory",
+		"`blocked` still exits successfully",
+		"use `--short` instead of, not with, `--json` or `--patch`",
 		"which covering specs changed for each covered file",
 		"an unrelated spec update can satisfy the broad presence signal",
 		"without satisfying per-file correlation",

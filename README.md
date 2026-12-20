@@ -66,8 +66,12 @@ many covered files have such an update. An unrelated spec update can satisfy
 the broad presence signal without correlating to a particular file. Both
 signals are only mechanical aids: check that the update actually describes
 the changed behavior. `spec commit` enforces the workflow; findings from
-`spec diff` are advisory. Use `spec diff --patch` or read-only `git diff`
-for detailed patch inspection, and `spec review` for agent review.
+`spec diff` are advisory. Use `git status --short` for raw Git status,
+`spec diff --short` for a compact spec-aware view, or `spec diff --json`
+for automation. The short view's `ready`/`blocked` footer is advisory;
+`spec status --json` reports repository and spec health instead. Use
+`spec diff --patch` or read-only `git diff` for detailed patch inspection,
+and `spec review` for agent review.
 
 ## Targeted verification
 
@@ -142,7 +146,7 @@ verify:
 | `spec role [edit\|refine]` | Print, edit, or improve the repo-local `.spec/role.md` development persona (refine requires an agent) |
 | `spec status [--json]` | Summarize repo spec state (counts, coverage, agent, spec-hook state); `spec ps [--json]` prints just the `In flight:` queue of specs not yet done, marking each with its last apply-journal run. `--json` emits the ADR-006 machine-readable form. A configured persona that cannot be found is shown as MISSING |
 | `spec sync [--force] [--quiet] [--global\|--all-repos]` | Regenerate spec-managed integration state — repo-scope skill installs, generated `.gitignore`/agent-pointer files, and resolved git hooks (built-in defaults plus `.spec/hooks/` additions/overrides); `--global` refreshes user-level skill installs. `spec skill sync` remains the compatibility spelling |
-| `spec diff [--staged\|--base <ref>] [--patch] [--json]` | Read-only pre-commit orientation: reports explicit governing and task coverage (compacting long shared-coverage lists in human output), which covering specs changed for each covered file, uncovered behavior, spec updates, workflow changes, and advisory readiness/correlation counts. Defaults to net working-tree changes including non-ignored untracked files; `--staged` inspects the index and `--base <ref>` inspects committed `<ref>...HEAD`. Add `--patch` for the complete patch or `--json` for automation |
+| `spec diff [--staged\|--base <ref>] [--short \| [--patch] [--json]]` | Read-only pre-commit orientation: reports explicit governing and task coverage (compacting long shared-coverage lists in human output), which covering specs changed for each covered file, uncovered behavior, spec updates, workflow changes, and advisory readiness/correlation counts. Defaults to net working-tree changes including non-ignored untracked files; `--staged` inspects the index and `--base <ref>` inspects committed `<ref>...HEAD`. Use `--short` for one line per path and an advisory footer, `--patch` for the complete patch, or `--json` for automation |
 | `spec commit [-m msg] [--exempt R] [--agent\|--no-agent] [--no-check] [--verify]` | Stage all and commit, conventional-commit style; an uncovered commit needs attestation — a non-`feat:` subject or a `Spec-Exempt:` trailer (`--exempt` adds it) — or the commit is rejected; `--agent` asks the configured agent to write the message and pick the attestation from the staged diff (a configured agent is the default; `commit_agent: false` or `--no-agent` overrides); runs the repo's `pre_commit:` checks first (`--no-check` skips; `--verify` also runs the `verify:` list); refreshes `VERSION` when the repo has one (`version_stamp: false` opts out); a successful commit removes transient `.spec/tmp/REVIEW_*.md` review reports |
 | `spec push` | Push the current branch to `origin` after running the spec-coverage gate in-process — same rule as the `pre-push` hook, but native (no hook or bash needed); the spec-managed hook duplicate is skipped in the child push so a stale trampoline cannot block it; `SPEC_SKIP=1` bypasses; `--force` both force-pushes and bypasses the gate once; `push_command:` in config redirects the push (`{ref}`/`{branch}` placeholders) — also used by `spec release`; child push output streams through and the confirmation names source, target, and remote when parseable |
 | `spec release [--major N]` | Coverage-gate the pending branch, stamp `VERSION`, commit it alone as `chore: bump <stamp>`, push without depending on spec hook trampolines, and tag `v<stamp>` — requires `release: true` in repo config; the tag triggers the release workflow |

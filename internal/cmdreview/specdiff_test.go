@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,13 @@ func runDiff(t *testing.T, args ...string) string {
 		t.Fatalf("spec diff %v: exit %d, stderr %s", args, code, stderr.String())
 	}
 	return out.String()
+}
+
+func assertShortDiff(t *testing.T, want string, args ...string) {
+	t.Helper()
+	if got := runDiff(t, append([]string{"--short"}, args...)...); got != want {
+		t.Fatalf("spec diff --short %v:\n%s\nwant:\n%s", args, got, want)
+	}
 }
 
 func readDiffReport(t *testing.T, args ...string) diffReport {
@@ -86,6 +94,48 @@ func TestSplitDiffInventoryPatch(t *testing.T) {
 	}
 }
 
+// Git normally detects renames, not copies, for these selections. Raw input
+// exercises copy records, future status codes, and duplicate paths directly.
+func TestSpecDiffShortRawStatuses(t *testing.T) {
+	st := testutil.SetupFiles(t)
+	testutil.WriteFile(t, st, "specs/features/FEAT-001.md", testutil.DiffSpecDoc("FEAT-001", "feature", "implemented", "source.go"))
+	raw := ":100644 120000 old new T\x00typed\x00" +
+		":100644 100644 old new X\x00future\x00" +
+		":000000 000000 zero zero U\x00conflict\x00" +
+		":100644 100644 old current M\x00conflict\x00" +
+		":100644 100644 old current M\x00source.go\x00" +
+		":100644 100644 old copied C100\x00source.go\x00.spec/one\t\"\x00" +
+		":100644 100644 old copied C090\x00source.go\x00.spec/two\x00" +
+		":000000 000000 zero zero U\x00.spec/two\x00"
+	var d selectedGitDiff
+	if err := d.readInventory(raw, ""); err != nil {
+		t.Fatal(err)
+	}
+	r, err := buildDiffReport(st, diffSelection{}, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `C ".spec/one\t\""  copy-to "source.go"; workflow
+U ".spec/two"  workflow
+U "conflict"  uncovered
+? "future"  uncovered
+C "source.go"  copy-from ".spec/one\t\""; covering: FEAT-001; updated: none
+T "typed"  uncovered
+blocked: ` + r.Readiness.Reason + "\n"
+	var out bytes.Buffer
+	if err := r.writeShort(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != want {
+		t.Fatalf("short output:\n%s\nwant:\n%s", &out, want)
+	}
+	for _, p := range d.paths {
+		if (p.path == "source.go" || p.path == "conflict") && (p.old || p.blob != "current") {
+			t.Errorf("change status overrode metadata-side selection: %+v", p)
+		}
+	}
+}
+
 func TestSpecDiffCollectsInventoryAndPatchInOneGitDiff(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-based git wrapper")
@@ -126,6 +176,17 @@ func TestSpecDiffCollectsInventoryAndPatchInOneGitDiff(t *testing.T) {
 	if got := strings.Split(strings.TrimSpace(string(data)), "\n"); len(got) != 1 {
 		t.Fatalf("inventory and patch used %d git diff processes; want 1 (%q)", len(got), got)
 	}
+	assertShortDiff(t, `M "tracked"  uncovered
+? "untracked"  uncovered
+blocked: behavior files changed; no project/feature spec update; governing-spec correlation: 0/0 covered behavior files (advisory; spec commit needs the governing spec update or an appropriate spec-neutral attestation or exemption)
+`)
+	data, err = os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "diff\ndiff\n" {
+		t.Fatalf("short output should use one additional git diff, log = %q", data)
+	}
 }
 
 func TestSpecDiffClean(t *testing.T) {
@@ -138,6 +199,7 @@ func TestSpecDiffClean(t *testing.T) {
 		t.Fatal("patch field present without --patch")
 	}
 	for _, args := range [][]string{{}, {"--staged"}, {"--base=HEAD"}} {
+		assertShortDiff(t, "ready\n", args...)
 		r := readDiffReport(t, append(args, "--patch")...)
 		if r.Summary != (diffSummaryCounts{}) || r.Readiness.BehaviorChanged || r.Readiness.ProjectOrFeatureSpecUpdated || r.Patch == nil || *r.Patch != "" {
 			t.Fatalf("unexpected clean report for %v: %+v", args, r)
@@ -199,6 +261,19 @@ func TestSpecDiffSelectsNetWorkingTreeIndexOrMergeBase(t *testing.T) {
 		t.Fatalf("wrong selection: %+v", base)
 	}
 	AssertDiffText(t, *base.Patch, "+on current branch")
+
+	assertShortDiff(t, `M "recreated"  uncovered
+A "staged"  uncovered
+M "tracked"  uncovered
+? "untracked"  uncovered
+blocked: `+work.Readiness.Reason+"\n")
+	assertShortDiff(t, `D "recreated"  uncovered
+D "restored"  uncovered
+A "staged"  uncovered
+M "undo"  uncovered
+blocked: `+staged.Readiness.Reason+"\n", "--staged")
+	assertShortDiff(t, `A "committed"  uncovered
+blocked: `+base.Readiness.Reason+"\n", "--base", "other")
 }
 
 func TestSpecDiffUnborn(t *testing.T) {
@@ -226,6 +301,7 @@ func TestSpecDiffUnborn(t *testing.T) {
 			}
 			AssertDiffText(t, runDiff(t), "working tree vs empty tree")
 			assertDiffFailure(t, "--base requires at least one commit", "--base", "HEAD")
+			assertDiffFailure(t, "--base requires at least one commit", "--short", "--base", "HEAD")
 		})
 	}
 }
@@ -291,6 +367,11 @@ func TestSpecDiffCoverageAndReadiness(t *testing.T) {
 	r = readDiffReport(t, "--staged")
 	if r.Readiness.BehaviorChanged || !r.Readiness.ProjectOrFeatureSpecUpdated || len(r.UncoveredBehavior) != 0 {
 		t.Fatalf("unexpected process-only report: %+v", r)
+	}
+	short := runDiff(t, "--short", "--staged")
+	AssertDiffText(t, short, "  spec\n", "  workflow\n")
+	if !strings.HasSuffix(short, "\nready\n") || strings.Contains(short, "uncovered") {
+		t.Fatalf("spec/process-only short diff:\n%s", short)
 	}
 	AssertDiffText(t, r.Readiness.Reason, "spec/process-only diff")
 }
@@ -450,6 +531,11 @@ func TestSpecDiffCompactsSharedCoverageInHumanOutput(t *testing.T) {
 	if f := diffReportFileAt(t, correlated, "shared.go"); !reflect.DeepEqual(f.UpdatedCoveringSpecs, []string{"FEAT-205"}) {
 		t.Fatalf("compacted coverage lost correlation data: %+v", f)
 	}
+	AssertDiffText(t, runDiff(t, "--short"),
+		`? "shared.go"  covering: FEAT-201, FEAT-202, FEAT-203, FEAT-204, FEAT-205; updated: FEAT-205`+"\n",
+		`? "narrow.go"  covering: FEAT-201, FEAT-202, FEAT-203, FEAT-204; updated: none`+"\n",
+		`? "taskshared.go"  uncovered`+"\n",
+		"\nready\n")
 	AssertDiffText(t, runDiff(t), "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: FEAT-205)")
 
 	for i := 1; i <= 4; i++ {
@@ -459,6 +545,8 @@ func TestSpecDiffCompactsSharedCoverageInHumanOutput(t *testing.T) {
 	if f := diffReportFileAt(t, manyUpdated, "shared.go"); len(f.UpdatedCoveringSpecs) != 5 {
 		t.Fatalf("JSON lost updated covering IDs: %+v", f)
 	}
+	AssertDiffText(t, runDiff(t, "--short"),
+		`? "shared.go"  covering: FEAT-201, FEAT-202, FEAT-203, FEAT-204, FEAT-205; updated: FEAT-201, FEAT-202, FEAT-203, FEAT-204, FEAT-205`+"\n")
 	text = runDiff(t)
 	AssertDiffText(t, text, "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: 5 covering specs)")
 	if strings.Contains(text, "shared.go — 5 governing specs (shared coverage) (execution: 5 execution specs (shared coverage)) (updated: FEAT-201") {
@@ -512,6 +600,7 @@ func TestSpecDiffCorrelationAdditionRenameDeletionStagedAndBase(t *testing.T) {
 	testutil.WriteFile(t, st, "specs/features/FEAT-170.md", testutil.DiffSpecDoc("FEAT-170", "feature", "draft", "staged.go"))
 	testutil.Git(t, st, "add", "staged.go", "specs/features/FEAT-170.md")
 	staged := readDiffReport(t, "--staged")
+	AssertDiffText(t, runDiff(t, "--short", "--staged"), `A "staged.go"  covering: FEAT-170; updated: FEAT-170`+"\n", "\nready\n")
 	if f := diffReportFileAt(t, staged, "staged.go"); !reflect.DeepEqual(f.UpdatedCoveringSpecs, []string{"FEAT-170"}) || staged.Readiness.CoveredBehaviorFilesWithUpdatedCoveringSpec != 1 {
 		t.Fatalf("staged correlation mismatch: file %+v readiness %+v", f, staged.Readiness)
 	}
@@ -519,6 +608,7 @@ func TestSpecDiffCorrelationAdditionRenameDeletionStagedAndBase(t *testing.T) {
 	testutil.Git(t, st, "add", "-A")
 	testutil.Git(t, st, "commit", "-q", "-m", "correlated changes")
 	base := readDiffReport(t, "--base", "HEAD^")
+	AssertDiffText(t, runDiff(t, "--short", "--base", "HEAD^"), `M "renamed.go"  covering: FEAT-140; updated: FEAT-140`+"\n", "\nready\n")
 	for path, want := range map[string][]string{
 		"added.go":   {"FEAT-160"},
 		"renamed.go": {"FEAT-140"},
@@ -573,6 +663,44 @@ func TestSpecDiffSelectedSideSpecMetadataAndRenamePaths(t *testing.T) {
 	}
 }
 
+func TestSpecDiffShortUntrackedEmbeddedRepo(t *testing.T) {
+	st := testutil.SetupFiles(t)
+	testutil.GitInit(t, st)("initial commit")
+	nested := st
+	nested.Root = filepath.Join(st.Root, "nested")
+	if err := os.Mkdir(nested.Root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testutil.GitInit(t, nested)("nested initial commit")
+	r := readDiffReport(t)
+	assertDiffPaths(t, r, "nested")
+	assertShortDiff(t, `? "nested"  uncovered`+"\nblocked: "+r.Readiness.Reason+"\n")
+}
+
+func TestSpecDiffShortQuotesRenamePaths(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows file names cannot contain control characters")
+	}
+	st := testutil.SetupFiles(t)
+	commit := testutil.GitInit(t, st)
+	old := ".spec/old\nname.md"
+	new := " spaced \"quoted\"\tcafé.go "
+	testutil.WriteFile(t, st, old, "original file contents\n")
+	commit("original file")
+	testutil.Git(t, st, "mv", "--", old, new)
+	r := readDiffReport(t, "--staged")
+	assertDiffPaths(t, r, new, old)
+	if got := diffReportFileAt(t, r, old).diffChange; got != (diffChange{"R", "rename-from", new}) {
+		t.Fatalf("JSON missing rename source metadata: %+v", got)
+	}
+	if got := diffReportFileAt(t, r, new).diffChange; got != (diffChange{"R", "rename-to", old}) {
+		t.Fatalf("JSON missing rename destination metadata: %+v", got)
+	}
+	assertShortDiff(t, `R " spaced \"quoted\"\tcaf\u00e9.go "  rename-to ".spec/old\nname.md"; uncovered
+R ".spec/old\nname.md"  rename-from " spaced \"quoted\"\tcaf\u00e9.go "; workflow
+blocked: `+r.Readiness.Reason+"\n", "--staged")
+}
+
 func TestSpecDiffFullPatchWithUntrackedAndBinaryFiles(t *testing.T) {
 	st := testutil.SetupFiles(t)
 	commit := testutil.GitInit(t, st)
@@ -605,6 +733,9 @@ func assertDiffFailure(t *testing.T, diagnostic string, args ...string) {
 func TestSpecDiffDiagnostics(t *testing.T) {
 	st := repofixture.Setup(t)
 	assertDiffFailure(t, "requires a git worktree", "--json")
+	assertDiffFailure(t, "requires a git worktree", "--short")
+	assertDiffFailure(t, "--short cannot be combined with --json; omit --short", "--json", "--short")
+	assertDiffFailure(t, "--short cannot be combined with --patch; omit --short", "--short", "--patch")
 	testutil.GitInit(t, st)("initial commit")
 	for _, tc := range []struct {
 		diagnostic string
@@ -621,10 +752,14 @@ func TestSpecDiffDiagnostics(t *testing.T) {
 		{"invalid base ref", []string{"--base=HEAD:.gitignore"}},
 	} {
 		assertDiffFailure(t, tc.diagnostic, tc.args...)
+		if !slices.Contains(tc.args, "--json") {
+			assertDiffFailure(t, tc.diagnostic, append([]string{"--short"}, tc.args...)...)
+		}
 	}
 	testutil.WriteFile(t, st, ".git/index", "not a git index\n")
 	assertDiffFailure(t, "index", "--json")
 	assertDiffFailure(t, "index", "--json", "--staged")
+	assertDiffFailure(t, "index", "--short", "--staged")
 	if err := os.RemoveAll(filepath.Join(st.Root, ".spec")); err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/blindly/spec/internal/config"
@@ -32,7 +33,8 @@ type diffReport struct {
 }
 
 type diffReportFile struct {
-	Path                 string   `json:"path"`
+	Path string `json:"path"`
+	diffChange
 	Classification       string   `json:"classification"`
 	CoveringSpecs        []string `json:"covering_specs"`
 	ExecutionSpecs       []string `json:"execution_specs"`
@@ -70,7 +72,7 @@ type diffReadiness struct {
 
 func CmdDiff(out io.Writer, args []string) error {
 	var sel diffSelection
-	var patch, jsonMode bool
+	var patch, jsonMode, short bool
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -80,6 +82,8 @@ func CmdDiff(out io.Writer, args []string) error {
 			patch = true
 		case arg == "--json":
 			jsonMode = true
+		case arg == "--short":
+			short = true
 		case arg == "--base" || strings.HasPrefix(arg, "--base="):
 			if sel.base != "" {
 				return fmt.Errorf("--base may only be specified once")
@@ -103,6 +107,12 @@ func CmdDiff(out io.Writer, args []string) error {
 	if sel.staged && sel.base != "" {
 		return fmt.Errorf("--staged and --base are mutually exclusive")
 	}
+	if short && jsonMode {
+		return fmt.Errorf("--short cannot be combined with --json; omit --short for machine-readable output")
+	}
+	if short && patch {
+		return fmt.Errorf("--short cannot be combined with --patch; omit --short to include the patch")
+	}
 	st, err := repo.MustStore()
 	if err != nil {
 		return err
@@ -121,6 +131,9 @@ func CmdDiff(out io.Writer, args []string) error {
 	if jsonMode {
 		return json.NewEncoder(out).Encode(report)
 	}
+	if short {
+		return report.writeShort(out)
+	}
 	return report.writeHuman(out, sel, changes.hasHead)
 }
 
@@ -135,7 +148,7 @@ func buildDiffReport(st spec.Store, sel diffSelection, changes selectedGitDiff) 
 	var specs []spec.Spec
 	loaded := false
 	for _, p := range changes.paths {
-		f := diffReportFile{Path: p.path, CoveringSpecs: []string{}, ExecutionSpecs: []string{}, UpdatedCoveringSpecs: []string{}}
+		f := diffReportFile{Path: p.path, diffChange: p.diffChange, CoveringSpecs: []string{}, ExecutionSpecs: []string{}, UpdatedCoveringSpecs: []string{}}
 		switch {
 		case strings.HasPrefix(p.path, repo.SpecDir+"/"):
 			f.Classification = diffSpecUpdate
@@ -301,6 +314,45 @@ func compactDiffUpdatedSpecIDs(ids []string) string {
 		return fmt.Sprintf("%d covering specs", len(ids))
 	}
 	return strings.Join(ids, ", ")
+}
+
+// Keep even IDs from malformed metadata on the same output line.
+func shortDiffSpecIDs(ids []string) string {
+	quoted := strconv.QuoteToASCII(strings.Join(ids, ", "))
+	return quoted[1 : len(quoted)-1]
+}
+
+func (r diffReport) writeShort(out io.Writer) error {
+	var b strings.Builder
+	for _, f := range r.Files {
+		fmt.Fprintf(&b, "%s %s  ", f.ChangeStatus, strconv.QuoteToASCII(f.Path))
+		if f.ChangeRole != "" {
+			fmt.Fprintf(&b, "%s %s; ", f.ChangeRole, strconv.QuoteToASCII(f.RelatedPath))
+		}
+		switch f.Classification {
+		case diffSpecUpdate:
+			b.WriteString("spec\n")
+		case diffWorkflow:
+			b.WriteString("workflow\n")
+		default:
+			if len(f.CoveringSpecs) == 0 {
+				b.WriteString("uncovered\n")
+				continue
+			}
+			updated := "none"
+			if len(f.UpdatedCoveringSpecs) > 0 {
+				updated = shortDiffSpecIDs(f.UpdatedCoveringSpecs)
+			}
+			fmt.Fprintf(&b, "covering: %s; updated: %s\n", shortDiffSpecIDs(f.CoveringSpecs), updated)
+		}
+	}
+	if !r.Readiness.BehaviorChanged || r.Readiness.ProjectOrFeatureSpecUpdated {
+		b.WriteString("ready\n")
+	} else {
+		fmt.Fprintf(&b, "blocked: %s\n", r.Readiness.Reason)
+	}
+	_, err := io.WriteString(out, b.String())
+	return err
 }
 
 func (r diffReport) writeHuman(out io.Writer, sel diffSelection, hasHead bool) error {

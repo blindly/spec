@@ -283,7 +283,7 @@ spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
 spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
 spec drift [--review]             # specs whose covered code changed since they were updated
-spec diff [--staged|--base <ref>] [--patch] [--json]   # offline pre-commit orientation; read-only git diff is still valid
+spec diff [--staged|--base <ref>] [--short | [--patch] [--json]]   # offline pre-commit orientation; read-only git diff is still valid
 spec review [--staged|--base <ref>] [id...]   # advisory review grounded in specs + patterns; report → .spec/tmp/
 spec covers [--infer]             # files each spec covers (infer from git history)
 spec verified <id>                # mark a spec checked and accurate
@@ -537,7 +537,7 @@ var CommandDocs = []commandDoc{
                                        post-apply review, not explicit --review or drift detection.
                                        --json emits machine-readable drift (ADR-006); incompatible
                                        with --review`},
-	{"diff", `  spec diff [--staged|--base <ref>] [--patch] [--json]
+	{"diff", `  spec diff [--staged|--base <ref>] [--short | [--patch] [--json]]
                                        Read-only, offline pre-commit orientation. Reports explicit
                                        governing and task coverage, which covering specs changed
                                        for each covered file, spec/workflow updates, and advisory
@@ -549,6 +549,14 @@ var CommandDocs = []commandDoc{
                                        except ignored paths. --staged: index vs HEAD.
                                        --base <ref>: committed changes in <ref>...HEAD only.
                                        Uses the empty tree before the first commit.
+                                       --short lists one quoted path per line with a single Git
+                                       status and spec annotation, then advisory ready/blocked.
+                                       A added, M modified, D deleted, R renamed, C copied,
+                                       T type-changed, U unmerged, ? untracked or unknown.
+                                       These are not git status --short's two index/worktree columns.
+                                       Readiness checks only for the presence of a project/feature
+                                       update when behavior changed; blocked still exits successfully.
+                                       --short cannot be combined with --patch or --json.
                                        --patch includes the full patch; --json emits one object.
                                        Read-only git diff remains useful for detailed inspection.`},
 	{"review", `  spec review [--staged|--base <ref>] [id...]   Advisory agent review of working-tree changes,

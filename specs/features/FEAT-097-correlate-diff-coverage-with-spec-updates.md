@@ -81,7 +81,7 @@ Addresses: REQ-014
 - Count files, not spec matches. Both counts are zero when there are no
   covered behavior files; do not represent the zero denominator as a
   percentage.
-- Human output must visibly distinguish covered behavior files with and
+- Detailed human output must visibly distinguish covered behavior files with and
   without an updated covering spec and remain readable when a file has
   multiple covering specs. The presentation composes with shared-coverage
   compaction (TASK-022): when a long coverage list collapses, correlation
@@ -91,6 +91,10 @@ Addresses: REQ-014
   the advisory message identifying `spec commit` as the enforcement point.
   The layout may use concise annotations or sections; if absence of an
   annotation conveys the negative case, explain that convention in output.
+- Short output (FEAT-120) reuses the same correlation but lists all governing
+  IDs and their updated subset inline (or `updated: none`), without the
+  detailed summary's compaction. The short footer uses the original presence
+  signal, not the aggregate correlation count.
 - Findings do not add a gate, alter exit status, or mutate repository state.
   Existing operational errors retain their normal behavior.
 

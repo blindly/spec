@@ -35,10 +35,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
 ## Workflow
 
 1. **Orient first**: run `spec advise` for a read-only next-action
-   recommendation when you need orientation, then `spec status` (spec
-   counts, REQ→feature coverage, due reminders, configured agent) and read
-   the project spec's Requirements section. Treat advice as a mechanical
-   starting point, not business priority.
+   recommendation when you need orientation. Use `git status --short` for
+   raw worktree and index status, `spec diff --short` for a quick spec-aware
+   diff for people or `spec diff --json` for automation, and
+   `spec status --json` for repository and spec health (spec counts,
+   REQ→feature coverage, due reminders, configured agent). Read the project
+   spec's Requirements section. Treat advice as a mechanical starting
+   point, not business priority.
 2. **Track behavior changes in a spec before implementation.** Run
    `spec search <topic>`. Update the governing PROJ/FEAT spec, or create a
    feature spec if the behavior is new and has no spec. Record the behavior
@@ -131,8 +134,12 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
    advisory and `spec commit` enforces the workflow. Use `--staged` for the
    index, `--base <ref>` for committed changes in `<ref>...HEAD`, `--json`
    for automation, and `--patch` or read-only `git diff` for detailed
-   inspection. Human output compacts long shared-coverage lists; use
-   `--json` when automation needs every covering or execution ID. Use an
+   inspection. Detailed human output compacts long shared-coverage lists;
+   use `--json` when automation needs every covering or execution ID.
+   `--short` shows one status letter and quoted path per line, with coverage
+   and updated covering IDs. Its `ready`/`blocked` footer is advisory, not
+   a prediction of commit success; `blocked` still exits successfully.
+   Use `--short` instead of, not with, `--json` or `--patch`. Use an
    exemption or spec-neutral subject only for spec-neutral work.
    Independently confirming that an implemented spec's acceptance criteria
    are actually met is `spec acceptance <id>` (or the post-apply pass

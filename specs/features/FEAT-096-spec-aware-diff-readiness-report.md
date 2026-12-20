@@ -16,7 +16,8 @@ verified: 92ae59b0c7f259c41ebf8df0be4fe3a32d5425cd
 diff through the repository's spec coverage. It reports changed behavior
 files and their governing specs, uncovered files, changed spec and workflow
 files, and whether the diff includes a project or feature spec update.
-Optional patch and JSON output support detailed inspection and automation.
+Optional short, patch, and JSON output support quick orientation, detailed
+inspection, and automation, respectively.
 
 The report is advisory. It does not decide whether a change is
 spec-neutral, whether a changed spec governs the behavior, or whether
@@ -39,7 +40,7 @@ Addresses: REQ-014
 
 ### Invocation and diff selection
 
-- Add `spec diff [--staged|--base <ref>] [--patch] [--json]`.
+- Add `spec diff [--staged|--base <ref>] [--short | [--patch] [--json]]`.
 - By default, inspect the net working-tree changes relative to `HEAD`,
   including staged and unstaged tracked changes and non-ignored untracked
   files. This is the pre-commit surface that `spec commit` will stage.
@@ -102,6 +103,10 @@ Addresses: REQ-014
   replace exhaustive human ID lists with count-oriented shared-coverage
   summaries; JSON retains the complete arrays. Do not print patch text
   unless requested.
+- `--short` shows one Git status letter, quoted path, and annotation per
+  inventory path, then advisory `ready` or `blocked: <reason>` (FEAT-120).
+  It reuses the report's classifications, correlations, and presence signal.
+  It is mutually exclusive with `--json` and with `--patch`.
 - `--patch` adds the complete unified patch for the selected diff. In
   default mode, include untracked text as new-file diffs. Name binary files
   without embedding binary content. Do not apply the agent-review prompt
@@ -137,7 +142,10 @@ must refer to the same selected surface. When patch output is requested,
 request the raw inventory, numstat, and patch from one `git diff` process
 and split the NUL-terminated inventory prefix from the patch suffix; do not
 run separate inventory and patch diffs that can observe different worktree,
-index, or ref states. Use a temporary index outside the worktree to include
+index, or ref states. Retain one display status per path from the same
+inventory, including rename/copy roles and counterparts when Git reports
+them. The original choice of side for spec metadata and review paths is
+unaffected. Use a temporary index outside the worktree to include
 untracked files in the net comparison without staging real changes. Disable
 external Git drivers and filters and prevent lazy object fetching so
 inspection stays read-only and offline.
@@ -212,7 +220,11 @@ Emit one object, including for an empty diff, with at least:
 - `files`, with each `path`, its `classification` (`behavior`,
   `spec_update`, or `spec_workflow`), `covering_specs` and
   `execution_specs` ID arrays, the sorted `updated_covering_specs`
-  correlation array, and the boolean `governing_spec_updated`;
+  correlation array, and the boolean `governing_spec_updated`. Each entry
+  also has `change_status` (`A`, `M`, `D`, `R`, `C`, `T`, `U`, or `?`).
+  For rename/copy endpoints, `change_role` names the endpoint
+  (`rename-from`, `rename-to`, `copy-from`, or `copy-to`) and
+  `related_path` contains the counterpart's repo-relative path (FEAT-120);
 - `spec_updates`, with paths and resolved `id`, `type`, and `status` when
   available;
 - `uncovered_behavior`, including task-only paths;

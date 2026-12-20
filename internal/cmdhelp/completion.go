@@ -50,7 +50,7 @@ var CompletionTable = map[string]cmdComp{
 	"apply": {subs: []string{"log"}, Flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
 	"drift":      {Flags: []string{"--review", "--yes", "--no-auto-apply", "--json"}, args: []string{"spec-id"}},
-	"diff":       {Flags: []string{"--staged", "--base", "--patch", "--json"}},
+	"diff":       {Flags: []string{"--staged", "--base", "--patch", "--json", "--short"}},
 	"review":     {Flags: []string{"--staged", "--base"}, args: []string{"spec-id"}},
 	"acceptance": {Flags: []string{"--base", "--json"}, args: []string{"spec-id"}},
 	"covers":     {Flags: []string{"--infer"}, args: []string{"spec-id"}},
