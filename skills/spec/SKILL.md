@@ -284,6 +284,10 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   final diff review, and `--from <stage>` for an explicit restart. Fix the
   first failed stage and rerun; review findings include a report path.
   Flow does not commit, and `--force` only allows a deferred target.
+  `--review-findings=severity` lets flow continue when the review report
+  holds only well-formed low findings — medium/high, malformed, or
+  contradictory reports (a clean verdict over finding headings) still fail
+  closed; the default `stop` policy is unchanged.
 - `spec apply <id>` runs the configured agent on an accepted/proposed project,
   feature, or task. With no ids it targets accepted projects, features, and
   tasks and asks first (`--yes` to skip, required when non-interactive).
@@ -310,6 +314,13 @@ with YAML frontmatter (id, type, status, depends_on) under `specs/`.
   environment advisories, not primary repository work.
 - `spec check` audits repository and user-level integrations; use
   `--repo` or `--global` only when isolating which side is stale.
+- `spec audit` runs the configured `audit:` list as health checks and
+  reports PASS/WARN/FAIL per command; `spec probe` runs the `probes:` list
+  as plain status commands — it streams each command's output in order and
+  reports exits and timeouts without judging them. Both run commands from
+  the repo root with the `agent_timeout` bound, and a timeout or interrupt
+  kills the command's whole process group — backgrounded helpers do not
+  leak past the deadline.
 - `spec review [--staged|--base <ref>] [id...]` is an advisory agent code
   review of working-tree changes, grounded in the acceptance criteria of
   the specs those changes implement or affect plus `.spec/patterns/`
@@ -391,6 +402,10 @@ environments.
 - `spec verify` runs `verify:` commands as plain argv — no shell, so no
   pipes/redirects/globs; wrap those in a script. Quotes group arguments
   (`sh -c 'a b'`).
+- Every config list key accepts `[a, b]` flow form or an indented
+  `- item` block list (global and repo files, `agents.*` blocks too);
+  malformed lists are `file:line` errors, never silently ignored. Only
+  `verify:` also accepts structured `command:`/`paths:` entries.
 - All commands must run inside a spec-managed tree (`.spec/` is found by
   walking up from cwd — `spec init` creates it).
 - `spec sync` regenerates repo integration state: skill installs,
