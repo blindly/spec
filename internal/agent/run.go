@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/blindly/spec/internal/config"
 	"github.com/blindly/spec/internal/git"
+	"github.com/blindly/spec/internal/proc"
 )
 
 // Agent is a resolved LLM CLI invocation: Argv may contain {prompt}
@@ -321,6 +323,9 @@ func (a *Agent) RunLive(prompt, dir string, timeoutSecs int, live io.Writer) (st
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = env
+	proc.Isolate(cmd)
+	// A descendant holding the pipes must not stall Wait past the deadline.
+	cmd.WaitDelay = time.Second
 	if !usesPlaceholder {
 		cmd.Stdin = strings.NewReader(prompt)
 	}
@@ -334,6 +339,10 @@ func (a *Agent) RunLive(prompt, dir string, timeoutSecs int, live io.Writer) (st
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			return "", &TimeoutError{Name: a.Name, Secs: timeoutSecs}
+		}
+		if errors.Is(err, exec.ErrWaitDelay) {
+			_ = proc.KillGroup(cmd)
+			return "", fmt.Errorf("agent %s left descendants running (killed process group)", a.Name)
 		}
 		return "", fmt.Errorf("agent %s failed: %v: %s", a.Name, err, strings.TrimSpace(errOut.String()))
 	}

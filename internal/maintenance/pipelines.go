@@ -12,6 +12,7 @@ import (
 
 	"github.com/blindly/spec/internal/config"
 	"github.com/blindly/spec/internal/git"
+	"github.com/blindly/spec/internal/proc"
 	"github.com/blindly/spec/internal/repo"
 )
 
@@ -114,7 +115,7 @@ func runAudit(root string, cfg config.Config, cmds []string, out, errOut io.Writ
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
-		killProcessGroup(cmd)
+		proc.Isolate(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
 		// A descendant holding the pipes must not stall Wait past the deadline.
@@ -127,7 +128,7 @@ func runAudit(root string, cfg config.Config, cmds []string, out, errOut io.Writ
 			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
 			broken++
 		case errors.Is(runErr, exec.ErrWaitDelay):
-			_ = killGroup(cmd)
+			_ = proc.KillGroup(cmd)
 			fmt.Fprintf(out, "FAIL  %s (descendants held output; killed process group)\n", entry)
 			broken++
 		case errors.As(runErr, &exitErr):
@@ -221,7 +222,7 @@ func streamProbe(parent context.Context, root string, timeout int, entry string,
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = root
-	killProcessGroup(cmd)
+	proc.Isolate(cmd)
 	stdout, stderr := &probeOutput{dst: out, cancel: cancel}, &probeOutput{dst: errOut, cancel: cancel}
 	// Match os/exec's serialization when callers use the same writer for both streams.
 	if reflect.ValueOf(out).Comparable() && out == errOut {
@@ -256,7 +257,7 @@ func streamProbe(parent context.Context, root string, timeout int, entry string,
 	case errors.Is(waitErr, exec.ErrWaitDelay):
 		// The leader exited while descendants hold the output pipes, so the
 		// context never fired its cancellation — reap the group explicitly.
-		_ = killGroup(cmd)
+		_ = proc.KillGroup(cmd)
 		outcome = "exited while descendants still ran (killed process group)"
 	case errors.As(waitErr, &exitErr):
 		outcome = exitErr.Error()
@@ -308,7 +309,7 @@ func runPipeline(root string, cfg config.Config, cmds []string, out, errOut io.W
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
-		killProcessGroup(cmd)
+		proc.Isolate(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
 		// A descendant holding the pipes must not stall Wait past the deadline.
@@ -319,7 +320,7 @@ func runPipeline(root string, cfg config.Config, cmds []string, out, errOut io.W
 		case ctx.Err() == context.DeadlineExceeded:
 			return fmt.Errorf("deploy %q timed out after %ds", step, cfg.AgentTimeout)
 		case errors.Is(runErr, exec.ErrWaitDelay):
-			_ = killGroup(cmd)
+			_ = proc.KillGroup(cmd)
 			return fmt.Errorf("deploy %q left descendants running (killed process group)", step)
 		case runErr != nil:
 			return fmt.Errorf("deploy %q failed: %w", step, runErr)
@@ -356,7 +357,7 @@ func runCommandList(root string, cfg config.Config, cmds []string, label, succes
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
-		killProcessGroup(cmd)
+		proc.Isolate(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
 		// A descendant holding the pipes must not stall Wait past the deadline.
@@ -368,7 +369,7 @@ func runCommandList(root string, cfg config.Config, cmds []string, label, succes
 			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
 			failed++
 		case errors.Is(runErr, exec.ErrWaitDelay):
-			_ = killGroup(cmd)
+			_ = proc.KillGroup(cmd)
 			fmt.Fprintf(out, "FAIL  %s (descendants held output; killed process group)\n", entry)
 			failed++
 		case runErr != nil:
