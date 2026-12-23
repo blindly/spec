@@ -27,13 +27,20 @@ const (
 
 var FlowStages = []FlowStage{flowRefine, FlowAccept, FlowApply, FlowReview}
 
+const (
+	ReviewFindingsStop     = "stop"
+	ReviewFindingsSeverity = "severity"
+)
+
 type FlowOpts struct {
 	From, To              FlowStage
 	yes, print, force     bool
 	NoRefine, ForceRefine bool
+	reviewFindings        string
 }
 
 func ParseFlowArgs(args []string) (id string, opts FlowOpts, err error) {
+	opts.reviewFindings = ReviewFindingsStop
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch arg {
@@ -49,10 +56,17 @@ func ParseFlowArgs(args []string) (id string, opts FlowOpts, err error) {
 			opts.ForceRefine = true
 		default:
 			flag, value, inline := strings.Cut(arg, "=")
-			if flag == "--from" || flag == "--to" {
+			if flag == "--from" || flag == "--to" || flag == "--review-findings" {
 				if !inline && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
 					i++
 					value = args[i]
+				}
+				if flag == "--review-findings" {
+					if value != ReviewFindingsStop && value != ReviewFindingsSeverity {
+						return "", opts, fmt.Errorf("%s requires stop or severity, got %q", flag, value)
+					}
+					opts.reviewFindings = value
+					continue
 				}
 				stage := FlowStage(value)
 				if !slices.Contains(FlowStages, stage) {
@@ -230,7 +244,7 @@ func CmdFlow(in io.Reader, out, errOut io.Writer, args []string) error {
 		}
 	}
 	if opts.print {
-		return printFlow(st, cfg, *s, plan, out, errOut)
+		return printFlow(st, cfg, *s, plan, opts, out, errOut)
 	}
 	if !opts.yes {
 		if !cli.StdinIsTerminal() {
@@ -277,12 +291,29 @@ func runFlowStage(st spec.Store, id string, stage FlowStage, opts FlowOpts, in i
 	case FlowApply:
 		return CmdApply(in, out, errOut, ids, ApplyOpts{Yes: true, Flow: true, allowDeferred: opts.force})
 	case FlowReview:
-		return cmdreview.ReviewChanges(out, errOut, st, ids, cmdreview.ReviewOpts{SkipEmpty: true, FindingsError: true})
+		severityGate := opts.reviewFindings == ReviewFindingsSeverity
+		result, err := cmdreview.ReviewChanges(out, errOut, st, ids, cmdreview.ReviewOpts{SkipEmpty: true, SeverityFormat: severityGate})
+		if err != nil {
+			return err
+		}
+		if !result.Findings {
+			// A clean verdict carrying finding headings contradicts itself —
+			// fail closed rather than trust the verdict line alone.
+			if severityGate && !result.SeverityClean(st.Root) {
+				return fmt.Errorf("contradictory review report (see %s)", result.ReportPath)
+			}
+			return nil
+		}
+		if severityGate && result.OnlyLowFindings(st.Root) {
+			fmt.Fprintln(errOut, "warning: review has only low-severity findings; continuing (--review-findings=severity)")
+			return nil
+		}
+		return fmt.Errorf("findings (see %s)", result.ReportPath)
 	}
 	return nil
 }
 
-func printFlow(st spec.Store, cfg config.Config, s spec.Spec, plan []FlowStage, out, errOut io.Writer) error {
+func printFlow(st spec.Store, cfg config.Config, s spec.Spec, plan []FlowStage, opts FlowOpts, out, errOut io.Writer) error {
 	fmt.Fprintln(out, "Preview uses the current spec and diff. Hooks and post-apply reviews are not run; their results can change later prompts.")
 	specWillChange := false
 	for _, stage := range plan {
@@ -297,7 +328,7 @@ func printFlow(st spec.Store, cfg config.Config, s spec.Spec, plan []FlowStage, 
 			printApplyPrompt(out, st, s, applyVerifyNote(st, cfg), ApplyOpts{Flow: true})
 			specWillChange = true
 		case FlowReview:
-			if err := cmdreview.ReviewChanges(out, errOut, st, []string{s.ID()}, cmdreview.ReviewOpts{Print: true, SkipEmpty: !specWillChange}); err != nil {
+			if _, err := cmdreview.ReviewChanges(out, errOut, st, []string{s.ID()}, cmdreview.ReviewOpts{Print: true, SkipEmpty: !specWillChange, SeverityFormat: opts.reviewFindings == ReviewFindingsSeverity}); err != nil {
 				return fmt.Errorf("failed at review: %v", err)
 			}
 		}

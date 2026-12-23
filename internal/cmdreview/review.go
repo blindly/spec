@@ -78,23 +78,38 @@ func CmdReview(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	return ReviewChanges(out, errOut, st, ids, opts)
+	result, err := ReviewChanges(out, errOut, st, ids, opts)
+	if err != nil {
+		return err
+	}
+	if result.Findings {
+		return &cli.ExitCodeError{Code: 1}
+	}
+	return nil
 }
 
 type ReviewOpts struct {
-	staged        bool
-	base          string
-	Print         bool
-	SkipEmpty     bool // flow treats an empty working tree as a successful skip
-	FindingsError bool // flow needs an explicit failure cause
+	staged         bool
+	base           string
+	Print          bool
+	SkipEmpty      bool // flow treats an empty working tree as a successful skip
+	SeverityFormat bool // flow severity mode uses a strict report format
 }
 
-func ReviewChanges(out, errOut io.Writer, st spec.Store, ids []string, opts ReviewOpts) error {
+// ReviewResult describes a saved review. The zero result also represents a
+// preview or empty-tree skip, neither of which writes a report.
+type ReviewResult struct {
+	ReportPath string
+	Findings   bool // includes absent or invalid verdicts
+}
+
+// ReviewChanges returns completed findings separately from operational errors.
+func ReviewChanges(out, errOut io.Writer, st spec.Store, ids []string, opts ReviewOpts) (ReviewResult, error) {
 	cfg := config.LoadConfig(st.Root)
 	rd, err := collectReviewDiff(st.Root, opts.staged, opts.base)
 	if err != nil {
 		if !opts.Print {
-			return reviewOpFailure("could not collect the diff: %v", err)
+			return ReviewResult{}, reviewOpFailure("could not collect the diff: %v", err)
 		}
 		fmt.Fprintf(errOut, "review preview: could not collect the current diff: %v\n", err)
 		rd = reviewDiff{source: "working tree", diff: "[Current diff unavailable.]"}
@@ -103,59 +118,62 @@ func ReviewChanges(out, errOut io.Writer, st spec.Store, ids []string, opts Revi
 		switch {
 		case opts.SkipEmpty:
 			fmt.Fprintln(out, "review: skipped (nothing to review)")
-			return nil
+			return ReviewResult{}, nil
 		case opts.Print:
 			rd.diff = "[No current diff; collected after the preceding stages.]"
 		default:
-			return reviewOpFailure("no changes to review — the %s is empty", rd.source)
+			return ReviewResult{}, reviewOpFailure("no changes to review — the %s is empty", rd.source)
 		}
 	}
 
 	scope, err := selectReviewSpecs(st, ids, rd.files)
 	if err != nil {
-		return err
+		return ReviewResult{}, err
 	}
 
 	if opts.Print {
-		fmt.Fprintf(out, "# ---- review prompt for %s ----\n\n%s\n\n", strings.Join(ids, ", "), reviewPrompt(st, cfg, rd, scope))
-		return nil
+		fmt.Fprintf(out, "# ---- review prompt for %s ----\n\n%s\n\n", strings.Join(ids, ", "), reviewPrompt(st, cfg, rd, scope, opts.SeverityFormat))
+		return ReviewResult{}, nil
 	}
 
 	ag, err := agent.ResolveFor(cfg, config.ReviewAgent)
 	if err != nil {
-		return err
+		return ReviewResult{}, err
 	}
 	if ag == nil {
-		return reviewOpFailure("spec review needs an LLM agent (set agent/agent_cmd or review_agent/review_agent_cmd in .spec/config.yml)")
+		return ReviewResult{}, reviewOpFailure("spec review needs an LLM agent (set agent/agent_cmd or review_agent/review_agent_cmd in .spec/config.yml)")
 	}
 
 	printReviewScope(out, rd, scope, ag)
-	output, err := ag.Run(reviewPrompt(st, cfg, rd, scope), st.Root, cfg.AgentTimeout)
+	output, err := ag.Run(reviewPrompt(st, cfg, rd, scope, opts.SeverityFormat), st.Root, cfg.AgentTimeout)
 	if err != nil {
-		return reviewOpFailure("review agent failed: %v", err)
+		return ReviewResult{}, reviewOpFailure("review agent failed: %v", err)
 	}
 	reportPath, err := writeReviewReport(st.Root, rd, scope, ag, output)
 	if err != nil {
-		return reviewOpFailure("could not write review report: %v", err)
+		return ReviewResult{}, reviewOpFailure("could not write review report: %v", err)
 	}
 	fmt.Fprintf(out, "Review report: %s\n", reportPath)
 
-	clean, ok := parseReviewVerdict(output)
+	var clean, ok bool
+	if opts.SeverityFormat {
+		clean, ok = finalReviewVerdict(reviewOutputLines(output))
+	} else {
+		clean, ok = parseReviewVerdict(output)
+	}
 	verdict := "findings"
 	if clean {
 		verdict = "clean"
 	}
 	fmt.Fprintf(out, "verdict: %s\n", verdict)
 	if !ok {
-		fmt.Fprintln(errOut, "warning: reviewer gave no verdict line — treating as findings")
+		if opts.SeverityFormat {
+			fmt.Fprintln(errOut, "warning: reviewer gave no unambiguous final verdict line — treating as findings")
+		} else {
+			fmt.Fprintln(errOut, "warning: reviewer gave no verdict line — treating as findings")
+		}
 	}
-	if clean {
-		return nil
-	}
-	if opts.FindingsError {
-		return fmt.Errorf("findings (see %s)", reportPath)
-	}
-	return &cli.ExitCodeError{Code: 1}
+	return ReviewResult{ReportPath: reportPath, Findings: !clean}, nil
 }
 
 // collectReviewDiff gathers the unified diff for the selected source plus
@@ -354,6 +372,8 @@ func safeReviewFilenamePart(id string) string {
 	return b.String()
 }
 
+const reviewOutputMarker = "\n## Reviewer output\n\n"
+
 func reviewReport(rd reviewDiff, scope reviewScope, ag *agent.Agent, output string) string {
 	var ids []string
 	for _, s := range scope.specs {
@@ -375,12 +395,12 @@ func reviewReport(rd reviewDiff, scope reviewScope, ag *agent.Agent, output stri
 	if len(rd.truncated) > 0 {
 		fmt.Fprintf(&b, "- Truncated diffs: %s\n", strings.Join(rd.truncated, ", "))
 	}
-	b.WriteString("\n## Reviewer output\n\n")
+	b.WriteString(reviewOutputMarker)
 	b.WriteString(output)
 	return b.String()
 }
 
-func reviewPrompt(st spec.Store, cfg config.Config, rd reviewDiff, scope reviewScope) string {
+func reviewPrompt(st spec.Store, cfg config.Config, rd reviewDiff, scope reviewScope, severityFormat bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `You are reviewing %s in this repository. Your job is to find
 real problems in the changes, grounded in what the project says the code
@@ -423,6 +443,15 @@ verdict: clean
 or
 verdict: findings
 `)
+	if severityFormat {
+		b.WriteString(`
+Flow's severity gate needs a flat findings list. Use the exact headings
+above with a lowercase severity and a plain file:line location. Under each
+heading, give the reference and one plain-text explanation paragraph, not a
+list, code block, or additional heading. For a findings verdict do not add
+a preamble or summary. Report all findings and end with a single verdict.
+`)
+	}
 	if repo.LoadRole(st.Root) != "" {
 		b.WriteString("\n" + repo.RepoContext(st, 50))
 	}

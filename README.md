@@ -52,8 +52,10 @@ configured post-apply acceptance review and drift rewrites.
 
 Flow stops at the first failed stage. Fix the problem and rerun: failed
 verification leaves the spec eligible for apply, and an implemented spec
-resumes at review. Review findings fail the command and print the report
-path; a clean tree skips review. Use `--force` only to include a deferred
+resumes at review. Review findings fail the command by default and print
+the report path; a clean tree skips review. With `--review-findings=severity`,
+unambiguously low-only findings print a warning, the findings verdict, and
+the report path but do not fail flow. Use `--force` only to include a deferred
 spec. Flow never commits; run `spec commit` separately when ready.
 
 ## Before committing

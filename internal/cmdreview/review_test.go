@@ -419,7 +419,9 @@ func TestReviewVerdictOutcomes(t *testing.T) {
 	}{
 		{"clean", "looks good\nverdict: clean\n", 0, false, false},
 		{"findings", "### high — app.go:1 — bug\nverdict: findings\n", 1, false, false},
+		{"low findings still fail standalone review", "### low — app.go:1 — nit\nverdict: findings\n", 1, false, false},
 		{"missing verdict", "some unstructured rambling\n", 1, true, false},
+		{"invalid verdict", "verdict: low\n", 1, true, false},
 		{"case insensitive", "VERDICT: Clean\n", 0, false, false},
 		{"last verdict wins", "verdict: findings\nreconsidering...\nverdict: clean\n", 0, false, false},
 	} {

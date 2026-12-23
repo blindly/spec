@@ -45,8 +45,8 @@ var CompletionTable = map[string]cmdComp{
 	"unarchive":  {args: []string{"spec-id"}},
 	"edit":       {args: []string{"spec-id"}},
 	"refine":     {Flags: []string{"--force"}, args: []string{"spec-id"}},
-	"flow": {Flags: []string{"--from", "--to", "--yes", "-y", "--print", "--no-refine", "--force-refine", "--force"},
-		args: []string{"spec-id"}, FlagArgs: map[string]string{"--from": "flow-stage", "--to": "flow-stage"}},
+	"flow": {Flags: []string{"--from", "--to", "--yes", "-y", "--print", "--no-refine", "--force-refine", "--force", "--review-findings"},
+		args: []string{"spec-id"}, FlagArgs: map[string]string{"--from": "flow-stage", "--to": "flow-stage", "--review-findings": "flow-review-findings"}},
 	"apply": {subs: []string{"log"}, Flags: []string{"--print", "--dry-run", "--run", "--force", "--yes", "-y", "--no-verify", "--no-review", "--worktree"},
 		args: []string{"spec-id"}},
 	"drift":      {Flags: []string{"--review", "--yes", "--no-auto-apply", "--json"}, args: []string{"spec-id"}},
@@ -145,6 +145,8 @@ func CompleteCandidates(kind string) []string {
 			stages = append(stages, string(stage))
 		}
 		return stages
+	case "flow-review-findings":
+		return []string{cmdspec.ReviewFindingsStop, cmdspec.ReviewFindingsSeverity}
 	case "shell":
 		return []string{"bash", "zsh", "fish"}
 	case "spec-type", "promotable-type":

@@ -181,7 +181,10 @@ operational failure.
 
 `spec flow <id>` reuses the working-tree review with the named spec.
 Unlike standalone `spec review`, flow skips an empty diff successfully.
-Findings stop the pipeline and print the report path.
+Findings stop the pipeline by default. Flow's `--review-findings=severity`
+policy can continue on unambiguously low-only findings, with a warning and
+the findings verdict. Flow prints the report path in either case. This
+policy does not change standalone review's verdict or exit status.
 
 ## Acceptance Criteria
 

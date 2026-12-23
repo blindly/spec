@@ -447,7 +447,7 @@ var CommandDocs = []commandDoc{
 
   Stages: refine (if needed), accept, apply, review. Accepted specs start at
   apply; implemented specs start at review. The review uses the working-tree
-  diff and skips an empty diff. Findings fail the flow and leave a report.
+  diff and skips an empty diff. Findings leave a report and fail by default.
 
   --from <stage>      Start at a named stage (earlier gates are not rerun)
   --to <stage>        Stop after this stage; e.g. --to accept or --to apply
@@ -456,6 +456,10 @@ var CommandDocs = []commandDoc{
   --no-refine         Never refine (overrides --force-refine)
   --force-refine      Refine a pre-acceptance spec even if ready
   --force             Allow a deferred spec; does not bypass any stage gates
+  --review-findings=stop|severity
+                      stop (default) fails on any findings; severity warns
+                      and continues only on unambiguously low-only findings;
+                      review errors always fail
 
   Plan approval includes accepting the spec and any configured post-apply
   reviews and drift rewrites. If a stage fails, fix it and rerun; flow never

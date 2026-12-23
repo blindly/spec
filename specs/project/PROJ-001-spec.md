@@ -293,9 +293,11 @@ and implement specs. A local web UI provides browsing and editing.
   up front, confirms once before spending agent runs, and resumes
   naturally on re-run because stages are gated by current spec state.
   Flow advances to `implemented` only after verification. Review skips an
-  empty diff and reports findings as a failure with a report path. Bounds
-  (`--from`, `--to`) and a read-only plan and prompt preview (`--print`)
-  are supported; commit stays a deliberate separate step.
+  empty diff and reports findings as a failure with a report path by
+  default. An opt-in severity policy allows only unambiguously low-only
+  findings to pass, with a warning and the findings verdict and report path
+  still visible. Bounds (`--from`, `--to`) and a read-only plan and prompt
+  preview (`--print`) are supported; commit stays a deliberate separate step.
 
 ## Architecture
 

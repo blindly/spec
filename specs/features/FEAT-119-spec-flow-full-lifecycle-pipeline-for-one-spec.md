@@ -75,9 +75,11 @@ Addresses: REQ-045
   specs unless `--force`. It MUST NOT run `spec commit`; finishing prints
   the suggested commit command instead.
 - Requirement (h): The review stage MUST be skipped with a note when the
-  working tree has no diff to review, and a `findings` verdict MUST fail
-  the flow with the report path printed — it is a signal, not a blocker
-  the pipeline swallows.
+  working tree has no diff to review. A `findings` verdict MUST fail the
+  flow by default and print the report path. With `--review-findings=severity`
+  (FEAT-122), only unambiguously low-only findings may pass, with a warning,
+  the findings verdict, and the retained report path. Unclassifiable reports
+  and review execution failures MUST still stop the flow.
 
 ## Design
 
@@ -109,7 +111,8 @@ Addresses: REQ-045
   for a retry without needing a flow journal or changing standalone apply.
 - Review reuses the review command's implementation with an explicit spec
   ID and the working-tree diff. An empty diff is a successful skip;
-  `findings` leave a report to consult before retrying review.
+  `findings` leave a report to consult whether they block or are low-only
+  under the opt-in severity policy.
 - Preview renders the top-level stage prompts from the current spec and
   diff, without running hooks or agents. Later prompts may differ once
   earlier stages change the working tree.
@@ -135,6 +138,7 @@ Addresses: REQ-045
   nothing on disk.
 - [x] Flow refuses an idea and an archived/done/deferred spec with the
   documented messages; `--force` bypasses only the deferred refusal.
-- [x] A `findings` review verdict exits non-zero and prints the report
-  path; a clean tree prints `review: skipped (nothing to review)` and
-  succeeds.
+- [x] A `findings` verdict exits non-zero by default and prints the report
+  path. With the severity policy, a low-only review succeeds but still prints
+  a warning, the findings verdict, and the report path. A clean tree prints
+  `review: skipped (nothing to review)` and succeeds.
