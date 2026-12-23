@@ -32,6 +32,9 @@ rather than literal YAML keys (FEAT-072, FEAT-073).
   `timeout`, `model`, and `effort` under `agents.base`, `agents.design`,
   and `agents.implementation`. Sources identify the winning input spelling.
   Custom command contents and grant values are withheld (FEAT-068).
+  Reports use the same effective values for flow and block list inputs.
+  Invalid list syntax is diagnosed instead of printing an effective value
+  (FEAT-123).
 
 ## Acceptance Criteria
 

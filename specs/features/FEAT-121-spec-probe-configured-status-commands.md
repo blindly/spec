@@ -35,7 +35,9 @@ This feature does not claim an existing project REQ. It adds an explicit, inform
 
 ## Design
 
-- Add `probes:` as an ordered list of command strings, using the same configuration scopes and list precedence as `audit:`.
+- Add `probes:` as an ordered list of command strings, in flow or block form (FEAT-123). A repo value replaces the global value,
+  including when the repo sets `[]`. Invalid syntax in the effective list
+  fails `spec probe` and `spec config` but is not a verification gate.
 - Run probes only when the user invokes `spec probe`. Execute them sequentially from the repository root, with the inherited environment and the same argument parsing as `audit:`. Do not invoke a shell implicitly; a probe that needs shell syntax must explicitly invoke one.
 - Parse and validate the entire list before starting any probe. Report malformed command strings as configuration errors and exit nonzero without running any probes.
 - Print a heading identifying each command before it starts. Stream its standard output to standard output and its standard error to standard error; do not buffer output until the command completes or label successful output with a verdict.

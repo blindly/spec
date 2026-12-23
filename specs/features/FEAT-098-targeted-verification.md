@@ -41,9 +41,9 @@ verify:
 ```
 
 - `command` uses the existing verify command parsing and execution semantics; it is not a shell expression unless existing behavior already treats it as one.
-- `paths` is a nonempty list of repository-relative, slash-separated glob patterns. `*` matches within a path component, `**` matches zero or more components, and `?` matches one non-separator character. Patterns must not be absolute or escape the repository.
+- `paths` is a nonempty flow or indented block list of repository-relative, slash-separated glob patterns. `*` matches within a path component, `**` matches zero or more components, and `?` matches one non-separator character. Patterns must not be absolute or escape the repository.
 - Plain strings are **unmapped** and always run in targeted mode. This preserves existing configurations and makes targeting opt-in per check.
-- Reject malformed objects, empty commands or paths, unknown object fields, and invalid patterns with an actionable configuration error rather than silently dropping a check.
+- Reject malformed objects, empty commands or paths, unknown object fields, and invalid patterns with a file-, line-, and key-specific diagnostic that does not echo the values (FEAT-123). Do not silently drop a check.
 - Preserve existing global/repository configuration precedence and command order. Full verification runs every configured entry, regardless of mapping.
 
 ### Selection

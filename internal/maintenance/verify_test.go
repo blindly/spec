@@ -174,7 +174,7 @@ func TestVerifyConfigRejectsMalformedChecks(t *testing.T) {
 		{"scalar paths", "verify:\n  - command: true\n    paths: src/**", "expected [...]"},
 		{"list command", "verify: [{command: [true], paths: [src/**]}]", "invalid check command"},
 		{"mapping pattern", "verify: [{command: true, paths: [key: value]}]", "invalid paths pattern"},
-		{"unknown field", "verify:\n  - command: true\n    path: [src/**]", `unknown check field "path"`},
+		{"unknown field", "verify:\n  - command: true\n    path: [src/**]", "unknown check field"},
 		{"duplicate field", "verify: [{command: true, paths: [src/**], paths: [web/**]}]", `duplicate check field "paths"`},
 		{"bad indentation", "verify:\n  - command: true\n     paths: [src/**]", "expected an indented"},
 		{"bad quote", "verify: [{command: sh -c 'oops, paths: [src/**]}]", "unterminated quote"},

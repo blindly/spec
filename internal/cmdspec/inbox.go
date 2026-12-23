@@ -274,6 +274,9 @@ func CmdInbox(in io.Reader, out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if asJSON {
 		return repo.WriteJSON(out, buildInboxJSON(st, cfg, all))
 	}
@@ -335,6 +338,9 @@ func cmdInboxRefine(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	valid := cmdskill.StringSet(cfg.IdeaStatuses)
 	var eligible []spec.Spec
 	var skipped []string
@@ -405,6 +411,9 @@ func cmdInboxCleanup(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	valid := cmdskill.StringSet(cfg.IdeaStatuses)
 	cleaned, skipped := 0, 0
 	for _, s := range st.Specs() {
@@ -542,11 +551,11 @@ func demoteSpec(st spec.Store, id string) (spec.Spec, error) {
 		return spec.Spec{}, fmt.Errorf("%s is implemented — it documents code that exists; "+
 			"if it was marked implemented in error, fix the status (spec edit %s)", id, id)
 	default:
-		done := false
-		for _, d := range config.LoadConfig(st.Root).DoneStatuses {
-			done = done || s.Status() == d
+		cfg := config.LoadConfig(st.Root)
+		if err := cfg.ListError(); err != nil {
+			return spec.Spec{}, err
 		}
-		if done {
+		if cfg.IsDone(s.Status()) {
 			return spec.Spec{}, fmt.Errorf("%s is %s — archive it instead: spec archive %s", id, s.Status(), id)
 		}
 	}

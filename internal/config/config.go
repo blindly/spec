@@ -18,13 +18,15 @@ import (
 const configDir = ".spec"
 
 type configParseResult struct {
-	readErr   error
-	raw       map[string]string
-	aliases   map[string]string
-	lines     map[string]int
-	issues    []ConfigIssue
-	verify    []VerifyCheck
-	verifyErr *ConfigIssue
+	readErr    error
+	raw        map[string]string
+	aliases    map[string]string
+	lines      map[string]int
+	issues     []ConfigIssue
+	listIssues []ConfigIssue
+	probesErr  *ConfigIssue
+	verify     []VerifyCheck
+	verifyErr  *ConfigIssue
 }
 
 // Config is loaded from global and repository config.yml files.
@@ -66,6 +68,7 @@ type Config struct {
 
 	AgentFiles   [2]AgentConfigFile // repository first, then global
 	ConfigIssues []ConfigIssue
+	listIssues   []ConfigIssue
 	VerifyErr    *ConfigIssue
 	ProbesErr    error // checked only by spec probe; never a gate
 }
@@ -237,7 +240,11 @@ func parseConfigDocument(path string) configParseResult {
 				seenLeaves = map[string]int{}
 				continue
 			}
-			if k == "verify" {
+			if scalarListKeys[k] {
+				var end int
+				v, end = res.readList(path, k, lines, idx, indent)
+				idx = end - 1
+			} else if k == "verify" {
 				var end int
 				res.verify, end, res.verifyErr = ReadVerifyConfig(path, lines, idx)
 				idx = end - 1
@@ -305,16 +312,34 @@ func parseConfigDocument(path string) configParseResult {
 			continue
 		}
 		seenLeaves[leafKey] = lineNo
+		canonical := "agents." + group + "." + k
+		if k == "env" {
+			var end int
+			v, end = res.readList(path, canonical, lines, idx, indent)
+			idx = end - 1
+		}
 		if v == "" {
 			v = "null" // YAML treats an empty scalar as null
 		}
-		canonical := "agents." + group + "." + k
 		res.raw[canonical] = v
 		res.lines[canonical] = lineNo
 	}
 
 	normalizeStructuredAgentSettings(path, &res)
 	return res
+}
+
+func (res *configParseResult) readList(path, key string, lines []string, start, indent int) (string, int) {
+	value, end, issue := readScalarList(path, key, lines, start, indent)
+	if key == "probes" {
+		// Probes are opt-in, not a gate for other commands. A repo value
+		// (including []) replaces the global value and its diagnostic.
+		res.probesErr = issue
+	} else if issue != nil {
+		res.listIssues = append(res.listIssues, *issue)
+		res.issues = append(res.issues, *issue)
+	}
+	return value, end
 }
 
 // AgentAlias maps a structured agents.* key to its legacy flat spelling.
@@ -539,54 +564,6 @@ func unquote(v string) string {
 	return v
 }
 
-// parseList parses a "[a, b, c]" config list value; nil when not a list.
-// Items may be single- or double-quoted (agents and YAML users write
-// ["cmd -flag", …]): commas inside quotes don't split, and one pair of
-// matching surrounding quotes is stripped.
-func parseList(v string) []string { return parseListEntries(v, false) }
-
-func inlineList(v string) bool {
-	return strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]")
-}
-
-// keepEmpty preserves blank entries for callers that must reject malformed
-// commands rather than silently skipping them. An empty list or trailing
-// comma does not count as an entry.
-func parseListEntries(v string, keepEmpty bool) []string {
-	if !inlineList(v) {
-		return nil
-	}
-	var list []string
-	var cur strings.Builder
-	var quote rune
-	flush := func() {
-		if item := unquote(strings.TrimSpace(cur.String())); item != "" || keepEmpty {
-			list = append(list, item)
-		}
-		cur.Reset()
-	}
-	for _, r := range v[1 : len(v)-1] {
-		switch {
-		case quote != 0:
-			cur.WriteRune(r)
-			if r == quote {
-				quote = 0
-			}
-		case r == '\'' || r == '"':
-			quote = r
-			cur.WriteRune(r)
-		case r == ',':
-			flush()
-		default:
-			cur.WriteRune(r)
-		}
-	}
-	if strings.TrimSpace(cur.String()) != "" {
-		flush()
-	}
-	return list
-}
-
 // loadConfig merges the global config (~/.config/spec/config.yml) with the
 // repo's .spec/config.yml; repo keys win — except skills:, which unions
 // (a repo's entries extend the global baseline rather than replacing it).
@@ -595,6 +572,8 @@ func LoadConfig(root string) Config {
 	globalPath := GlobalConfigPath()
 	globalParsed := parseConfigDocument(globalPath)
 	cfg.ProbesErr = globalParsed.readErr
+	probesErr := globalParsed.probesErr
+	cfg.listIssues = append(cfg.listIssues, globalParsed.listIssues...)
 	cfg.AgentFiles[1] = AgentConfigFile{globalPath, globalParsed.raw, globalParsed.aliases, globalParsed.lines}
 	cfg.ConfigIssues = append(cfg.ConfigIssues, globalParsed.issues...)
 	cfg.Verify, cfg.VerifyErr = globalParsed.verify, globalParsed.verifyErr
@@ -606,9 +585,16 @@ func LoadConfig(root string) Config {
 		}
 		cfg.AgentFiles[0] = AgentConfigFile{repoPath, repoParsed.raw, repoParsed.aliases, repoParsed.lines}
 		cfg.ConfigIssues = append(cfg.ConfigIssues, repoParsed.issues...)
+		cfg.listIssues = append(cfg.listIssues, repoParsed.listIssues...)
+		if _, ok := repoParsed.raw["probes"]; ok {
+			probesErr = repoParsed.probesErr
+		}
 		if _, ok := repoParsed.raw["verify"]; ok {
 			cfg.Verify, cfg.VerifyErr = repoParsed.verify, repoParsed.verifyErr
 		}
+	}
+	if probesErr != nil && cfg.ProbesErr == nil {
+		cfg.ProbesErr = probesErr
 	}
 	if cfg.VerifyErr != nil {
 		cfg.ConfigIssues = append(cfg.ConfigIssues, *cfg.VerifyErr)
@@ -654,6 +640,15 @@ func LoadConfig(root string) Config {
 	cfg.LintIgnore = UnionStrings(parseList(globalRaw["lint_ignore"]), parseList(repoRaw["lint_ignore"]))
 	cfg.RepoAliases = UnionStrings(parseList(globalRaw["repo_aliases"]), parseList(repoRaw["repo_aliases"]))
 	return cfg
+}
+
+// ListError reports malformed scalar lists, excluding probes which have their
+// own non-gating, effective-value diagnostic (like VerifyErr for verify).
+func (c Config) ListError() error {
+	if len(c.listIssues) != 0 {
+		return c.listIssues[0]
+	}
+	return nil
 }
 
 func (c Config) ConfigError() error {
@@ -779,7 +774,7 @@ var ConfigKeys = []ConfigKey{
 	{"probes", "global+repo", false, "informational status commands streamed only by spec probe; no audit verdicts",
 		func(c *Config, v string) {
 			if inlineList(v) {
-				c.Probes = parseListEntries(v, true)
+				c.Probes = parseList(v)
 				return
 			}
 			if c.ProbesErr == nil {
@@ -787,7 +782,7 @@ var ConfigKeys = []ConfigKey{
 				if _, ok := file.Raw["probes"]; !ok {
 					file = c.AgentFiles[1]
 				}
-				c.ProbesErr = ConfigParseIssue(file.Path, file.Lines["probes"], "expected probes: [cmd, ...] (an inline list of commands)")
+				c.ProbesErr = ConfigParseIssue(file.Path, file.Lines["probes"], "probes: expected an inline list of commands ([...]), or indented '-' items")
 			}
 		}},
 	{"skill_targets", "global+repo", false, "extra repo dirs skills install into — the agent's dir and skill_agents dirs are always targets",
@@ -856,6 +851,15 @@ func (c Config) String() string {
 }
 
 func (c Config) Report() (string, error) {
+	if err := c.ListError(); err != nil {
+		return "", err
+	}
+	if c.VerifyErr != nil {
+		return "", c.VerifyErr
+	}
+	if c.ProbesErr != nil {
+		return "", c.ProbesErr
+	}
 	var agents strings.Builder
 	var firstErr error
 	for _, class := range []AgentClass{BaseAgent, DesignAgent, ImplementationAgent} {
@@ -1123,11 +1127,17 @@ func SetConfigKeyIn(path, key, value string) error {
 	data, _ := os.ReadFile(path)
 	var lines []string
 	replaced := false
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+	original := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	for i := 0; i < len(original); i++ {
+		line := original[i]
 		k, _, found := strings.Cut(line, ":")
+		indent, _ := configIndent(line)
 		if found && strings.TrimSpace(k) == key && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			if value != "" {
-				lines = append(lines, key+": "+value)
+				lines = append(lines, line[:indent]+key+": "+value)
+			}
+			if scalarListKeys[key] || key == "verify" {
+				original = dropListBlock(original, i, indent)
 			}
 			replaced = true
 			continue

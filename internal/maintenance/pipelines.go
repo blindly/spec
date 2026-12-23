@@ -25,6 +25,9 @@ func CmdPrecheck(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if len(cfg.PreCommit) == 0 {
 		fmt.Fprintln(out, "No pre-commit checks configured (set `pre_commit: [cmd, ...]` in config).")
 		return nil
@@ -40,6 +43,9 @@ func CmdBuild(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if len(cfg.Build) == 0 {
 		fmt.Fprintln(out, "No build commands configured (set `build: [cmd, ...]` in config).")
 		return nil
@@ -54,6 +60,9 @@ func CmdClean(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if len(cfg.Clean) == 0 {
 		fmt.Fprintln(out, "No cleanup commands configured (set `clean: [cmd, ...]` in config).")
 		return nil
@@ -69,6 +78,9 @@ func CmdDeploy(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if len(cfg.Deploy) == 0 {
 		fmt.Fprintln(out, "No deploy commands configured (set `deploy: [cmd, ...]` in config).")
 		return nil
@@ -85,6 +97,9 @@ func CmdAudit(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if len(cfg.Audit) == 0 {
 		fmt.Fprintln(out, "No audit commands configured (set `audit: [cmd, ...]` in config).")
 		return nil

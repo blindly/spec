@@ -196,6 +196,9 @@ func buildDiffReport(st spec.Store, sel diffSelection, changes selectedGitDiff) 
 		r.Files = append(r.Files, f)
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return diffReport{}, err
+	}
 	updatedGoverning := map[string]bool{}
 	for _, u := range r.SpecUpdates {
 		if !u.old && validGoverningDiffSpecUpdate(u, cfg) {

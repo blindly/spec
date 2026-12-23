@@ -44,8 +44,10 @@ named-command-list pattern already exists (`build`, `verify`, `clean`,
 Addresses: REQ-043
 
 - Requirement (a): `audit:` is a config list key (`global+repo` scope)
-  holding command strings; `spec audit` runs every entry from the repo
-  root with `agent_timeout` per command and streams output. All commands
+  holding command strings in flow or block form (FEAT-123). Invalid
+  list syntax fails before any audit command runs. `spec audit` runs each
+  valid entry from the repo root with `agent_timeout` per command and
+  streams output. All commands
   run even after one reports a finding or fails — audit is not a
   dependent pipeline.
 - Requirement (b): Each command is reported `PASS` (exit 0), `WARN`

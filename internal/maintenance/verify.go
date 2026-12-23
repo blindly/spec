@@ -19,6 +19,9 @@ func CmdVerify(args []string, out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if cfg.VerifyErr != nil {
 		return cfg.VerifyErr
 	}

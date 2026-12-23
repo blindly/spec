@@ -21,6 +21,9 @@ func CmdDraftFeature(out, errOut io.Writer, title string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	ag, aerr := agent.ResolveFor(cfg, config.DesignAgent)
 	if aerr != nil {
 		fmt.Fprintln(errOut, "warning:", aerr, "— falling back to heuristic draft")

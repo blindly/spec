@@ -9,6 +9,7 @@ promoted_from: IDEA-028
 status: implemented
 title: Compact spec diff --short status
 type: feature
+verified: 5e92335627e517fe51684ff4dd0eac41589142e3
 ---
 
 # Compact spec diff --short status

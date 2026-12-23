@@ -540,6 +540,9 @@ func cmdPresetSave(out io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	var vals []config.ConfigValue
 	for _, k := range keys {
 		k = strings.TrimSpace(k)
@@ -551,7 +554,7 @@ func cmdPresetSave(out io.Writer, args []string) error {
 		}
 		value := configuredValue(cfg, k)
 		if k == "skills" && len(cfg.Skills) > 0 {
-			value = "[" + strings.Join(cfg.Skills, ", ") + "]"
+			value = config.FormatScalarList(cfg.Skills)
 		}
 		if value == "" {
 			continue

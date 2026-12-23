@@ -5,6 +5,7 @@ id: FEAT-119
 status: implemented
 title: "spec flow: full lifecycle pipeline for one spec"
 type: feature
+verified: 5e92335627e517fe51684ff4dd0eac41589142e3
 ---
 
 # spec flow: full lifecycle pipeline for one spec

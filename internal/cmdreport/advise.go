@@ -122,6 +122,9 @@ func CmdAdvise(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	report := buildAdviceReport(st, cfg)
 
 	if opts.json {

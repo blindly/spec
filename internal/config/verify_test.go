@@ -114,3 +114,34 @@ func TestSelectVerifyChecks(t *testing.T) {
 		t.Fatalf("selected = %v mapped = %v, want %v true", selected, mapped, want)
 	}
 }
+
+func TestVerifyListFormsAndEmptyOverrides(t *testing.T) {
+	root, write := listConfigFiles(t)
+	flow := `verify: ['echo task: done # literal', {command: go test, paths: ['src/**', 'web/*.go']}] # flow`
+	block := `verify:
+  - 'echo task: done # literal' # scalar command
+
+  # mapped check
+  - command: go test
+    paths:
+      - 'src/**'
+      - 'web/*.go' # path`
+	want := []VerifyCheck{{Command: "echo task: done # literal"}, {Command: "go test", Paths: []string{"src/**", "web/*.go"}}}
+	for _, value := range []string{flow, block} {
+		for _, files := range [][2]string{{"", value}, {value, "verify: [echo global]"}} {
+			write(files[0], files[1])
+			cfg := LoadConfig(root)
+			if cfg.VerifyErr != nil || !reflect.DeepEqual(cfg.Verify, want) {
+				t.Fatalf("got %#v, %v, want %#v", cfg.Verify, cfg.VerifyErr, want)
+			}
+		}
+	}
+	for _, value := range []string{"verify: []", "verify: # bare", "verify: null", "verify: ~"} {
+		write(value+"\n", block)
+		cfg := LoadConfig(root)
+		wantErr := value == "verify: null" || value == "verify: ~"
+		if len(cfg.Verify) != 0 || (cfg.VerifyErr != nil) != wantErr {
+			t.Errorf("%s: %#v, %v", value, cfg.Verify, cfg.VerifyErr)
+		}
+	}
+}

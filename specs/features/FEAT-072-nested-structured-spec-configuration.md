@@ -133,17 +133,17 @@ top-level base agent.
 Spec remains stdlib-only. Implement a small indentation-aware parser for
 this fixed `agents:` block rather than adding a general YAML dependency
 or accepting arbitrary YAML. The subset supports nested mappings two
-levels below `agents:`, plain or quoted scalar values, inline flow lists
-such as `[OPENAI_API_KEY]`, `null`/`~`/empty leaf values for reset
-semantics, and inline comments using the existing config convention.
+levels below `agents:`, plain or quoted scalar values, and `env` lists in
+flow (`[OPENAI_API_KEY]`) or indented block form (FEAT-123). It supports
+`null`/`~`/empty leaf values for reset semantics and inline comments.
 Unsupported nested structures, tabs in the structured block, duplicate
 groups or fields, inconsistent indentation, unknown groups, and unknown
 fields produce file/line configuration errors.
 
-Outside the `agents:` block, existing flat parsing is unchanged. The
-parser flattens structured leaves internally to canonical dotted paths
-such as `agents.implementation.model`. This keeps per-field merging and
-source reporting conceptually identical to the existing flat key model.
+Flat agent environment keys support the same list syntax. The parser
+flattens structured leaves to canonical dotted paths such as
+`agents.implementation.model`. This keeps per-field merging and source
+reporting conceptually identical to the flat key model.
 
 ### Merge and inheritance
 
@@ -280,7 +280,7 @@ longer described as only Freehand-owned or custom-command configuration.
 
 ## Deferred / known edges
 
-- Full YAML parsing, block sequences, anchors, multiline scalars, and
+- Full YAML parsing, arbitrary block sequences, anchors, multiline scalars, and
   arbitrary nested non-agent configuration are out of scope.
 - General structured machine writes, migration commands, and
   comment-preserving YAML round trips remain deferred. FEAT-075 adds

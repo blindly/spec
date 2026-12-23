@@ -238,6 +238,9 @@ func cmdInboxTriage(in io.Reader, out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	ideas, err := triageIdeaSet(st, ids, cfg)
 	if err != nil {
 		return err

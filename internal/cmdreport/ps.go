@@ -22,7 +22,11 @@ func CmdPsArgs(out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	return cli.Ps(st, config.LoadConfig(st.Root), out, errOut, args)
+	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
+	return cli.Ps(st, cfg, out, errOut, args)
 }
 
 // lastJournalByTarget returns the newest journal entry per target id.

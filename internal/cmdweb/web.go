@@ -705,6 +705,9 @@ func CmdWeb(out, errOut io.Writer, host string, port int) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if port == 0 {
 		port = cfg.WebPort
 	}

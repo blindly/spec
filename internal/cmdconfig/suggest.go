@@ -492,7 +492,7 @@ func configuredValue(cfg config.Config, key string) string {
 		if len(xs) == 0 {
 			return ""
 		}
-		return "[" + strings.Join(xs, ", ") + "]"
+		return config.FormatScalarList(xs)
 	}
 	switch key {
 	case "build":
@@ -955,6 +955,9 @@ func CmdConfigSuggest(out, errOut io.Writer, args []string) error {
 	}
 	root := st.Root
 	cfg := config.LoadConfig(root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 
 	var sugs []suggestion
 	scanned := false

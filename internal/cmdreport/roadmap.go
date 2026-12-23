@@ -238,6 +238,9 @@ func CmdRoadmapMode(out, errOut io.Writer, file string, inventory bool) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if inventory {
 		return writeRoadmapOutput(out, file, writeInventoryRoadmap(st, cfg))
 	}
@@ -256,6 +259,9 @@ func CmdRoadmapJSON(out io.Writer, file string, inventory bool) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if inventory {
 		return repo.WriteJSON(out, buildInventoryRoadmapJSON(st, cfg))
 	}

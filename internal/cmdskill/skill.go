@@ -667,6 +667,9 @@ func CheckSkillInstallsScoped(st spec.Store, out io.Writer, scope repo.CheckScop
 // git-hook set — used by side-effect syncs that must not write into
 // .git/hooks. Returns the number of non-current paths.
 func SyncSkills(st spec.Store, cfg config.Config, targets []string, force, quiet, hooks bool, out io.Writer) (int, error) {
+	if err := cfg.ListError(); err != nil {
+		return 0, err
+	}
 	// generated skill dirs are install output — ensure .gitignore covers
 	// them (and secrets facts) on every repo sync, not only at spec init;
 	// repo-free library commands skip this (no .gitignore context).
@@ -911,7 +914,11 @@ func CmdSkill(out, errOut io.Writer, args []string) error {
 		// library-level commands never touch repo state — run them
 		// outside a spec-managed repo
 		if sub == "" || sub == "library" {
-			return cmdSkillLibraryList(spec.Store{Root: ""}, config.LoadConfig(""), out)
+			cfg := config.LoadConfig("")
+			if err := cfg.ListError(); err != nil {
+				return err
+			}
+			return cmdSkillLibraryList(spec.Store{}, cfg, out)
 		}
 		repoFree := library && (sub == "import" || sub == "new") ||
 			(sub == "edit" || sub == "refine") && !local ||
@@ -922,6 +929,9 @@ func CmdSkill(out, errOut io.Writer, args []string) error {
 		st = spec.Store{Root: "."}
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	targets := SkillTargets(cfg)
 
 	switch sub {

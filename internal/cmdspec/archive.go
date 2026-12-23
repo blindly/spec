@@ -48,6 +48,9 @@ func CmdArchive(out io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	// check every id before moving anything
 	var targets []spec.Spec
 	for _, id := range ids {

@@ -94,6 +94,9 @@ func CmdApply(in io.Reader, out, errOut io.Writer, ids []string, opts ApplyOpts)
 
 	var ag *agent.Agent
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if !opts.Print {
 		var aerr error
 		ag, aerr = agent.ResolveFor(cfg, config.ImplementationAgent)

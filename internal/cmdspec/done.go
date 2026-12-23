@@ -46,6 +46,9 @@ func CmdDone(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if verify {
 		if err := maintenance.RunVerify(st.Root, cfg, out, errOut); err != nil {
 			return fmt.Errorf("verify failed; no tasks marked done: %w", err)

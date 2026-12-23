@@ -92,6 +92,13 @@ func ApplyConfigValues(path string, vals []ConfigValue, overwrite bool, header s
 
 	for _, val := range vals {
 		idx, existing := findConfigLine(lines, val.Key)
+		if idx >= 0 && scalarListKeys[val.Key] {
+			var issue *ConfigIssue
+			existing, _, issue = readScalarList(path, val.Key, lines, idx, 0)
+			if issue != nil {
+				return nil, nil, issue
+			}
+		}
 		value := val.Value
 		set := idx >= 0
 		if set && UnionConfigKey(val.Key) {
@@ -101,7 +108,7 @@ func ApplyConfigValues(path string, vals []ConfigValue, overwrite bool, header s
 					skipped = append(skipped, val.Key)
 					continue
 				}
-				value = "[" + strings.Join(merged, ", ") + "]"
+				value = FormatScalarList(merged)
 				set = false // union additions write even without --force
 			}
 		}
@@ -112,15 +119,8 @@ func ApplyConfigValues(path string, vals []ConfigValue, overwrite bool, header s
 		newLine := val.Key + ": " + value
 		if idx >= 0 {
 			lines[idx] = newLine
-			// Drop an old indented block (notably a multiline verify:) so
-			// the replacement does not leave stale continuation lines.
-			for idx+1 < len(lines) {
-				trimmed := strings.TrimSpace(lines[idx+1])
-				indent, _ := configIndent(lines[idx+1])
-				if trimmed == "" || indent == 0 {
-					break
-				}
-				lines = append(lines[:idx+1], lines[idx+2:]...)
+			if scalarListKeys[val.Key] || val.Key == "verify" {
+				lines = dropListBlock(lines, idx, 0)
 			}
 		} else {
 			if header != "" && !wroteHeader {

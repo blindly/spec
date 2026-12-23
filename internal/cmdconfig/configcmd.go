@@ -127,8 +127,11 @@ func CmdConfig(out, errOut io.Writer, args []string) error {
 	}
 	st, _ := repo.MustStore()
 	cfg := config.LoadConfig(st.Root)
-	fmt.Fprintf(out, "global config: %s\n", config.GlobalConfigPath())
 	report, err := cfg.Report()
+	if err != nil && report == "" {
+		return err
+	}
+	fmt.Fprintf(out, "global config: %s\n", config.GlobalConfigPath())
 	fmt.Fprintln(out, report)
 	return err
 }

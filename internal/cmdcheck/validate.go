@@ -17,6 +17,9 @@ func CmdValidate(out, errOut io.Writer) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	specs := st.Specs()
 	errs := 0
 	fail := func(format string, args ...any) {

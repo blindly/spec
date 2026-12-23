@@ -200,6 +200,9 @@ func CmdFlow(in io.Reader, out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	s, err := flowTarget(st, cfg, id, opts.force)
 	if err != nil {
 		return err
@@ -267,6 +270,9 @@ func CmdFlow(in io.Reader, out, errOut io.Writer, args []string) error {
 
 func runFlowStage(st spec.Store, id string, stage FlowStage, opts FlowOpts, in io.Reader, out, errOut io.Writer) error {
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	s, err := flowTarget(st, cfg, id, opts.force)
 	if err != nil {
 		return err

@@ -125,7 +125,7 @@ the scope.
   `release`, `agent` are opt-in);
 - reads the current raw config, so keys already present are reported and left
   alone unless `--force`; `skills` (a union key) is merged with any existing
-  repo list;
+  repo list, whether it uses flow or block syntax (FEAT-123);
 - writes all resulting `key: value` lines in one atomic pass
   (`internal/config.ApplyConfigValues`), preserving unrelated lines and
   comments.

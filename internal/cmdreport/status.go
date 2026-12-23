@@ -159,6 +159,9 @@ func StatusReport(out, errOut io.Writer, asJSON bool) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	if asJSON {
 		return repo.WriteJSON(out, buildStatusJSON(st, cfg))
 	}

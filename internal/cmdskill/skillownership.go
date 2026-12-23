@@ -586,8 +586,12 @@ func CmdSkillGlobal(out, errOut io.Writer, sub, name string, _, quiet bool) erro
 	default:
 		return fmt.Errorf("usage: spec skill [check|sync|use|unuse <name>] --global")
 	}
+	cfg := config.LoadConfig("")
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	configPath := config.GlobalConfigPath()
-	skills := config.ConfigFileSkills(configPath)
+	skills := cfg.Skills
 	if sub == "use" || sub == "unuse" {
 		if !repo.PersonaNamePattern.MatchString(name) {
 			return fmt.Errorf("usage: spec skill %s <name> --global", sub)

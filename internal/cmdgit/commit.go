@@ -41,6 +41,9 @@ func CmdCommit(out, errOut io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	// FEAT-041: pre_commit checks gate the commit — run before stamping or
 	// staging so a failure leaves the tree untouched.
 	if !*noCheck && len(cfg.PreCommit) > 0 {

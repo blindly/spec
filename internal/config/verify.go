@@ -41,33 +41,37 @@ type verifyConfigLine struct {
 	indent int
 }
 
-// Read the verify value and its continuation lines without changing the
-// flat config parser used by the other command lists.
+// ReadVerifyConfig reads the verify value and its continuation lines.
 func ReadVerifyConfig(path string, lines []string, start int) ([]VerifyCheck, int, *ConfigIssue) {
 	_, value, _ := strings.Cut(lines[start], ":")
 	value = stripVerifyComment(value)
 	var block []verifyConfigLine
 	var indentErr *ConfigIssue
-	end := start + 1
-	for ; end < len(lines); end++ {
-		text := stripVerifyComment(lines[end])
+	keyIndent, keyTab := configIndent(lines[start])
+	end := listBlockEnd(lines, start, keyIndent)
+	if keyTab {
+		issue := configParseIssue(path, start+1, "verify: use spaces for indentation, not tabs")
+		return nil, end, &issue
+	}
+	for i := start + 1; i < end; i++ {
+		text := stripVerifyComment(lines[i])
 		if text == "" {
 			continue
 		}
-		indent, tab := configIndent(lines[end])
-		if indent == 0 && !tab && !verifyListItem(text) {
-			break
-		}
-		if tab && indentErr == nil {
-			issue := configParseIssue(path, end+1, "verify: use spaces for indentation, not tabs")
+		indent, tab := configIndent(lines[i])
+		if (tab || strings.HasPrefix(text, "-\t")) && indentErr == nil {
+			issue := configParseIssue(path, i+1, "verify: use spaces for indentation, not tabs")
 			indentErr = &issue
 		}
-		block = append(block, verifyConfigLine{text, end + 1, indent})
+		block = append(block, verifyConfigLine{text, i + 1, indent})
 	}
 	if indentErr != nil {
 		return nil, end, indentErr
 	}
 	issue := func(line int, err error) ([]VerifyCheck, int, *ConfigIssue) {
+		if detail, ok := err.(verifyLineError); ok {
+			line, err = detail.line, detail.err
+		}
 		issue := configParseIssue(path, line, "verify: %v", err)
 		return nil, end, &issue
 	}
@@ -91,8 +95,8 @@ func ReadVerifyConfig(path string, lines []string, start int) ([]VerifyCheck, in
 	}
 	for i := 0; i < len(block); {
 		line := block[i]
-		if line.indent != block[0].indent || !verifyListItem(line.text) {
-			return issue(line.number, fmt.Errorf("expected a list item starting with '-'"))
+		if line.indent <= keyIndent || line.indent != block[0].indent || !verifyListItem(line.text) {
+			return issue(line.number, fmt.Errorf("expected a consistently indented list item starting with '-'"))
 		}
 		j := i + 1
 		for j < len(block) && block[j].indent > line.indent {
@@ -116,20 +120,45 @@ func verifyListItem(text string) bool {
 }
 
 func verifyField(text string) (key, value string, ok bool) {
-	key, value, ok = strings.Cut(text, ":")
-	if !ok || value != "" && value[0] != ' ' && value[0] != '\t' {
-		return "", "", false
+	for i := 0; i < len(text); i++ {
+		switch text[i] {
+		case '\'', '"':
+			i = verifyQuoteEnd(text, i)
+			if i < 0 {
+				return "", "", false
+			}
+		case '\\':
+			i++
+		case ':':
+			if i+1 == len(text) || text[i+1] == ' ' || text[i+1] == '\t' {
+				return strings.TrimSpace(text[:i]), strings.TrimSpace(text[i+1:]), true
+			}
+		}
 	}
-	return strings.TrimSpace(key), strings.TrimSpace(value), true
+	return "", "", false
 }
+
+type verifyLineError struct {
+	line int
+	err  error
+}
+
+func (e verifyLineError) Error() string { return e.err.Error() }
 
 func parseVerifyEntry(item string, children []verifyConfigLine, fieldIndent int) (VerifyCheck, error) {
 	fields := map[string]string{}
-	var blockPaths []string
+	var blockPaths []verifyConfigLine
+	var commandLine, pathsLine int
+	at := func(line int, err error) error {
+		if line > 0 {
+			return verifyLineError{line, err}
+		}
+		return err
+	}
 	addField := func(key, value string) error {
 		key = unquote(strings.TrimSpace(key))
 		if key != "command" && key != "paths" {
-			return fmt.Errorf("unknown check field %q (want command or paths)", key)
+			return fmt.Errorf("unknown check field (want command or paths)")
 		}
 		if _, dup := fields[key]; dup {
 			return fmt.Errorf("duplicate check field %q", key)
@@ -149,7 +178,7 @@ func parseVerifyEntry(item string, children []verifyConfigLine, fieldIndent int)
 		for _, entry := range entries {
 			k, v, ok := strings.Cut(entry, ":")
 			if !ok {
-				return VerifyCheck{}, fmt.Errorf("expected command: or paths: in check object, got %q", entry)
+				return VerifyCheck{}, fmt.Errorf("expected command: or paths: in check object")
 			}
 			if err := addField(k, v); err != nil {
 				return VerifyCheck{}, err
@@ -166,19 +195,34 @@ func parseVerifyEntry(item string, children []verifyConfigLine, fieldIndent int)
 			}
 		} else if item != "" || len(children) == 0 {
 			if len(children) != 0 {
-				return VerifyCheck{}, fmt.Errorf("unexpected nested lines after check command %q", item)
+				return VerifyCheck{}, fmt.Errorf("unexpected nested lines after check command")
 			}
-			command, err := verifyCommand(item, false)
-			return VerifyCheck{Command: command}, err
+			if strings.TrimSpace(unquote(item)) == "" {
+				return VerifyCheck{}, fmt.Errorf("check command must not be empty")
+			}
+			if item == "null" || item == "~" {
+				return VerifyCheck{}, fmt.Errorf("invalid check command: expected a plain or quoted string")
+			}
+			form := commandFlowList
+			if fieldIndent >= 0 {
+				form = blockList
+			}
+			value, err := scalarListItem(item, form)
+			if err != nil {
+				return VerifyCheck{}, fmt.Errorf("invalid check command: %w", err)
+			}
+			return VerifyCheck{Command: value}, validateListCommand(value)
 		} else {
 			fieldIndent = children[0].indent // a dash on its own line
 		}
 		for i := 0; i < len(children); {
 			line := children[i]
-			if key == "paths" && value == "" && line.indent >= fieldIndent && verifyListItem(line.text) {
+			if key == "paths" && value == "" && line.indent > fieldIndent && verifyListItem(line.text) {
 				pathIndent := line.indent
 				for i < len(children) && children[i].indent == pathIndent && verifyListItem(children[i].text) {
-					blockPaths = append(blockPaths, strings.TrimSpace(children[i].text[1:]))
+					p := children[i]
+					p.text = strings.TrimSpace(p.text[1:])
+					blockPaths = append(blockPaths, p)
 					i++
 				}
 				continue
@@ -186,63 +230,75 @@ func parseVerifyEntry(item string, children []verifyConfigLine, fieldIndent int)
 			var ok bool
 			key, value, ok = verifyField(line.text)
 			if !ok || line.indent != fieldIndent {
-				return VerifyCheck{}, fmt.Errorf("line %d: expected an indented command: or paths: field, got %q", line.number, line.text)
+				return VerifyCheck{}, at(line.number, fmt.Errorf("expected an indented command: or paths: field or consistently indented path item"))
 			}
 			if err := addField(key, value); err != nil {
-				return VerifyCheck{}, err
+				return VerifyCheck{}, at(line.number, err)
 			}
 			key = unquote(key)
+			if key == "command" {
+				commandLine = line.number
+			} else if key == "paths" {
+				pathsLine = line.number
+			}
 			i++
 		}
 	}
-	command, err := verifyCommand(fields["command"], true)
+	command, err := verifyCommand(fields["command"])
 	if err != nil {
-		return VerifyCheck{}, err
+		return VerifyCheck{}, at(commandLine, err)
 	}
-	paths := blockPaths
 	if value := fields["paths"]; value != "" {
-		paths, err = splitVerifyFlow(value, '[', ']')
+		items, err := splitVerifyFlow(value, '[', ']')
 		if err != nil {
-			return VerifyCheck{}, fmt.Errorf("paths for %q: %w", command, err)
+			return VerifyCheck{}, at(pathsLine, fmt.Errorf("paths: %w", err))
+		}
+		for _, item := range items {
+			blockPaths = append(blockPaths, verifyConfigLine{text: item, number: pathsLine})
 		}
 	}
-	if len(paths) == 0 {
-		return VerifyCheck{}, fmt.Errorf("check %q requires a nonempty paths list", command)
+	if len(blockPaths) == 0 {
+		return VerifyCheck{}, at(pathsLine, fmt.Errorf("check requires a nonempty paths list"))
 	}
-	for i, raw := range paths {
-		pat, err := verifyScalar(raw, true)
+	paths := make([]string, 0, len(blockPaths))
+	for _, item := range blockPaths {
+		pat, err := verifyScalar(item.text)
 		if err == nil {
 			err = validateVerifyPattern(pat)
 		}
 		if err != nil {
-			return VerifyCheck{}, fmt.Errorf("invalid paths pattern %q for %q: %w", raw, command, err)
+			return VerifyCheck{}, at(item.number, fmt.Errorf("invalid paths pattern: %w", err))
 		}
-		paths[i] = pat
+		paths = append(paths, pat)
 	}
 	return VerifyCheck{Command: command, Paths: paths}, nil
 }
 
-func verifyCommand(raw string, object bool) (string, error) {
-	command, err := verifyScalar(raw, object)
+func verifyCommand(raw string) (string, error) {
+	command, err := verifyScalar(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid check command %q: %w", raw, err)
+		return "", fmt.Errorf("invalid check command: %w", err)
 	}
-	argv, err := splitArgs(command)
-	if err != nil {
-		return "", fmt.Errorf("invalid check command %q: %w", command, err)
-	}
-	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" || strings.ContainsRune(command, 0) {
-		return "", fmt.Errorf("check command must not be empty or contain NUL bytes")
-	}
-	return command, nil
+	return command, validateListCommand(command)
 }
 
-func verifyScalar(raw string, decode bool) (string, error) {
+func validateListCommand(command string) error {
+	argv, err := splitArgs(command)
+	if err != nil {
+		return fmt.Errorf("invalid check command: %w", err)
+	}
+	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" || strings.ContainsRune(command, 0) {
+		return fmt.Errorf("check command must not be empty or contain NUL bytes")
+	}
+	return nil
+}
+
+func verifyScalar(raw string) (string, error) {
 	if strings.HasPrefix(raw, "[") || strings.HasPrefix(raw, "{") || raw == "|" || raw == ">" || raw == "~" || raw == "null" {
 		return "", fmt.Errorf("expected a plain or quoted string")
 	}
-	if !decode || raw == "" {
-		return unquote(raw), nil
+	if raw == "" {
+		return raw, nil
 	}
 	if raw[0] != '"' && raw[0] != '\'' {
 		if _, _, mapping := verifyField(raw); mapping || verifyListItem(raw) {
@@ -260,7 +316,11 @@ func verifyScalar(raw string, decode bool) (string, error) {
 	if raw[0] == '\'' {
 		return strings.ReplaceAll(unquote(raw), "''", "'"), nil
 	}
-	return strconv.Unquote(raw)
+	value, err := strconv.Unquote(raw)
+	if err != nil {
+		return "", fmt.Errorf("invalid escape in double-quoted string")
+	}
+	return value, nil
 }
 
 // Scan quotes shared by config strings and unwrapped command arguments.
@@ -305,7 +365,7 @@ func stripVerifyComment(s string) string {
 // nested flow values. Brackets inside plain argv are not collection starts.
 func splitVerifyFlow(s string, open, close byte) ([]string, error) {
 	if len(s) < 2 || s[0] != open || s[len(s)-1] != close {
-		return nil, fmt.Errorf("expected %c...%c, got %q", open, close, s)
+		return nil, fmt.Errorf("expected %c...%c", open, close)
 	}
 	var items []string
 	var nested []byte
@@ -316,15 +376,16 @@ func splitVerifyFlow(s string, open, close byte) ([]string, error) {
 		case c == '\\':
 			i++
 		case c == '\'' || c == '"':
+			quote := c
 			i = verifyQuoteEnd(s, i)
-			if i < 0 {
-				return nil, fmt.Errorf("unterminated quote in %q", s)
+			if i < 0 || i >= len(s)-1 {
+				return nil, fmt.Errorf("unterminated quote in flow value (unterminated %s quote)", quoteName(quote))
 			}
 		case c == ',':
 			if len(nested) == 0 {
 				item := strings.TrimSpace(s[start:i])
 				if item == "" {
-					return nil, fmt.Errorf("empty item in %q", s)
+					return nil, fmt.Errorf("empty item in flow value")
 				}
 				items = append(items, item)
 				start = i + 1
@@ -344,7 +405,7 @@ func splitVerifyFlow(s string, open, close byte) ([]string, error) {
 		}
 	}
 	if len(nested) != 0 {
-		return nil, fmt.Errorf("unclosed nested list or object in %q", s)
+		return nil, fmt.Errorf("unclosed nested list or object in flow value")
 	}
 	if item := strings.TrimSpace(s[start : len(s)-1]); item != "" {
 		items = append(items, item)
@@ -450,7 +511,7 @@ func splitArgs(s string) ([]string, error) {
 		case c == '\'':
 			j := strings.IndexByte(s[i+1:], '\'')
 			if j < 0 {
-				return nil, fmt.Errorf("unterminated single quote in %q", s)
+				return nil, fmt.Errorf("unterminated single quote")
 			}
 			cur.WriteString(s[i+1 : i+1+j])
 			i += j + 1
@@ -464,7 +525,7 @@ func splitArgs(s string) ([]string, error) {
 				cur.WriteByte(s[i])
 			}
 			if i >= len(s) {
-				return nil, fmt.Errorf("unterminated double quote in %q", s)
+				return nil, fmt.Errorf("unterminated double quote")
 			}
 			inArg = true
 		case c == '\\':

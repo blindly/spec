@@ -325,6 +325,32 @@ Keep the sections required by `spec validate` in your template:
 
 Feature specs also need an `Addresses:` line that references defined requirement IDs.
 
+## Configuration lists
+
+List keys in `.spec/config.yml` and `~/.config/spec/config.yml` accept
+flow form (`audit: [spec drift, spec check]`) or block form:
+
+```yaml
+audit:
+  - spec drift
+  - spec check  # command runs only on explicit spec audit
+agents:
+  design:
+    env:
+      - LANG
+      - API_TOKEN=design_token
+```
+
+Indent items beneath their key with spaces and align sibling dashes. Use
+single or double quotes around a whole item to keep literal `: ` or ` #`
+text. As in flow lists, double quotes preserve backslashes for the command
+parser. Blank lines, comment-only lines, and trailing comments are allowed.
+Only `verify:` accepts structured items (`command:` with `paths:`, which
+also accepts a block list). Other lists accept strings, not nested collections
+or multiline strings. Use `[]` for an explicit empty list; a bare key or
+`null` retains that key's existing behavior. `spec config` shows the effective
+values and reports invalid list syntax with the file, line, and key.
+
 ## Agent configuration
 
 Config is layered: `~/.config/spec/config.yml` (global, per-user) is read

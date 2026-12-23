@@ -5,7 +5,7 @@ id: FEAT-111
 status: implemented
 title: Organize Go source into cohesive packages
 type: feature
-verified: 9df76e69d8e61a012be35c836c0eb55ead2c5c4e
+verified: 5e92335627e517fe51684ff4dd0eac41589142e3
 ---
 
 # Organize Go source into cohesive packages

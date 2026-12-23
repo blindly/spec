@@ -377,6 +377,9 @@ func CmdCovers(out io.Writer, args []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	var targets []spec.Spec
 	if len(ids) == 0 {
 		for _, s := range st.Specs() {

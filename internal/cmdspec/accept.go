@@ -23,6 +23,9 @@ func CmdAccept(out, errOut io.Writer, ids []string) error {
 		return err
 	}
 	cfg := config.LoadConfig(st.Root)
+	if err := cfg.ListError(); err != nil {
+		return err
+	}
 	failed := 0
 	var candidates []string
 	for _, id := range ids {

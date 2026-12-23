@@ -9,6 +9,7 @@ promoted_from: IDEA-030
 status: implemented
 title: flow review findings need severity gating or auto-filing
 type: feature
+verified: 5e92335627e517fe51684ff4dd0eac41589142e3
 ---
 
 # flow review findings need severity gating or auto-filing
@@ -78,19 +79,19 @@ triage, failures, and re-review.
 
 ## Acceptance Criteria
 
-- [ ] Without the option, a findings verdict still fails flow and prints the
+- [x] Without the option, a findings verdict still fails flow and prints the
   report path; clean reviews and clean-tree skips behave as before.
-- [ ] With `--review-findings=severity`, a report containing one or more
+- [x] With `--review-findings=severity`, a report containing one or more
   well-formed low findings and no other findings succeeds, prints a warning
   and the findings verdict, and identifies the retained report.
-- [ ] With that option, medium or high findings, mixed severities, missing
+- [x] With that option, medium or high findings, mixed severities, missing
   or invalid labels, malformed or ambiguous finding-like content, no
   classifiable findings, and missing or invalid verdicts all fail closed
   with the report path available.
-- [ ] Review execution and report-writing failures remain failures under
+- [x] Review execution and report-writing failures remain failures under
   both policies; invalid option values fail before any stage executes.
-- [ ] Standalone `spec review` retains its existing verdict and exit-status
+- [x] Standalone `spec review` retains its existing verdict and exit-status
   contract. Flow help and completion expose the new option and values.
-- [ ] Tests cover the policy, report classification, warning and failure
+- [x] Tests cover the policy, report classification, warning and failure
   output, and unchanged standalone behavior. FEAT-119 is updated to
   describe the opt-in exception and continued visibility of findings.

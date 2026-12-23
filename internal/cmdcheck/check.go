@@ -96,6 +96,9 @@ func CmdCheckScoped(out, errOut io.Writer, scope repo.CheckScope) error {
 		fmt.Fprintf(out, "FAIL  %s\n", issue.Error())
 		problems++
 	}
+	if checkCfg.ListError() != nil {
+		return fmt.Errorf("invalid configuration lists")
+	}
 	checkAgentModelCatalogs(checkCfg, scope, out)
 	if scope != repo.CheckGlobal {
 		// persona (REQ-041): a missing configured persona silently disabled
