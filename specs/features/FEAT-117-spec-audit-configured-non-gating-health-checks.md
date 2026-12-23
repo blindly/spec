@@ -26,7 +26,9 @@ audit` — report, never block.
 Naming decided: `audit` over `health` (health implies binary up/down)
 and `doctor` (implies setup diagnostics, which `spec check`/`status`
 already own). The trio reads: `check` = spec metadata valid, `verify` =
-code passes the gate, `audit` = findings you should know about.
+code passes the gate, `audit` = findings you should know about. Use
+`spec probe` (FEAT-121) for informational status commands whose output
+and exit status should not be classified as audit findings.
 
 ## Motivation
 

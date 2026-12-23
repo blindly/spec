@@ -18,6 +18,7 @@ import (
 const configDir = ".spec"
 
 type configParseResult struct {
+	readErr   error
 	raw       map[string]string
 	aliases   map[string]string
 	lines     map[string]int
@@ -46,6 +47,7 @@ type Config struct {
 	Deploy           []string // deploy pipeline run by spec deploy
 	PreCommit        []string // cheap checks run by spec commit / spec precheck
 	Audit            []string // non-gating health checks run only by spec audit
+	Probes           []string // informational status commands run only by spec probe
 	PreApplySkills   []string // skills whose pre-invoke.py hooks run before spec apply prompts
 	PreAcceptSkills  []string // skills whose pre-invoke.py hooks run before spec accept validation
 	Persona          string   // name of a ~/.config/spec/personas/<name>.md used as the role when .spec/role.md is unset
@@ -65,6 +67,7 @@ type Config struct {
 	AgentFiles   [2]AgentConfigFile // repository first, then global
 	ConfigIssues []ConfigIssue
 	VerifyErr    *ConfigIssue
+	ProbesErr    error // checked only by spec probe; never a gate
 }
 
 var (
@@ -180,6 +183,9 @@ func parseConfigDocument(path string) configParseResult {
 	res := configParseResult{raw: map[string]string{}, aliases: map[string]string{}, lines: map[string]int{}}
 	data, err := os.ReadFile(path)
 	if err != nil {
+		if path != "" && !os.IsNotExist(err) {
+			res.readErr = fmt.Errorf("read spec config: %w", err)
+		}
 		return res
 	}
 
@@ -537,15 +543,24 @@ func unquote(v string) string {
 // Items may be single- or double-quoted (agents and YAML users write
 // ["cmd -flag", …]): commas inside quotes don't split, and one pair of
 // matching surrounding quotes is stripped.
-func parseList(v string) []string {
-	if !strings.HasPrefix(v, "[") || !strings.HasSuffix(v, "]") {
+func parseList(v string) []string { return parseListEntries(v, false) }
+
+func inlineList(v string) bool {
+	return strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]")
+}
+
+// keepEmpty preserves blank entries for callers that must reject malformed
+// commands rather than silently skipping them. An empty list or trailing
+// comma does not count as an entry.
+func parseListEntries(v string, keepEmpty bool) []string {
+	if !inlineList(v) {
 		return nil
 	}
 	var list []string
 	var cur strings.Builder
 	var quote rune
 	flush := func() {
-		if item := unquote(strings.TrimSpace(cur.String())); item != "" {
+		if item := unquote(strings.TrimSpace(cur.String())); item != "" || keepEmpty {
 			list = append(list, item)
 		}
 		cur.Reset()
@@ -566,7 +581,9 @@ func parseList(v string) []string {
 			cur.WriteRune(r)
 		}
 	}
-	flush()
+	if strings.TrimSpace(cur.String()) != "" {
+		flush()
+	}
 	return list
 }
 
@@ -577,12 +594,16 @@ func LoadConfig(root string) Config {
 	cfg := DefaultConfig()
 	globalPath := GlobalConfigPath()
 	globalParsed := parseConfigDocument(globalPath)
+	cfg.ProbesErr = globalParsed.readErr
 	cfg.AgentFiles[1] = AgentConfigFile{globalPath, globalParsed.raw, globalParsed.aliases, globalParsed.lines}
 	cfg.ConfigIssues = append(cfg.ConfigIssues, globalParsed.issues...)
 	cfg.Verify, cfg.VerifyErr = globalParsed.verify, globalParsed.verifyErr
 	if root != "" {
 		repoPath := RepoConfigPath(root)
 		repoParsed := parseConfigDocument(repoPath)
+		if repoParsed.readErr != nil {
+			cfg.ProbesErr = repoParsed.readErr
+		}
 		cfg.AgentFiles[0] = AgentConfigFile{repoPath, repoParsed.raw, repoParsed.aliases, repoParsed.lines}
 		cfg.ConfigIssues = append(cfg.ConfigIssues, repoParsed.issues...)
 		if _, ok := repoParsed.raw["verify"]; ok {
@@ -755,6 +776,20 @@ var ConfigKeys = []ConfigKey{
 		listSetter(func(c *Config) *[]string { return &c.Deploy })},
 	{"audit", "global+repo", false, "non-gating health checks run only by spec audit — findings report, never gate",
 		listSetter(func(c *Config) *[]string { return &c.Audit })},
+	{"probes", "global+repo", false, "informational status commands streamed only by spec probe; no audit verdicts",
+		func(c *Config, v string) {
+			if inlineList(v) {
+				c.Probes = parseListEntries(v, true)
+				return
+			}
+			if c.ProbesErr == nil {
+				file := c.AgentFiles[0]
+				if _, ok := file.Raw["probes"]; !ok {
+					file = c.AgentFiles[1]
+				}
+				c.ProbesErr = ConfigParseIssue(file.Path, file.Lines["probes"], "expected probes: [cmd, ...] (an inline list of commands)")
+			}
+		}},
 	{"skill_targets", "global+repo", false, "extra repo dirs skills install into — the agent's dir and skill_agents dirs are always targets",
 		listSetter(func(c *Config) *[]string { return &c.SkillTargets })},
 	{"skill_agents", "global+repo", false, "agents whose skill dirs are install targets (claude, devin, codex, ...) — repo list replaces global",
@@ -834,12 +869,12 @@ func (c Config) Report() (string, error) {
 			agents.WriteString(report)
 		}
 	}
-	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nrepo_aliases: [%s]\nlint_ignore: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: %s\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\naudit: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s\nacceptance_review: %s",
+	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nrepo_aliases: [%s]\nlint_ignore: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: %s\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\naudit: [%s]\nprobes: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s\nacceptance_review: %s",
 		c.WebHost, c.WebPort, c.EditorCommand(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.RepoAliases, ", "), strings.Join(c.LintIgnore, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), FormatVerifyChecks(c.Verify), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), strings.Join(c.Audit, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview, c.AcceptanceReview), firstErr
+		strings.Join(c.IdeaStatuses, ", "), FormatVerifyChecks(c.Verify), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), strings.Join(c.Audit, ", "), strings.Join(c.Probes, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview, c.AcceptanceReview), firstErr
 }
 
 const GlobalConfigTemplate = `# Global defaults for all spec-managed repositories.
@@ -905,6 +940,11 @@ const GlobalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # exit reports a finding (WARN), never blocks a gate: vuln scans, drift,
 # outdated deps, docs staleness.
 # audit: [govulncheck ./..., spec drift]
+
+# Probes — stream status output from the repo root only on explicit spec probe;
+# no audit verdicts. Plain argv, no implicit shell; repo list replaces global.
+# Nonzero exits and agent_timeout are informational; start errors fail the run.
+# probes: [bun run scripts/status.ts, pm2 list]
 
 # Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
 # (spec-ready ships as a managed global skill)
@@ -1008,6 +1048,11 @@ const RepoConfigTemplate = `version: 1
 # exit reports a finding (WARN), never blocks a gate: vuln scans, drift,
 # outdated deps, docs staleness.
 # audit: [govulncheck ./..., spec drift]
+
+# Probes — stream status output from the repo root only on explicit spec probe;
+# no audit verdicts. Plain argv, no implicit shell; repo list replaces global.
+# Nonzero exits and agent_timeout are informational; start errors fail the run.
+# probes: [bun run scripts/status.ts, pm2 list]
 
 # Push — spec push and spec release run this instead of git push origin
 # <ref>; {branch} = current branch, {ref} = the ref being pushed.

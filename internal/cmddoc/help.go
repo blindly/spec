@@ -266,6 +266,7 @@ deterministic check.
 
 ` + "```" + `
 spec status     # inbox + spec counts, REQ coverage
+spec probe      # stream configured status commands, without audit verdicts
 spec advise     # read-only next-action advice (--no-agent deterministic, --json machine-readable)
 spec ls         # list specs: id, type, status, title, path (--all: archived too; --paths: paths only)
 spec role       # show the effective development role (edit|refine|adopt to change it)
@@ -638,6 +639,16 @@ var CommandDocs = []commandDoc{
                                        FAIL (could not run). All commands run; exits
                                        non-zero on findings. Non-gating: no spec gate
                                        ever invokes it`},
+	{"probe", `  spec probe                         Stream configured status commands on demand.
+
+  Set probes: [bun run scripts/status.ts, pm2 list] in .spec/config.yml or the
+  global config. The repo list replaces the global list; [] disables it.
+  Commands run in order from the repo root with the inherited environment and
+  agent_timeout per command (seconds). Quotes group arguments; no implicit shell.
+  Unlike spec audit, probe streams output without verdicts. Nonzero child exits
+  and timeouts are reported but do not fail spec probe. Start errors fail the
+  invocation after the remaining probes run. Invalid config, setup or output
+  errors, and interruption also cause a nonzero exit.`},
 	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…,
                                        incl. one level deep as Subprojects),
                                        package manager + health, frameworks (svelte/

@@ -174,6 +174,7 @@ verify:
 | `spec clean` | Run configured `clean: [...]` commands to remove generated local state — explicit only, no prompt |
 | `spec deploy` | Run the `deploy: [...]` pipeline — steps are dependent, stops on the first failure |
 | `spec audit` | Run configured `audit: [...]` health checks — `PASS`/`WARN` (a finding: the command ran and exited non-zero, e.g. `govulncheck`, `spec drift`)/`FAIL` (could not run). Non-gating: reports findings, never invoked by a spec gate |
+| `spec probe` | Stream configured `probes: [...]` status commands on demand, without audit verdicts. See [Status probes](#status-probes) |
 | `spec migrate [name] [--dry-run]` | Named convention migrations (`pnpm`, `yarn-berry`) — bare audits each against this repo, named applies fixes |
 | `spec describe` | Detected stack — manifests (go/js/python/…, incl. subdirs as Subprojects), package manager + health, frameworks, content files (.html/.orbit/.ipynb), tooling; surfaces `→ spec migrate` hints |
 | `spec config` | Show effective configuration and resolved agent |
@@ -237,6 +238,29 @@ may delete files: review what they do before applying or running them.
 `spec config suggest --apply --include-risky` only appends an unset `clean` key and
 rechecks any cached cleanup suggestions against current evidence. Applying
 configuration does not run cleanup; invoke `spec clean` separately.
+
+## Status probes
+
+Set `probes:` in `.spec/config.yml` or the global spec config:
+
+```yaml
+probes: [bun run scripts/status.ts, pm2 list]
+```
+
+The repo list replaces the global list; `probes: []` disables inheritance.
+Run `spec probe` to execute the list in order from the repository root with
+the inherited environment. Quotes group arguments as in `audit:`; use an
+explicit shell such as `sh -c` for pipes, globs, or redirects. Spec validates
+all commands before starting any of them. It prints a heading for each and
+streams stdout and stderr separately.
+
+Unlike `spec audit`, probes give no health verdicts. Nonzero child exits
+and timeouts (`agent_timeout` per command, in seconds) are reported without
+failing the invocation. A command that cannot start is reported and causes
+`spec probe` to exit nonzero after the remaining probes run. Configuration,
+setup, or output errors also cause a nonzero exit. Interruption stops the
+list, and an empty or missing list prints setup guidance and exits zero.
+`spec verify` and `spec check` do not run probes.
 
 ## Advisory orientation
 

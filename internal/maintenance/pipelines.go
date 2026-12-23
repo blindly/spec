@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/blindly/spec/internal/config"
@@ -112,14 +114,21 @@ func runAudit(root string, cfg config.Config, cmds []string, out, errOut io.Writ
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
+		killProcessGroup(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
+		// A descendant holding the pipes must not stall Wait past the deadline.
+		cmd.WaitDelay = time.Second
 		runErr := cmd.Run()
 		cancel()
 		var exitErr *exec.ExitError
 		switch {
 		case ctx.Err() == context.DeadlineExceeded:
 			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
+			broken++
+		case errors.Is(runErr, exec.ErrWaitDelay):
+			_ = killGroup(cmd)
+			fmt.Fprintf(out, "FAIL  %s (descendants held output; killed process group)\n", entry)
 			broken++
 		case errors.As(runErr, &exitErr):
 			fmt.Fprintf(out, "WARN  %s (exit %d)\n", entry, exitErr.ExitCode())
@@ -141,6 +150,148 @@ func runAudit(root string, cfg config.Config, cmds []string, out, errOut io.Writ
 	return nil
 }
 
+// CmdProbe streams configured status commands without interpreting their results.
+func CmdProbe(ctx context.Context, out, errOut io.Writer) error {
+	st, err := repo.MustStore()
+	if err != nil {
+		return err
+	}
+	cfg := config.LoadConfig(st.Root)
+	if cfg.ProbesErr != nil {
+		return cfg.ProbesErr
+	}
+	if err := cfg.ConfigError(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("probe interrupted: %w", err)
+	}
+	if len(cfg.Probes) == 0 {
+		_, err := fmt.Fprintln(out, "No probes configured (set `probes: [cmd, ...]` in config).")
+		return err
+	}
+
+	argvs := make([][]string, len(cfg.Probes))
+	for i, entry := range cfg.Probes {
+		argv, err := git.SplitArgs(entry)
+		if err == nil && (len(argv) == 0 || argv[0] == "") {
+			err = errors.New("expected a non-empty executable name")
+		}
+		if err == nil && strings.ContainsRune(entry, 0) {
+			err = errors.New("command contains a NUL byte")
+		}
+		if err != nil {
+			return fmt.Errorf("probes: command %d (%q): %w", i+1, entry, err)
+		}
+		argvs[i] = argv
+	}
+
+	startFailures := 0
+	for i, entry := range cfg.Probes {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("probe interrupted: %w", err)
+		}
+		if _, err := fmt.Fprintf(out, "── %s\n", entry); err != nil {
+			return fmt.Errorf("write probe heading: %w", err)
+		}
+		startErr, err := streamProbe(ctx, st.Root, cfg.AgentTimeout, entry, argvs[i], out, errOut)
+		if err != nil {
+			return err
+		}
+		if startErr != nil {
+			if _, err := fmt.Fprintf(errOut, "probe %q could not start: %v\n", entry, startErr); err != nil {
+				return fmt.Errorf("write probe start diagnostic: %w", err)
+			}
+			startFailures++
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("probe interrupted: %w", err)
+	}
+	if startFailures > 0 {
+		return fmt.Errorf("%d probe(s) could not start", startFailures)
+	}
+	return nil
+}
+
+// streamProbe separates start errors (which allow later probes to run) from
+// interruption and output errors (which stop the invocation).
+func streamProbe(parent context.Context, root string, timeout int, entry string, argv []string, out, errOut io.Writer) (startErr, err error) {
+	ctx, cancel := context.WithTimeout(parent, time.Duration(timeout)*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = root
+	killProcessGroup(cmd)
+	stdout, stderr := &probeOutput{dst: out, cancel: cancel}, &probeOutput{dst: errOut, cancel: cancel}
+	// Match os/exec's serialization when callers use the same writer for both streams.
+	if reflect.ValueOf(out).Comparable() && out == errOut {
+		stderr = stdout
+	}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	// A descendant that inherits the pipes must not stall timeout or cancellation.
+	cmd.WaitDelay = time.Second
+	startErr = cmd.Start()
+	var waitErr error
+	if startErr == nil {
+		waitErr = cmd.Wait()
+	}
+	// exec.Wait can return a process exit error in preference to a write error.
+	if err := stdout.err; err != nil {
+		return nil, fmt.Errorf("probe %q: write output: %w", entry, err)
+	}
+	if err := stderr.err; err != nil {
+		return nil, fmt.Errorf("probe %q: write stderr: %w", entry, err)
+	}
+	if err := parent.Err(); err != nil {
+		return nil, fmt.Errorf("probe %q interrupted: %w", entry, err)
+	}
+
+	var exitErr *exec.ExitError
+	var outcome string
+	switch {
+	case errors.Is(startErr, context.DeadlineExceeded) || waitErr != nil && ctx.Err() == context.DeadlineExceeded:
+		outcome = fmt.Sprintf("timed out after %ds", timeout)
+	case startErr != nil:
+		return startErr, nil
+	case errors.Is(waitErr, exec.ErrWaitDelay):
+		// The leader exited while descendants hold the output pipes, so the
+		// context never fired its cancellation — reap the group explicitly.
+		_ = killGroup(cmd)
+		outcome = "exited while descendants still ran (killed process group)"
+	case errors.As(waitErr, &exitErr):
+		outcome = exitErr.Error()
+	case waitErr != nil:
+		return nil, fmt.Errorf("probe %q: %w", entry, waitErr)
+	default:
+		return nil, nil
+	}
+	if _, err := fmt.Fprintf(errOut, "probe %q: %s\n", entry, outcome); err != nil {
+		return nil, fmt.Errorf("write probe outcome: %w", err)
+	}
+	return nil, nil
+}
+
+// probeOutput forwards output immediately and records errors independently of
+// the child process's exit status. It is read only after exec has joined its
+// copy goroutines.
+type probeOutput struct {
+	dst    io.Writer
+	cancel context.CancelFunc
+	err    error
+}
+
+func (w *probeOutput) Write(p []byte) (int, error) {
+	n, err := w.dst.Write(p)
+	if err == nil && n != len(p) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
+		w.err = err
+		w.cancel()
+	}
+	return n, err
+}
+
 // runPipeline runs commands in order, stopping at the first failure —
 // the semantics for dependent steps (deploy:). Otherwise identical to
 // runChecks: plain argv, agent_timeout per command.
@@ -157,13 +308,19 @@ func runPipeline(root string, cfg config.Config, cmds []string, out, errOut io.W
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
+		killProcessGroup(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
+		// A descendant holding the pipes must not stall Wait past the deadline.
+		cmd.WaitDelay = time.Second
 		runErr := cmd.Run()
 		cancel()
 		switch {
 		case ctx.Err() == context.DeadlineExceeded:
 			return fmt.Errorf("deploy %q timed out after %ds", step, cfg.AgentTimeout)
+		case errors.Is(runErr, exec.ErrWaitDelay):
+			_ = killGroup(cmd)
+			return fmt.Errorf("deploy %q left descendants running (killed process group)", step)
 		case runErr != nil:
 			return fmt.Errorf("deploy %q failed: %w", step, runErr)
 		}
@@ -199,13 +356,20 @@ func runCommandList(root string, cfg config.Config, cmds []string, label, succes
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.AgentTimeout)*time.Second)
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = root
+		killProcessGroup(cmd)
 		cmd.Stdout = out
 		cmd.Stderr = errOut
+		// A descendant holding the pipes must not stall Wait past the deadline.
+		cmd.WaitDelay = time.Second
 		runErr := cmd.Run()
 		cancel()
 		switch {
 		case ctx.Err() == context.DeadlineExceeded:
 			fmt.Fprintf(out, "FAIL  %s (timed out after %ds)\n", entry, cfg.AgentTimeout)
+			failed++
+		case errors.Is(runErr, exec.ErrWaitDelay):
+			_ = killGroup(cmd)
+			fmt.Fprintf(out, "FAIL  %s (descendants held output; killed process group)\n", entry)
 			failed++
 		case runErr != nil:
 			fmt.Fprintf(out, "FAIL  %s (%v)\n", entry, runErr)
