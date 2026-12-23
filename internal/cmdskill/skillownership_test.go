@@ -26,6 +26,52 @@ func globalSkillTestHome(t *testing.T) string {
 	return SkillGlobalTargets()[0]
 }
 
+// TASK-040: bytes matching the recorded digest prove spec owns the source,
+// so refresh cannot depend on the writer stamp ordering against the running
+// binary. Only a recorded *newer* stamp keeps protecting newer content;
+// digests matching neither record stay ambiguous.
+func TestManagedSkillSourceOwnershipStampCases(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "spec")
+	content := testutil.SimpleSkill("spec", "spec-written but unstamped")
+	files := map[string][]byte{"SKILL.md": []byte(content["SKILL.md"])}
+	if err := WriteSkillFiles(src, files); err != nil {
+		t.Fatal(err)
+	}
+	_, digest, err := inspectSkillTree(src, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name            string
+		prior           managedSkillProof
+		recorded        bool
+		wantBlockedText string
+	}{
+		{"unversioned writer stamp refreshes", managedSkillProof{Stamp: "", Digest: digest}, true, ""},
+		{"dev writer stamp refreshes", managedSkillProof{Stamp: "dev", Digest: digest}, true, ""},
+		{"older writer stamp refreshes", managedSkillProof{Stamp: "1.26.01-build-010101", Digest: digest}, true, ""},
+		{"newer writer stamp blocks as newer payload", managedSkillProof{Stamp: "9.99.99-build-999999", Digest: digest}, true, "upgrade this binary"},
+		{"divergent recorded digest stays ambiguous", managedSkillProof{Stamp: "1.26.01-build-010101", Digest: strings.Repeat("0", 64)}, true, "ambiguous"},
+		{"unrecorded divergent source stays ambiguous", managedSkillProof{Digest: digest}, false, "ambiguous"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, refresh, _, blocked, err := planManagedSkillSource("spec", src, digest, nil, tc.prior, tc.recorded, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantBlockedText == "" {
+				if blocked != "" || !refresh {
+					t.Fatalf("blocked=%q refresh=%t, want unblocked refresh", blocked, refresh)
+				}
+				return
+			}
+			if !strings.Contains(blocked, tc.wantBlockedText) {
+				t.Fatalf("blocked = %q, want substring %q", blocked, tc.wantBlockedText)
+			}
+		})
+	}
+}
+
 func readSkillTestInventory(t *testing.T) (skillInventory, []byte) {
 	t.Helper()
 	inv, raw, err := loadSkillInventory()

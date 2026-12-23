@@ -138,6 +138,14 @@ audit. Checks must not create, repair, or rewrite files.
   active installs. It does not claim untracked obsolete paths by name. Only exact
   known payloads can establish ownership of a pre-inventory operational
   source; different unrecognized pre-inventory sources need inspection.
+- Ownership of a divergent operational source is proven by bytes, not stamp
+  ordering: a source whose payload digest equals the recorded digest is
+  unmodified since spec wrote it, so it refreshes even when the recorded
+  writer stamp is missing, unversioned (a development build), or otherwise
+  cannot be ordered. Only a recorded stamp strictly newer than the running
+  binary still protects the content — reported as a newer payload with an
+  upgrade action, not ambiguous ownership. A digest matching neither the
+  wanted nor recorded payload remains ambiguous and untouched.
 - Compatible sync writes a global `skills:` entry for verified implicit
   operational skills other than `spec`, which is already known to older
   binaries. Regression tests run the unchanged prune pass from commit

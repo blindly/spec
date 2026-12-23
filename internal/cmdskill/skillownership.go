@@ -321,8 +321,11 @@ func planManagedSkillSource(name, source, digest string, sourceErr error, prior 
 	switch {
 	case sourceErr != nil && !os.IsNotExist(sourceErr):
 		blocked = "unreadable managed source: " + sourceErr.Error() + inspectSkillPath
+	case digest != "" && digest != want && recorded && digest == prior.Digest &&
+		skillStampParts(prior.Stamp) != nil && olderSkillStamp(skillStamp(), prior.Stamp):
+		blocked = "newer managed skill payload from spec " + prior.Stamp + "; upgrade this binary"
 	case digest != "" && digest != want &&
-		!(recorded && digest == prior.Digest && olderSkillStamp(prior.Stamp, skillStamp())) &&
+		!(recorded && digest == prior.Digest) &&
 		!(migrating && knownLegacySkillDigest(name, digest)):
 		blocked = "stale managed source with ambiguous ownership or payload version" + inspectSkillPath
 	case skillStampParts(skillStamp()) == nil:

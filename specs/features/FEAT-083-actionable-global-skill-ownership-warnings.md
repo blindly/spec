@@ -96,8 +96,12 @@ Classify findings by whether they affect managed work:
 
 - **Blocking/ambiguous managed state:** a desired managed path already
   exists but ownership cannot be verified; a recorded install changed; a
-  recorded operational source is stale or ambiguous; inventory metadata is
-  malformed or unsupported. These remain warnings or failures according to
+  recorded operational source is stale or ambiguous (a divergent source is
+  ambiguous only when its digest matches neither the wanted nor the
+  recorded payload — bytes matching the record prove spec ownership and
+  refresh, while a strictly newer recorded stamp reports as a newer
+  payload with an upgrade action); inventory metadata is malformed or
+  unsupported. These remain warnings or failures according to
   the existing severity rules.
 - **Independent local state:** an unrecorded install for a skill that is not
   globally desired. Preserve it silently in routine sync/update output. An
