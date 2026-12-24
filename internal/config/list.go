@@ -260,3 +260,38 @@ func dropListBlock(lines []string, start, indent int) []string {
 	}
 	return append(kept, lines[end:]...)
 }
+
+// readTuiValue handles the single-line command separately from list keys.
+// Consume any block so its contents cannot be mistaken for top-level settings.
+func readTuiValue(path string, lines []string, start, indent int) (string, int, *ConfigIssue) {
+	_, raw, _ := strings.Cut(lines[start], ":")
+	value := stripVerifyComment(raw)
+	end := listBlockEnd(lines, start, indent)
+	for i := start + 1; i < end; i++ {
+		if text := strings.TrimSpace(lines[i]); text != "" && !strings.HasPrefix(text, "#") {
+			issue := ConfigParseIssue(path, start+1, "tui: expected a single command string, not a block or list")
+			return value, end, &issue
+		}
+	}
+	indicator, _, _ := strings.Cut(strings.ReplaceAll(value, "\t", " "), " ")
+	if value != "" && (strings.ContainsRune("[{>&*!|%@`", rune(value[0])) || indicator == "-" || indicator == "?") {
+		issue := ConfigParseIssue(path, start+1, "tui: expected a single command string, not a list, mapping, or YAML directive")
+		return value, end, &issue
+	}
+	if strings.TrimSpace(unquoteTuiValue(value)) == "" || strings.EqualFold(value, "null") || value == "~" {
+		issue := ConfigParseIssue(path, start+1, "tui: no command configured; set a non-empty command, e.g. tui: make dashboard")
+		return value, end, &issue
+	}
+	return value, end, nil
+}
+
+func unquoteTuiValue(value string) string {
+	// Keep quotes on a leading executable if they only enclose that argument.
+	if len(value) >= 2 && (value[0] == '\'' || value[0] == '"') && verifyQuoteEnd(value, 0) == len(value)-1 {
+		if value[0] == '\'' {
+			return strings.ReplaceAll(unquote(value), "''", "'")
+		}
+		return unquote(value)
+	}
+	return value
+}

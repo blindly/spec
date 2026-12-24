@@ -34,7 +34,9 @@ rather than literal YAML keys (FEAT-072, FEAT-073).
   Custom command contents and grant values are withheld (FEAT-068).
   Reports use the same effective values for flow and block list inputs.
   Invalid list syntax is diagnosed instead of printing an effective value
-  (FEAT-123).
+  (FEAT-123). The report also shows the effective `tui:` command next to
+  `probes:` and diagnoses an empty or non-scalar effective `tui:` value
+  (FEAT-124).
 
 ## Acceptance Criteria
 

@@ -267,6 +267,7 @@ deterministic check.
 ` + "```" + `
 spec status     # inbox + spec counts, REQ coverage
 spec probe      # stream configured status commands, without audit verdicts
+spec tui        # launch the configured interactive terminal dashboard
 spec advise     # read-only next-action advice (--no-agent deterministic, --json machine-readable)
 spec ls         # list specs: id, type, status, title, path (--all: archived too; --paths: paths only)
 spec role       # show the effective development role (edit|refine|adopt to change it)
@@ -653,6 +654,15 @@ var CommandDocs = []commandDoc{
   and timeouts are reported but do not fail spec probe. Start errors fail the
   invocation after the remaining probes run. Invalid config, setup or output
   errors, and interruption also cause a nonzero exit.`},
+	{"tui", `  spec tui                           Launch the configured terminal dashboard.
+
+  Set tui: make dashboard in .spec/config.yml or the global spec config.
+  The repo value replaces the global value. Use one command string, not a list.
+  The command runs interactively from the repo root with the same terminal
+  and no timeout. Quotes group arguments; there is no implicit shell.
+  Ctrl-C reaches the dashboard directly, and spec returns the dashboard's exit
+  status. No arguments are accepted. Without a command, spec tui fails with
+  configuration guidance; it does not fall back to spec web.`},
 	{"describe", `  spec describe                      Detected stack — manifests (go/js/python/…,
                                        incl. one level deep as Subprojects),
                                        package manager + health, frameworks (svelte/

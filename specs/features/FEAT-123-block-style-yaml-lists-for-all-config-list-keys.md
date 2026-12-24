@@ -19,7 +19,8 @@ Config list keys should accept block-style lists as well as their existing
 flow form. Today a block-style list can look valid but be silently ignored:
 for example, `audit:` followed by `- spec drift` can leave audit empty.
 `verify:` already has a dedicated parser for block lists and structured
-`command:`/`paths:` entries.
+`command:`/`paths:` entries. The interactive dashboard key `tui:` is a
+single command string, not a list key (FEAT-124).
 
 Support scalar block-list entries consistently, including inside the
 structured `agents:` block. Reject malformed or unsupported list syntax with

@@ -25,6 +25,7 @@ type configParseResult struct {
 	issues     []ConfigIssue
 	listIssues []ConfigIssue
 	probesErr  *ConfigIssue
+	tuiErr     *ConfigIssue
 	verify     []VerifyCheck
 	verifyErr  *ConfigIssue
 }
@@ -50,6 +51,7 @@ type Config struct {
 	PreCommit        []string // cheap checks run by spec commit / spec precheck
 	Audit            []string // non-gating health checks run only by spec audit
 	Probes           []string // informational status commands run only by spec probe
+	Tui              string   // interactive dashboard command run only by spec tui
 	PreApplySkills   []string // skills whose pre-invoke.py hooks run before spec apply prompts
 	PreAcceptSkills  []string // skills whose pre-invoke.py hooks run before spec accept validation
 	Persona          string   // name of a ~/.config/spec/personas/<name>.md used as the role when .spec/role.md is unset
@@ -71,6 +73,7 @@ type Config struct {
 	listIssues   []ConfigIssue
 	VerifyErr    *ConfigIssue
 	ProbesErr    error // checked only by spec probe; never a gate
+	TuiErr       error // checked only by spec tui and spec config; never a gate
 }
 
 var (
@@ -243,6 +246,10 @@ func parseConfigDocument(path string) configParseResult {
 			if scalarListKeys[k] {
 				var end int
 				v, end = res.readList(path, k, lines, idx, indent)
+				idx = end - 1
+			} else if k == "tui" {
+				var end int
+				v, end, res.tuiErr = readTuiValue(path, lines, idx, indent)
 				idx = end - 1
 			} else if k == "verify" {
 				var end int
@@ -572,7 +579,8 @@ func LoadConfig(root string) Config {
 	globalPath := GlobalConfigPath()
 	globalParsed := parseConfigDocument(globalPath)
 	cfg.ProbesErr = globalParsed.readErr
-	probesErr := globalParsed.probesErr
+	cfg.TuiErr = globalParsed.readErr
+	probesErr, tuiErr := globalParsed.probesErr, globalParsed.tuiErr
 	cfg.listIssues = append(cfg.listIssues, globalParsed.listIssues...)
 	cfg.AgentFiles[1] = AgentConfigFile{globalPath, globalParsed.raw, globalParsed.aliases, globalParsed.lines}
 	cfg.ConfigIssues = append(cfg.ConfigIssues, globalParsed.issues...)
@@ -582,6 +590,7 @@ func LoadConfig(root string) Config {
 		repoParsed := parseConfigDocument(repoPath)
 		if repoParsed.readErr != nil {
 			cfg.ProbesErr = repoParsed.readErr
+			cfg.TuiErr = repoParsed.readErr
 		}
 		cfg.AgentFiles[0] = AgentConfigFile{repoPath, repoParsed.raw, repoParsed.aliases, repoParsed.lines}
 		cfg.ConfigIssues = append(cfg.ConfigIssues, repoParsed.issues...)
@@ -589,12 +598,18 @@ func LoadConfig(root string) Config {
 		if _, ok := repoParsed.raw["probes"]; ok {
 			probesErr = repoParsed.probesErr
 		}
+		if _, ok := repoParsed.raw["tui"]; ok {
+			tuiErr = repoParsed.tuiErr
+		}
 		if _, ok := repoParsed.raw["verify"]; ok {
 			cfg.Verify, cfg.VerifyErr = repoParsed.verify, repoParsed.verifyErr
 		}
 	}
 	if probesErr != nil && cfg.ProbesErr == nil {
 		cfg.ProbesErr = probesErr
+	}
+	if tuiErr != nil && cfg.TuiErr == nil {
+		cfg.TuiErr = tuiErr
 	}
 	if cfg.VerifyErr != nil {
 		cfg.ConfigIssues = append(cfg.ConfigIssues, *cfg.VerifyErr)
@@ -785,6 +800,8 @@ var ConfigKeys = []ConfigKey{
 				c.ProbesErr = ConfigParseIssue(file.Path, file.Lines["probes"], "probes: expected an inline list of commands ([...]), or indented '-' items")
 			}
 		}},
+	{"tui", "global+repo", false, "single interactive dashboard command run by spec tui; repo value replaces global",
+		func(c *Config, v string) { c.Tui = unquoteTuiValue(v) }},
 	{"skill_targets", "global+repo", false, "extra repo dirs skills install into — the agent's dir and skill_agents dirs are always targets",
 		listSetter(func(c *Config) *[]string { return &c.SkillTargets })},
 	{"skill_agents", "global+repo", false, "agents whose skill dirs are install targets (claude, devin, codex, ...) — repo list replaces global",
@@ -860,6 +877,9 @@ func (c Config) Report() (string, error) {
 	if c.ProbesErr != nil {
 		return "", c.ProbesErr
 	}
+	if c.TuiErr != nil {
+		return "", c.TuiErr
+	}
 	var agents strings.Builder
 	var firstErr error
 	for _, class := range []AgentClass{BaseAgent, DesignAgent, ImplementationAgent} {
@@ -873,12 +893,12 @@ func (c Config) Report() (string, error) {
 			agents.WriteString(report)
 		}
 	}
-	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nrepo_aliases: [%s]\nlint_ignore: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: %s\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\naudit: [%s]\nprobes: [%s]\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s\nacceptance_review: %s",
+	return agents.String() + fmt.Sprintf("web_host: %s\nweb_port: %d\neditor: %s\nviewer: %s\npersona: %s\nskills: [%s]\nskill_agents: [%s]\nskill_targets: [%s]\nrepo_aliases: [%s]\nlint_ignore: [%s]\nstatuses: [%s]\ndone_statuses: [%s]\nidea_statuses: [%s]\nverify: %s\npre_commit: [%s]\npre_apply_skills: [%s]\npre_accept_skills: [%s]\nbuild: [%s]\nclean: [%s]\ndeploy: [%s]\naudit: [%s]\nprobes: [%s]\ntui: %s\npush_command: %s\npush_on_commit: %t\nversion_stamp: %t\nrelease: %t\ncommit_agent: %t\ndrift_review: %s\nacceptance_review: %s",
 		c.WebHost, c.WebPort, c.EditorCommand(), c.Viewer, c.Persona,
 		strings.Join(c.Skills, ", "), strings.Join(c.SkillAgents, ", "), strings.Join(c.SkillTargets, ", "),
 		strings.Join(c.RepoAliases, ", "), strings.Join(c.LintIgnore, ", "),
 		strings.Join(c.Statuses, ", "), strings.Join(c.DoneStatuses, ", "),
-		strings.Join(c.IdeaStatuses, ", "), FormatVerifyChecks(c.Verify), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), strings.Join(c.Audit, ", "), strings.Join(c.Probes, ", "), c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview, c.AcceptanceReview), firstErr
+		strings.Join(c.IdeaStatuses, ", "), FormatVerifyChecks(c.Verify), strings.Join(c.PreCommit, ", "), strings.Join(c.PreApplySkills, ", "), strings.Join(c.PreAcceptSkills, ", "), strings.Join(c.Build, ", "), strings.Join(c.Clean, ", "), strings.Join(c.Deploy, ", "), strings.Join(c.Audit, ", "), strings.Join(c.Probes, ", "), c.Tui, c.PushCommand, c.PushOnCommit, c.VersionStamp, c.Release, c.CommitAgent, c.DriftReview, c.AcceptanceReview), firstErr
 }
 
 const GlobalConfigTemplate = `# Global defaults for all spec-managed repositories.
@@ -949,6 +969,11 @@ const GlobalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # no audit verdicts. Plain argv, no implicit shell; repo list replaces global.
 # Nonzero exits and agent_timeout are informational; start errors fail the run.
 # probes: [bun run scripts/status.ts, pm2 list]
+
+# Terminal dashboard — a single command, not a list; repo value replaces global.
+# spec tui runs it from the repo root on the current terminal with no implicit
+# shell or timeout. An unset command fails with guidance; there is no fallback.
+# tui: make dashboard
 
 # Pre-apply skill hooks — run <skill>/pre-invoke.py before spec apply prompts
 # (spec-ready ships as a managed global skill)
@@ -1057,6 +1082,11 @@ const RepoConfigTemplate = `version: 1
 # no audit verdicts. Plain argv, no implicit shell; repo list replaces global.
 # Nonzero exits and agent_timeout are informational; start errors fail the run.
 # probes: [bun run scripts/status.ts, pm2 list]
+
+# Terminal dashboard — a single command, not a list; repo value replaces global.
+# spec tui runs it from the repo root on the current terminal with no implicit
+# shell or timeout. An unset command fails with guidance; there is no fallback.
+# tui: make dashboard
 
 # Push — spec push and spec release run this instead of git push origin
 # <ref>; {branch} = current branch, {ref} = the ref being pushed.

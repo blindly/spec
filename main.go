@@ -67,6 +67,7 @@ var commands = map[string]func(args []string, out, errOut io.Writer) error{
 	"deploy":     func(a []string, o, e io.Writer) error { return maintenance.CmdDeploy(o, e) },
 	"audit":      func(a []string, o, e io.Writer) error { return maintenance.CmdAudit(o, e) },
 	"probe":      runProbe,
+	"tui":        func(a []string, o, e io.Writer) error { return maintenance.CmdTui(a, os.Stdin, o, e) },
 	"migrate":    func(a []string, o, e io.Writer) error { return cmdconfig.CmdMigrate(o, e, a) },
 	"describe":   func(a []string, o, e io.Writer) error { return cmdconfig.CmdDescribe(o, e) },
 	"update":     cmdupdate.CmdUpdateArgs,

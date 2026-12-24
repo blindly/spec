@@ -106,7 +106,7 @@ var CompletionTable = map[string]cmdComp{
 	// no completions beyond the command name — listed so the table
 	// provably covers every command
 	"init": {Flags: []string{"--preset", "--include-risky", "--force"}, FlagArgs: map[string]string{"--preset": "config-preset"}}, "bootstrap": {}, "analyze": {}, "validate": {}, "trace": {},
-	"status": {Flags: []string{"--json"}}, "ps": {Flags: []string{"--json"}}, "advise": {Flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {Flags: []string{"--repo", "--global"}}, "precheck": {}, "build": {}, "clean": {}, "deploy": {}, "audit": {}, "probe": {}, "push": {Flags: []string{"--force", "-f"}},
+	"status": {Flags: []string{"--json"}}, "ps": {Flags: []string{"--json"}}, "advise": {Flags: []string{"--agent", "--no-agent", "--all", "--json"}}, "check": {Flags: []string{"--repo", "--global"}}, "precheck": {}, "build": {}, "clean": {}, "deploy": {}, "audit": {}, "probe": {}, "tui": {}, "push": {Flags: []string{"--force", "-f"}},
 	"sync":     {Flags: []string{"--global", "--all-repos", "--force", "--quiet", "--no-hooks"}},
 	"migrate":  {Flags: []string{"--dry-run", "--no-verify", "--verify"}, args: []string{"migrate-name"}},
 	"describe": {}, "idea": {}, "search": {},
