@@ -381,15 +381,29 @@ Use `spec sync --all-repos` to sync registered local repositories in one run.
 
 Use `spec fact set --secret <key> <value>` to store credentials in
 `.spec/secrets.yml`. Use `spec fact set --secret --global <key> <value>`
-to create or rotate a user-level credential and `spec fact link <key>`
-in each repository that needs access. Keep credential values in these
-secret stores. In a spec, `{secret:key}` stays literal. Agent context lists secret key names,
-and `spec fact list` masks secret values. Retrieve the credential where it
-is needed using `spec fact get <key>` or an environment variable granted
-to the agent. `spec check` audits both types of reference and warns about
-possible credential leaks. Secrets are protected by file permissions only:
-anything that can run `spec fact get` can read them, so grant agents
-credentials via `agent_env:` rather than letting them fetch freely.
+to create or rotate a user-level credential in `~/.config/spec/secrets.yml`,
+and `spec fact link <key>` in each repository that needs access;
+`spec fact unlink <key>` removes the link and `spec fact list --global`
+shows the global keys with masked values. A repository cannot `set` or
+`unset` a linked key — rotate it with `set --secret --global` instead —
+and a repo-local secret shadows a linked global key of the same name.
+There is no `unset --global`; remove the line from
+`~/.config/spec/secrets.yml` directly. Keep credential values in these
+secret stores. In a spec, `{secret:key}` stays literal. Agent context
+lists secret key names, and `spec fact list` masks secret values,
+labeling each secret as repository-local or linked global. Retrieve the
+credential where it is needed using `spec fact get <key>` or an
+environment variable granted to the agent. `spec check` audits both
+types of reference and warns about possible credential leaks. Secrets
+are protected by file permissions only: anything that can run
+`spec fact get` can read them, so grant agents credentials via
+`agent_env:` rather than letting them fetch freely.
+
+`spec fact discover [--yes]` scans the repository for project values —
+through the configured agent when available, heuristics otherwise —
+seeds `{fact:key}` references found in specs, and proposes candidates,
+routing credential-looking values to the secret tier. Review the
+proposals before accepting; `--yes` writes them without prompting.
 
 A nonempty `agent_env:` list grants variables to agents launched by spec
 alongside essentials such as `PATH`. List `NAME` to pass through an exported
@@ -399,6 +413,10 @@ environments.
 
 ## Gotchas
 
+- `spec tui`, `spec web`, and `spec edit` are interactive: they attach the
+  terminal (configured dashboard, browser server, `$EDITOR`) or wait on a
+  person. Agents should not run them; read `tui:`/`web_*` config or the
+  spec files instead.
 - `spec verify` runs `verify:` commands as plain argv — no shell, so no
   pipes/redirects/globs; wrap those in a script. Quotes group arguments
   (`sh -c 'a b'`).
