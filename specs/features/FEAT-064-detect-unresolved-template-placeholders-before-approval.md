@@ -90,8 +90,9 @@ typed spec instead.
   apply is a convenience scan and skipping is the safe direction.
 
 `spec validate` is unchanged: it enforces structural invariants, not
-content quality, and has no warning channel. `spec done` is unchanged;
-extending gates there or to the web UI is follow-up work.
+content quality, and has no warning channel. The placeholder gate does
+not run for `spec done` (including feature completion in FEAT-125) or in
+the web UI.
 
 ## Acceptance Criteria
 

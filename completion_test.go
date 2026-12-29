@@ -140,6 +140,22 @@ func TestCommandHelpIncludesTargetedDetails(t *testing.T) {
 	}
 }
 
+func TestDoneHelpAndUsage(t *testing.T) {
+	const usage = "spec done [--verify] [--result <text>] <id>..."
+	for _, args := range [][]string{{"done", "--help"}, {"help", "done"}} {
+		var out bytes.Buffer
+		if code := run(args, &out, io.Discard); code != 0 {
+			t.Fatalf("%v: exit %d", args, code)
+		}
+		testutil.RequireText(t, out.String(), usage, "tasks or features", "all configured checks", "## Outcome")
+	}
+	var errOut bytes.Buffer
+	if code := run([]string{"done"}, io.Discard, &errOut); code == 0 {
+		t.Fatal("done without IDs succeeded")
+	}
+	testutil.RequireText(t, errOut.String(), "usage: "+usage, "task or feature IDs")
+}
+
 // FEAT-029: each shell's script generates and embeds command + sub lists.
 func TestCompletionScripts(t *testing.T) {
 	for _, tc := range []struct {

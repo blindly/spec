@@ -15,6 +15,7 @@ verified: 5e92335627e517fe51684ff4dd0eac41589142e3
 Tasks can carry a lightweight `kind:` classification and a completion record.
 `spec done TASK-xxx` marks a task implemented for work completed outside
 `spec apply`, optionally recording a result and running repo verification.
+The same command supports features (FEAT-125).
 
 ## Motivation
 
@@ -36,18 +37,19 @@ Addresses: REQ-001, REQ-011, REQ-014
 - `spec validate` rejects unknown or multiple task kinds and requires the
   `Outcome` section on tasks.
 - The task template gains `## Outcome` for a short completion summary.
-- `spec done <TASK-id>...` accepts only non-archived tasks that are not
-  already implemented. It sets:
+- `spec done <id>...` accepts non-archived tasks and features whose status
+  is neither `implemented` nor a configured done-status. Already implemented
+  specs of these types are reported as no-ops. The command sets:
   - `status: implemented`
   - `completed: <today>`
   - `commit: <current git HEAD>` when the repository has one
   - `result: <text>` when `--result <text>` is supplied
-- When a result is supplied, `spec done` replaces the content of the
-  `## Outcome` section and preserves subsequent sections. It ignores headings
+- When a result is supplied, `spec done` creates `## Outcome` if absent or
+  replaces its content and preserves subsequent sections. It ignores headings
   inside fenced code blocks when locating section boundaries.
 - Without a result, `spec done` preserves the existing outcome content.
-- `--verify` runs the full `verify:` list, including path-mapped checks, before marking tasks
-  done. If verification fails, no task status or metadata is changed.
+- `--verify` runs the full `verify:` list, including path-mapped checks, before
+  marking any specs done. If verification fails, no status or metadata is changed.
 - Completed tasks retain existing presentation semantics: they leave the
   in-flight queue, stay out of `/system`, and remain searchable history.
 
@@ -61,7 +63,7 @@ Addresses: REQ-001, REQ-011, REQ-014
       updates `## Outcome`.
 - [x] `spec done --verify TASK-001` verifies first and makes no metadata
       change when verification fails.
-- [x] Non-task, archived, missing, and already-implemented ids are reported
-      per id without stopping later ids.
+- [x] IDs of unsupported types, archived or missing specs, and already
+      implemented tasks or features are reported per id without stopping later ids.
 - [x] Help, completion, README, AGENTS, and the managed spec skill document
       the command and metadata.

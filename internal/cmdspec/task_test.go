@@ -205,21 +205,25 @@ func TestTaskDoneMetadata(t *testing.T) {
 	}
 }
 
-func TestTaskDoneReplacesOnlyOutcome(t *testing.T) {
-	st := testutil.SetupFiles(t)
-	before := "# Fix parser\n\n## Problem\n\n```markdown\n## Outcome\nExample only\n```\n\n"
-	outcome := "## Outcome\n\nOld result\n\n~~~markdown\n## Not a section\n```\n~~~\n\n"
-	after := "## Notes\n\nKeep these notes.\n\n````markdown\n```\n## Outcome\n```\n````\n"
-	task, err := st.Create("task", "Fix parser", before+outcome+after, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := CmdDone(io.Discard, io.Discard, []string{"--result", "fixed parser", task.ID()}); err != nil {
-		t.Fatal(err)
-	}
-	want := "\n" + before + "## Outcome\n\nfixed parser\n\n" + after
-	if got := st.Get(task.ID()).Body; got != want {
-		t.Fatalf("unexpected task body:\n%s\nwant:\n%s", got, want)
+func TestDoneReplacesOnlyOutcome(t *testing.T) {
+	for _, typ := range []string{"task", "feature"} {
+		t.Run(typ, func(t *testing.T) {
+			st := testutil.SetupFiles(t)
+			before := "# Fix parser\n\n## Problem\n\n```markdown\n## Outcome\nExample only\n```\n\n"
+			outcome := "## Outcome\n\nOld result\n\n~~~markdown\n## Not a section\n```\n~~~\n\n"
+			after := "## Notes\n\nKeep these notes.\n\n````markdown\n```\n## Outcome\n```\n````\n"
+			s, err := st.Create(typ, "Fix parser", before+outcome+after, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := CmdDone(io.Discard, io.Discard, []string{"--result", "fixed parser", s.ID()}); err != nil {
+				t.Fatal(err)
+			}
+			want := "\n" + before + "## Outcome\n\nfixed parser\n\n" + after
+			if got := st.Get(s.ID()).Body; got != want {
+				t.Fatalf("unexpected spec body:\n%s\nwant:\n%s", got, want)
+			}
+		})
 	}
 }
 

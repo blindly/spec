@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blindly/spec/internal/cmdcheck"
 	"github.com/blindly/spec/internal/config"
 	"github.com/blindly/spec/internal/git"
 	"github.com/blindly/spec/internal/maintenance"
@@ -13,9 +14,8 @@ import (
 	"github.com/blindly/spec/internal/spec"
 )
 
-// CmdDone marks executable tasks implemented for work finished outside
-// `spec apply` (FEAT-057). It records completion metadata and, optionally,
-// a one-line outcome.
+// CmdDone marks tasks and features implemented for work finished outside
+// spec apply. It records completion metadata and an optional one-line outcome.
 func CmdDone(out, errOut io.Writer, args []string) error {
 	var ids []string
 	result := ""
@@ -39,7 +39,7 @@ func CmdDone(out, errOut io.Writer, args []string) error {
 		}
 	}
 	if len(ids) == 0 {
-		return fmt.Errorf("usage: spec done [--verify] [--result <text>] <TASK-id>...")
+		return fmt.Errorf("usage: spec done [--verify] [--result <text>] <id>... (task or feature IDs)")
 	}
 	st, err := repo.MustStore()
 	if err != nil {
@@ -51,7 +51,7 @@ func CmdDone(out, errOut io.Writer, args []string) error {
 	}
 	if verify {
 		if err := maintenance.RunVerify(st.Root, cfg, out, errOut); err != nil {
-			return fmt.Errorf("verify failed; no tasks marked done: %w", err)
+			return fmt.Errorf("verify failed; no specs marked done: %w", err)
 		}
 	}
 	commit := ""
@@ -69,13 +69,13 @@ func CmdDone(out, errOut io.Writer, args []string) error {
 		case s.Archived:
 			fmt.Fprintf(out, "%s: archived — spec unarchive %s first\n", id, id)
 			failed++
-		case s.Type() != "task":
-			fmt.Fprintf(out, "%s: %s is not a task\n", id, s.Type())
+		case s.Type() != "task" && s.Type() != "feature":
+			fmt.Fprintf(out, "%s: %s is not a task or feature\n", id, s.Type())
 			failed++
 		case s.Status() == "implemented":
 			fmt.Fprintf(out, "%s: already implemented\n", id)
 		case cfg.IsDone(s.Status()):
-			fmt.Fprintf(out, "%s: %s — can't mark a finished task done\n", id, s.Status())
+			fmt.Fprintf(out, "%s: %s — can't mark a finished %s done\n", id, s.Status(), s.Type())
 			failed++
 		default:
 			meta := spec.CopyMeta(s.Meta)
@@ -96,11 +96,17 @@ func CmdDone(out, errOut io.Writer, args []string) error {
 				failed++
 				continue
 			}
+			if s.Type() == "feature" {
+				criteria, _ := cmdcheck.SpecSectionBody(body, "Acceptance Criteria")
+				if unchecked, total := cmdcheck.UncheckedCriteria(criteria); unchecked > 0 {
+					fmt.Fprintf(errOut, "warning: %s: %d of %d acceptance criteria are unchecked\n", id, unchecked, total)
+				}
+			}
 			fmt.Fprintf(out, "%s: %s → implemented\n", id, s.Status())
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d task(s) not marked done", failed)
+		return fmt.Errorf("%d spec(s) not marked done", failed)
 	}
 	return nil
 }

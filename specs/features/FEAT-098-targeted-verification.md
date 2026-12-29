@@ -59,7 +59,11 @@ verify:
 
 Run selected checks in configured order using the existing behavior: stream their output, attempt all selected checks, and return nonzero if any fails. Report the mode, selection basis, each selected and skipped check, and the reason for any full-run fallback. A targeted run must say that full verification is still needed; a fallback that actually ran all configured checks must say so. Preserve the existing message for an empty verification list and do not imply checks passed when none were configured.
 
-`pre_commit:` and `spec precheck` are unchanged. `spec apply` continues to run the full `verify:` list unless its existing `--no-verify` option is used; `spec commit --verify` and other existing full-verification callers also remain full. No result caching is introduced: every invocation executes its selected checks.
+`pre_commit:` and `spec precheck` are unchanged. `spec apply` runs the full
+`verify:` list unless `--no-verify` is used. `spec commit --verify` and
+`spec done --verify` also run the full list, whether `done` receives task
+or feature IDs. Every invocation executes its selected checks without
+caching results.
 
 Update command help and repository documentation with the syntax, selection and fallback rules, and the distinction between targeted feedback and the full gate.
 

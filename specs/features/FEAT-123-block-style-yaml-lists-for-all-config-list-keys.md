@@ -9,6 +9,7 @@ promoted_from: IDEA-029
 status: implemented
 title: Block-style YAML lists for all config list keys
 type: feature
+verified: 5ce04bee46dd0fe4516be633ff961923ff406352
 ---
 
 # Block-style YAML lists for all config list keys

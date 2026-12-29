@@ -280,7 +280,7 @@ spec archive <id>...              # deprecated/rejected specs, discarded ideas â
 spec unarchive <id>...
 spec new feature <title>
 spec new task [--kind bug|refactor|migration|investigation|chore] <title>
-spec done [--verify] [--result <text>] <TASK-id>...
+spec done [--verify] [--result <text>] <id>...  # mark tasks or features implemented
 spec search <query>
 spec validate   # frontmatter, sections, type/id/dir match, REQ refs, cycles
 spec check      # audit {fact:key} refs, skills, hooks, drift (--repo|--global)
@@ -392,11 +392,14 @@ var CommandDocs = []commandDoc{
   Create an override only to customize that type for the repo. Use {{.Title}}
   to insert the title. Ideas always use the built-in template.
 
-  Fill in the spec and run spec validate. Use spec done <TASK-id> when
-  finishing a task outside spec apply. See spec help writing for examples
-  and the full lifecycle from draft to acceptance.`},
-	{"done", `  spec done [--verify] [--result <text>] <TASK-id>...   Mark completed tasks implemented,
-                                       recording completed/commit metadata and an optional Outcome`},
+  Fill in the spec and run spec validate. Use spec done <id> when finishing a
+  task or feature outside spec apply. See spec help writing for examples and
+  the full lifecycle from draft to acceptance.`},
+	{"done", `  spec done [--verify] [--result <text>] <id>...
+  Mark tasks or features implemented for work completed outside spec apply.
+  Records completed/commit metadata; --result writes result and ## Outcome.
+  --verify runs all configured checks before marking any specs done.
+  Unchecked feature acceptance criteria warn without blocking.`},
 	{"bootstrap", `  spec bootstrap                     Bootstrap specs from existing project`},
 	{"import", `  spec import [--snapshot] <file>    Import existing documentation, recording a
                                      source hash; --snapshot marks it a frozen snapshot`},

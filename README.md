@@ -23,9 +23,11 @@ investigation, refactor, migration, or chore (the default kind is `chore`).
 Tasks live in `specs/tasks/` as `TASK-xxx` records with Problem, Plan, Spec
 Impact, Acceptance Criteria, and Outcome sections. Refine and accept a task
 before adding it to the approved execution queue, or apply a proposed task
-explicitly with `spec apply TASK-xxx`. For work completed outside the agent,
-`spec done --result "fixed malformed input" TASK-xxx` marks the task
-implemented and records completion metadata.
+explicitly with `spec apply TASK-xxx`. For work completed outside `spec apply`,
+use `spec done` with task or feature IDs, for example
+`spec done --result "fixed malformed input" TASK-xxx` or `spec done FEAT-xxx`.
+It marks them implemented and records completion metadata. Unchecked feature
+acceptance criteria produce a warning without blocking completion.
 
 Use project and feature specs to describe durable behavior. For spec-neutral
 work, say so in the task's Spec Impact. If a task changes behavior, create
@@ -124,7 +126,7 @@ verify:
 | `spec archive <id>… [--force]` | Move specs that are no longer valid (`done_statuses`: deprecated, rejected) plus discarded ideas and implemented tasks to `specs/archive/<type dir>/`, stamped `archived:`. Implemented project and feature specs need `--force` by default. Archived specs keep their ids and stay searchable and traceable, but leave the board, inbox, `status` counts, `roadmap`, and `apply` |
 | `spec unarchive <id>…` | Move archived specs back |
 | `spec new project\|feature\|task\|adr\|idea [--kind <kind>] <title>` | Create a specification, task, or idea; task kinds are `bug`, `refactor`, `migration`, `investigation`, `chore` |
-| `spec done [--verify] [--result <text>] <TASK-id>…` | Mark human-completed tasks implemented, recording `completed:`, `commit:`, optional `result:`, and the Outcome section |
+| `spec done [--verify] [--result <text>] <id>…` | Mark completed tasks or features implemented, recording `completed:`, `commit:`, and optional `result:` and Outcome |
 | `spec bootstrap` | Generate a project spec from an existing repo |
 | `spec import [--snapshot] <file>` | Import existing documentation, recording a source path plus SHA-256 of the source and body. `--snapshot` marks it a frozen snapshot. |
 | `spec imported check [--json] [id…]` | Report imported-document freshness: `fresh`, `stale`, `missing`, `frozen`, or untracked; exits nonzero on stale/missing |
