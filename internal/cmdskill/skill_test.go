@@ -1523,8 +1523,14 @@ func TestSpecSkillGlobalManagedLibrary(t *testing.T) {
 	if err != nil || string(data) != skilldata.SpecSkillPayload() {
 		t.Fatalf("global install not seeded: %v", err)
 	}
-	if tg, err := os.Readlink(globalInstall); err == nil && tg != LibrarySkillDir("spec") {
-		t.Fatalf("global install links to %q, want %q", tg, LibrarySkillDir("spec"))
+	// Sync links to the canonicalized library dir, which resolves 8.3 short
+	// names to their long form on Windows.
+	wantLink, linkErr := canonicalSkillDir(LibrarySkillDir("spec"))
+	if linkErr != nil {
+		wantLink = LibrarySkillDir("spec")
+	}
+	if tg, err := os.Readlink(globalInstall); err == nil && tg != wantLink {
+		t.Fatalf("global install links to %q, want %q", tg, wantLink)
 	}
 
 	// An edited source no longer matches the inventory. Sync reports it
