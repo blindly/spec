@@ -1,12 +1,10 @@
 package repofixture
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/blindly/spec/internal/cmdskill"
 	"github.com/blindly/spec/internal/spec"
 )
 
@@ -24,7 +22,7 @@ func NewUpstreamRepo(t *testing.T, base string) spec.Store {
 		t.Fatal(err)
 	}
 	defer os.Chdir(old)
-	if err := cmdskill.Initialize(io.Discard, io.Discard, nil); err != nil {
+	if err := initialize(t); err != nil {
 		t.Fatal(err)
 	}
 	return spec.Store{Root: root}

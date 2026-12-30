@@ -1,6 +1,8 @@
 package repofixture
 
 import (
+	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -78,7 +80,18 @@ func WriteRepoSkill(t *testing.T, st spec.Store, name string, files map[string]s
 // Setup initializes a repository with managed skills, as the CLI does.
 func Setup(t *testing.T) spec.Store {
 	t.Helper()
-	return testutil.SetupRepo(t, func() error { return cmdskill.Initialize(io.Discard, io.Discard, nil) })
+	return testutil.SetupRepo(t, func() error { return initialize(t) })
+}
+
+// initialize runs cmdskill.Initialize with output captured so a failed init
+// reports the skill-sync findings instead of only the summary error.
+func initialize(t *testing.T) error {
+	t.Helper()
+	var log bytes.Buffer
+	if err := cmdskill.Initialize(&log, io.Discard, nil); err != nil {
+		return fmt.Errorf("%w\n%s", err, log.String())
+	}
+	return nil
 }
 
 // FilledTemplate renders a built-in template with real content replacing the

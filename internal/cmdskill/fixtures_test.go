@@ -1,6 +1,8 @@
 package cmdskill
 
 import (
+	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,7 +14,18 @@ import (
 
 func setup(t *testing.T) spec.Store {
 	t.Helper()
-	return testutil.SetupRepo(t, func() error { return Initialize(io.Discard, io.Discard, nil) })
+	return testutil.SetupRepo(t, func() error { return initialize(t) })
+}
+
+// initialize runs Initialize with output captured so a failed init reports
+// the skill-sync findings instead of only the summary error.
+func initialize(t *testing.T) error {
+	t.Helper()
+	var log bytes.Buffer
+	if err := Initialize(&log, io.Discard, nil); err != nil {
+		return fmt.Errorf("%w\n%s", err, log.String())
+	}
+	return nil
 }
 
 func writeLibrarySkill(t *testing.T, name string, files map[string]string) {

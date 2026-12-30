@@ -432,7 +432,7 @@ func TestInitGitignoresSkillTargets(t *testing.T) {
 		}
 	}
 	// idempotent — init again must not duplicate the entries
-	if err := Initialize(io.Discard, io.Discard, nil); err != nil {
+	if err := initialize(t); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := os.ReadFile(filepath.Join(st.Root, ".gitignore"))
@@ -1280,7 +1280,7 @@ func TestSkillExternalTargetAbsoluteLink(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(old) })
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, ".xdg"))
 	testutil.SetHome(t, filepath.Join(base, "home"))
-	if err := Initialize(io.Discard, io.Discard, nil); err != nil {
+	if err := initialize(t); err != nil {
 		t.Fatal(err)
 	}
 	st := spec.Store{Root: root}
