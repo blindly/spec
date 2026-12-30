@@ -14,13 +14,16 @@ import (
 )
 
 // SetHome points both $HOME (unix) and %USERPROFILE% (Windows) at dir.
-// os.UserHomeDir ignores HOME on Windows, so both are set.
+// os.UserHomeDir ignores HOME on Windows, so both are set. APPDATA is
+// sandboxed too: Devin's Windows skill dir resolves from it, and the real
+// value would leak installs into the shared runner profile.
 func SetHome(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv("HOME", dir)
 	t.Setenv("USERPROFILE", dir)
 	t.Setenv("HOMEDRIVE", "")
 	t.Setenv("HOMEPATH", "")
+	t.Setenv("APPDATA", filepath.Join(dir, "AppData", "Roaming"))
 }
 
 // WriteFile writes content to rel (slash-separated) under st.Root, creating
