@@ -807,7 +807,7 @@ var ConfigKeys = []ConfigKey{
 	{"skill_agents", "global+repo", false, "agents whose skill dirs are install targets (claude, devin, codex, ...) — repo list replaces global",
 		listSetter(func(c *Config) *[]string { return &c.SkillAgents })},
 	{"skills", "union", false, "library skills enabled — global baseline ∪ repo list", nil},
-	{"lint_ignore", "union", false, "semantic lint rules to suppress in spec check ({empty-section|unchecked-criteria|unsatisfied-dependency|all})",
+	{"lint_ignore", "union", false, "advisory rules to suppress ({empty-section|unchecked-criteria|unsatisfied-dependency|dormant-skill-gate|all})",
 		nil},
 	{"repo_aliases", "union", false, "local repo aliases for cross-repo depends_on refs — alias=/path/to/repo (unresolved alias basenames fall back to the registry)",
 		nil},
@@ -850,6 +850,17 @@ func RepoConfigPath(root string) string {
 // configFileSkills returns the skills: list of one config file.
 func ConfigFileSkills(path string) []string {
 	return parseList(ParseConfigFile(path)["skills"])
+}
+
+// LintIgnored reports whether a rule or all rules are suppressed by a list.
+func LintIgnored(list []string, rule string) bool {
+	for _, entry := range list {
+		entry = strings.TrimSpace(entry)
+		if entry == rule || entry == "all" {
+			return true
+		}
+	}
+	return false
 }
 
 func UnionStrings(a, b []string) []string {
@@ -980,7 +991,8 @@ const GlobalConfigTemplate = `# Global defaults for all spec-managed repositorie
 # pre_apply_skills: [spec-ready]
 
 # Pre-accept skill hooks — run <skill>/pre-invoke.py before spec accept validation
-# pre_accept_skills: [spec-ready]
+# spec-ready checks readiness; red-team reviews feature and ADR designs
+# pre_accept_skills: [spec-ready, red-team]
 
 # Editor for spec edit / spec config edit (falls back to $EDITOR, then vi)
 # editor: vim
@@ -1071,7 +1083,8 @@ const RepoConfigTemplate = `version: 1
 # pre_apply_skills: [spec-ready]
 
 # Pre-accept skill hooks — run <skill>/pre-invoke.py before spec accept validation
-# pre_accept_skills: [spec-ready]
+# spec-ready checks readiness; red-team reviews feature and ADR designs
+# pre_accept_skills: [spec-ready, red-team]
 
 # Audit — non-gating health checks run on demand by spec audit. A non-zero
 # exit reports a finding (WARN), never blocks a gate: vuln scans, drift,

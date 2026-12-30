@@ -34,7 +34,7 @@ func TestStatusImplicitGlobalSpecSkill(t *testing.T) {
 	if err := cmdreport.CmdStatus(&out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "Skills: 3 managed, 0 local, 0 available\n") {
+	if !strings.Contains(out.String(), "Skills: 4 managed, 0 local, 0 available\n") {
 		t.Fatalf("expected all skill installs to be current:\n%s", out.String())
 	}
 }
@@ -82,7 +82,7 @@ func TestGlobalSyncCheckAgreeForRepoShadowedSkill(t *testing.T) {
 func TestStatusOverlappingRepoGlobalSkillCurrent(t *testing.T) {
 	cmdskill.TestAccessSetupOverlappingRepoGlobalSkill(t)
 	out := statusOutput(t)
-	if !strings.Contains(out, "Skills: 3 managed, 1 local, 0 available\n") {
+	if !strings.Contains(out, "Skills: 4 managed, 1 local, 0 available\n") {
 		t.Fatalf("expected overlapping repo/global installs to be current:\n%s", out)
 	}
 }

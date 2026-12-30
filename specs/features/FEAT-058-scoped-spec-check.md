@@ -36,9 +36,13 @@ Addresses: REQ-014, REQ-016, REQ-017
   including the managed `spec` skill and skills enabled from the global
   config, plus their compatibility inventory (FEAT-077). It does not
   require a spec-managed repository and never writes files.
-- Scoped checks skip out-of-scope skills before source resolution, linting,
-  and install validation. A missing source fails only checks that include
-  the skill’s scope.
+- Scoped install audits skip out-of-scope skills before source resolution,
+  linting, and install validation. A missing source fails only checks that
+  include the skill’s scope.
+- The dormant-gate advisory (FEAT-127) evaluates installed gates available
+  to the repo under its effective config (including global skills). This
+  does not extend the `--repo` install audit. `--global` advises using only
+  the global installs and config.
 - `--repo` and `--global` are mutually exclusive.
 - Missing or stale user-level installs fail with repair guidance. If an
   unsupported format or ambiguous ownership blocks repair, findings name

@@ -58,8 +58,15 @@ pre_accept_skills: [sdd-blueprint-development]
 ```
 
 The key follows `pre_apply_skills:` parsing and inheritance: a repo value
-replaces the global value, and omission disables hooks. There is no nested
-hook object or redundant enable flag.
+replaces the global value, including an explicit empty list. With neither
+configured there are no hooks. There is no nested hook object or redundant
+enable flag.
+
+The managed `spec-ready` and `red-team` hooks are complementary and optional.
+`spec-ready` checks readiness; `red-team` reviews feature and ADR designs and
+blocks on critical findings or setup errors (FEAT-126). Configure both with
+`pre_accept_skills: [spec-ready, red-team]`, or remove either name from the
+list to disable that gate.
 
 ### Hook contract and execution
 

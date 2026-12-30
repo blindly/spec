@@ -125,7 +125,7 @@ func assertSkillTestAbsent(t *testing.T, path string) {
 }
 
 func TestSkillLegacyPruningProtection(t *testing.T) {
-	for _, name := range []string{"spec-ready", "patterns"} {
+	for _, name := range []string{"spec-ready", "patterns", "red-team"} {
 		for _, form := range []string{"link", "copy"} {
 			t.Run(name+"/"+form, func(t *testing.T) {
 				target := globalSkillTestHome(t)
@@ -260,7 +260,8 @@ func TestNewManagedSkillMigrationAfterInventoryRejectsDivergentInstall(t *testin
 
 func TestSkillOwnershipDoesNotResolveInactiveTarget(t *testing.T) {
 	globalSkillTestHome(t)
-	testutil.WriteGlobalConfig(t, "agent: codex\n")
+	// Keep notices about the bundled gates out of this ownership test.
+	testutil.WriteGlobalConfig(t, "agent: codex\nlint_ignore: [dormant-skill-gate]\n")
 	home, _ := os.UserHomeDir()
 	inactive := filepath.Join(home, agentGlobalSkillDirs["claude"])
 	// Resolving this dangling target would produce a finding if it were active.
@@ -274,7 +275,7 @@ func TestSkillOwnershipDoesNotResolveInactiveTarget(t *testing.T) {
 func TestSkillOwnershipMigration(t *testing.T) {
 	target := globalSkillTestHome(t)
 	testutil.WriteGlobalConfig(t, "agent: claude\nskills: [extra]\n")
-	for _, name := range []string{"spec", "spec-ready", "patterns"} {
+	for _, name := range []string{"spec", "spec-ready", "patterns", "red-team"} {
 		files, err := EmbeddedSkillFiles(name)
 		if err != nil {
 			t.Fatal(err)

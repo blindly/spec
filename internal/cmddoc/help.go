@@ -446,7 +446,17 @@ var CommandDocs = []commandDoc{
   implemented feature does not change its coverage.`},
 	{"accept", `  spec accept <id>...              Mark specs accepted — the approval that lets
                                        bare 'spec apply' (no ids) run them; pre_accept_skills
-                                       hooks run before validation; refuses unresolved placeholders`},
+                                       hooks run before validation; refuses unresolved placeholders
+
+  After spec sync --global, set pre_accept_skills: [red-team] in repo or global
+  config to review feature and ADR designs with the review agent (base fallback).
+  Other types, implemented specs, and archives are not reviewed. Findings cite
+  spec sections; critical blocks, high/medium/low warn, and setup errors fail.
+  Use pre_accept_skills: [spec-ready, red-team] for both structural readiness
+  and adversarial design review. Remove red-team from the list to disable it;
+  set pre_accept_skills: [] to override an inherited list entirely.
+  spec check and spec sync warn when an installed gate is in neither
+  pre_apply_skills: nor pre_accept_skills:.`},
 	{"flow", `  spec flow <id> [flags]              Run the remaining stages for one spec
 
   Stages: refine (if needed), accept, apply, review. Accepted specs start at
@@ -495,6 +505,8 @@ var CommandDocs = []commandDoc{
                                        local repositories. --global syncs desired and recorded
                                        user-level skill paths; unrelated local skills are not audited.
                                        --force does not bypass global ownership checks.
+                                       Warns if an installed gate is not in pre_apply_skills:
+                                       or pre_accept_skills: for the scope being synced.
                                        spec skill sync remains supported`},
 	{"ps", `  spec ps [--json]                   List the in-flight queue, excluding deferred entries;
                                        marks each with its last apply-journal run when recorded`},
@@ -719,7 +731,11 @@ var CommandDocs = []commandDoc{
 
 // commandHelpDetails is printed only when help is requested for a command.
 var commandHelpDetails = map[string]string{
-	"check": `  Model warnings use the local Freehand catalog. There is no Devin catalog
+	"check": `  Installed skill gates (pre-invoke.py) warn if not in pre_apply_skills:
+  or pre_accept_skills: for the scope being checked. To suppress the advisory,
+  set lint_ignore: [dormant-skill-gate].
+
+  Model warnings use the local Freehand catalog. There is no Devin catalog
   lookup or Claude model validation.`,
 	"config": `  Model suggestions use the local Freehand catalog or the Devin account
   catalog. Claude does not have a catalog lookup.

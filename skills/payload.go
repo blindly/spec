@@ -5,10 +5,10 @@ import (
 )
 
 // EmbeddedSkillFS carries complete managed operational skill directories,
-// including helper files such as pre-apply hooks. These payloads are the
+// including helper files such as pre-operation hooks. These payloads are the
 // bootstrap/update sources for managed global library copies.
 //
-//go:embed spec spec-ready patterns
+//go:embed spec spec-ready patterns red-team
 var EmbeddedSkillFS embed.FS
 
 func SpecSkillPayload() string {

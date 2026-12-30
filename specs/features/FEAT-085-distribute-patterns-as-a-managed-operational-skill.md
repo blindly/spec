@@ -144,5 +144,5 @@ they describe all three operational skills rather than a hard-coded pair.
       its form even when an ownership inventory already exists.
 - [x] Tests cover embedding, global seed/update, repo scoping, overrides,
       legacy mitigation, and ambiguous pre-existing copies.
-- [x] Documentation and living specs describe `spec`, `spec-ready`, and
-      `patterns` as the managed operational skill set.
+- [x] Documentation and living specs include `patterns` in the managed
+      operational skill set (also `spec`, `spec-ready`, and `red-team`).

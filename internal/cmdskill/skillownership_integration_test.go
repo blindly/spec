@@ -19,7 +19,8 @@ import (
 
 func TestSkillOwnershipIgnoresIndependentLocalInstalls(t *testing.T) {
 	cmdskill.TestAccessGlobalSkillTestHome(t)
-	testutil.WriteGlobalConfig(t, "agent: codex\n")
+	// Keep notices about the bundled gates out of this ownership test.
+	testutil.WriteGlobalConfig(t, "agent: codex\nlint_ignore: [dormant-skill-gate]\n")
 	target := cmdskill.SkillGlobalTargets()[0]
 	home, _ := os.UserHomeDir()
 	inactive := filepath.Join(home, cmdskill.TestAccessAgentGlobalSkillDirs["claude"], "guidelines")
@@ -236,7 +237,8 @@ func TestSkillOwnershipPostUpdateResync(t *testing.T) {
 	bin := testutil.BuildSpec(t)
 	// Keep the updater's repository sync away from the development checkout.
 	repofixture.Setup(t)
-	testutil.WriteGlobalConfig(t, "agent: codex\n")
+	// Keep notices about the bundled gates out of this ownership test.
+	testutil.WriteGlobalConfig(t, "agent: codex\nlint_ignore: [dormant-skill-gate]\n")
 	target := cmdskill.SkillGlobalTargets()[0]
 	cmdskill.TestAccessRunGlobalSkillTestSync(t, func(string) bool { return true })
 	home, _ := os.UserHomeDir()

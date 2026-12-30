@@ -70,6 +70,9 @@ Rules can be suppressed with `lint_ignore:` — a config key (union of global
 and repo lists) and a per-spec frontmatter list. Each accepts individual rule
 names or `all`. This lets a repo silence noise from a rule without disabling
 the others, and lets a single spec opt out where its shape is intentional.
+The separate dormant-skill-gate advisory in `spec check` and `spec sync`
+(FEAT-127) uses config-level `lint_ignore: [dormant-skill-gate]` (or `all`)
+only, since the finding is not about a particular spec.
 
 ### Non-goals
 

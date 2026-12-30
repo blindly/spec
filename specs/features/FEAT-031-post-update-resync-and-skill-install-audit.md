@@ -57,10 +57,13 @@ Addresses: REQ-016, REQ-017
   ownership-aware guidance (FEAT-077). Unrelated local skills are not findings.
   Unsupported versions require a compatible binary, and uncertain ownership
   requires inspection.
+- `spec check` and `spec sync` also report installed gates missing from
+  both effective hook lists (FEAT-127). This advisory does not count as
+  a failing audit or a non-current path, and is visible with `--quiet`.
 
 ## Acceptance Criteria
 
-- [x] `spec update` runs `spec sync --no-hooks` (repo, when in one — skills/pointers only, never git-hook writes, TASK-033) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — problems only; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
+- [x] `spec update` runs `spec sync --no-hooks` (repo, when in one — skills/pointers only, never git-hook writes, TASK-033) and `spec sync --global` via the new binary; failures are notes, not errors. Side-effect syncs pass `--quiet` — suppress routine per-install output; `spec update --verbose` restores the full per-install output, and `spec sync --quiet` exposes the same switch directly
 - [x] `spec update` picks the most recent release carrying the platform asset — a broken/incomplete release (empty asset list, e.g. a tag that failed the VERSION check) is skipped with a note, never strands updates; an explicit `--version`-style tag request stays strict; drafts and prereleases are never selected
 - [x] `spec check` fails on missing/stale/orphaned or blocked managed state with appropriate diff-first guidance; exact repo copies pass as valid fallback installs
 - [x] Tests cover the check audit statuses (FAIL and WARN cases)

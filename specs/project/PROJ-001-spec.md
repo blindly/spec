@@ -100,9 +100,9 @@ and implement specs. A local web UI provides browsing and editing.
   `.spec/reminders.yml` with a cadence and last-done date. `spec remind`
   manages entries; `spec status` and `spec check` surface due items, and
   agent prompts list them.
-- REQ-016: The agent-facing operational skills `spec`, `spec-ready`, and
-  `patterns` have
-  physical managed source copies in the global skill library. They are
+- REQ-016: The agent-facing operational skills `spec`, `spec-ready`,
+  `patterns`, and `red-team` have physical managed source copies in the
+  global skill library. They are
   implicitly enabled at user level and install only into user-level agent
   skill directories. `spec skill` reports whether those copies and their
   user-level installs match the versions embedded in the running binary,

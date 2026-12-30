@@ -147,6 +147,7 @@ func CmdCheckScoped(out, errOut io.Writer, scope repo.CheckScope) error {
 	// skills (FEAT-031): a stale or missing install means the harness
 	// reads outdated guidance — fail like `spec skill` does
 	problems += cmdskill.CheckSkillInstallsScoped(st, out, scope)
+	cmdskill.ReportDormantSkillGates(st, checkCfg, out)
 	if scope != repo.CheckGlobal {
 		// tracked generated installs (FEAT-101): install output should not be
 		// committed — advisory only, since a copied install is a valid fallback.

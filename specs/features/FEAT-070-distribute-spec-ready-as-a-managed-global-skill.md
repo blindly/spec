@@ -33,7 +33,7 @@ managed copy.
 
 Addresses: REQ-016, REQ-017
 
-- Treat `spec`, `spec-ready`, and `patterns` as managed operational skills
+- Treat `spec`, `spec-ready`, `patterns`, and `red-team` as managed operational skills
   with physical source copies in the global skill library and embedded bootstrap/update
   payloads in the binary.
 - Preserve the existing `spec` skill behavior while generalizing the
@@ -51,8 +51,9 @@ Addresses: REQ-016, REQ-017
 
 ## Design
 
-Embed complete skill directory payloads for `spec`, `spec-ready`, and
-`patterns` in the binary rather than embedding only `skills/spec/SKILL.md`. Global sync seeds
+Embed complete skill directory payloads for `spec`, `spec-ready`,
+`patterns`, and `red-team` in the binary rather than embedding only
+`skills/spec/SKILL.md`. Global sync seeds
 missing library sources and updates verified older sources with the complete
 embedded payload, including removing payload files absent upstream. It
 preserves unverified or newer content (FEAT-077).
@@ -70,8 +71,9 @@ Managed operational skills cannot be detached through ordinary library enablemen
 Compatible global sync records an explicit global `skills:` entry to protect
 active installs from older pruning (FEAT-077). Repo `skills:` entries for
 managed operational skills are inert; they do not alter install scope.
-`spec skill library` and status output identify it as globally enabled in the
-same way as `spec`.
+`spec skill library` and status output identify these skills as globally enabled.
+`red-team` uses this same distribution machinery and adds a separate, opt-in
+pre-accept design review gate (FEAT-126).
 
 The gate itself remains deterministic and read-only. For each apply or accept
 target it requires a live, unarchived spec with no unresolved template placeholder
@@ -93,8 +95,8 @@ user to run `spec sync --global`.
 ## Acceptance Criteria
 
 - [x] Embedded payloads include every file under `skills/spec/`,
-      `skills/spec-ready/`, and `skills/patterns/`, including
-      `spec-ready/pre-invoke.py`.
+      `skills/spec-ready/`, `skills/patterns/`, and `skills/red-team/`,
+      including the `spec-ready` and `red-team` `pre-invoke.py` hooks.
 - [x] Global sync seeds missing library copies and refreshes verified older managed
       copies for managed operational skills without requiring `--force`.
 - [x] `spec-ready` resolves as a library skill once seeded, appears as
@@ -113,4 +115,4 @@ user to run `spec sync --global`.
 - [x] Tests cover multi-file embedding, global seed/update, repo migration,
       repo override, user-level install scoping, and pre-operation resolution.
 - [x] Documentation and the project requirement for managed operational
-      skills describe `spec`, `spec-ready`, and `patterns`.
+      skills describe `spec`, `spec-ready`, `patterns`, and `red-team`.

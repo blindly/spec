@@ -122,7 +122,7 @@ func SkillGlobalTargets() []string {
 // by the binary. They are implicitly enabled at user scope and are not
 // installed into repo targets unless a repo deliberately forks one under
 // .spec/skills/<name>.
-var managedGlobalSkillNames = []string{"spec", "spec-ready", "patterns"}
+var managedGlobalSkillNames = []string{"spec", "spec-ready", "patterns", "red-team"}
 
 func IsManagedGlobalSkill(name string) bool {
 	return contains(managedGlobalSkillNames, name)
@@ -795,6 +795,7 @@ func runRepoSync(st spec.Store, cfg config.Config, targets []string, force, quie
 	if err != nil {
 		return err
 	}
+	ReportDormantSkillGates(st, cfg, out)
 	if bad > 0 {
 		return fmt.Errorf("%d skill path(s) not synced", bad)
 	}

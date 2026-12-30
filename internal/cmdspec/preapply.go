@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blindly/spec/internal/cmdreview"
 	"github.com/blindly/spec/internal/cmdskill"
 	"github.com/blindly/spec/internal/config"
 	"github.com/blindly/spec/internal/repo"
@@ -77,6 +78,14 @@ func runPreOperationHooks(st spec.Store, cfg config.Config, skills []string, ope
 			targetEnv+"="+strings.Join(targetIDs, ","),
 			"SPEC_SKILL_DIR="+absDir,
 		)
+		if operation == "pre-accept" && name == "red-team" && dir == cmdskill.LibrarySkillDir(name) {
+			deadline, _ := ctx.Deadline()
+			cmd.Env, err = cmdreview.RedTeamHookEnv(cmd.Env, deadline)
+			if err != nil {
+				cancel()
+				return fmt.Errorf("%s skill %s: %w", operation, name, err)
+			}
+		}
 		cmd.Stdout = out
 		cmd.Stderr = errOut
 		runErr := cmd.Run()

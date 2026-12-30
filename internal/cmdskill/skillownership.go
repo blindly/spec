@@ -631,6 +631,9 @@ func CmdSkillGlobal(out, errOut io.Writer, sub, name string, _, quiet bool) erro
 	if err != nil {
 		return err
 	}
+	if sub == "sync" {
+		ReportDormantSkillGates(spec.Store{}, cfg, out)
+	}
 	if n > 0 {
 		return fmt.Errorf("%d global skill issue(s); see findings above", n)
 	}

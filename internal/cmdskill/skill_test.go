@@ -1610,41 +1610,44 @@ func TestSpecSkillRepoMigrationAndOverride(t *testing.T) {
 	}
 }
 
-// FEAT-070: spec-ready is embedded as a complete multi-file managed skill,
-// seeded into the physical library, protected from unverified writes, and installed
-// in user-level agent skill dirs with an executable hook.
-func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
+// Both managed gate skills use the same multi-file distribution, ownership,
+// copy fallback and executable mode repair paths.
+func TestManagedGateSkillDistribution(t *testing.T) {
+	for _, name := range []string{"spec-ready", "red-team"} {
+		t.Run(name, func(t *testing.T) { testManagedGateSkillDistribution(t, name) })
+	}
+}
+
+func testManagedGateSkillDistribution(t *testing.T, name string) {
+	t.Helper()
 	dir := t.TempDir()
 	testutil.SetHome(t, filepath.Join(dir, "home"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
 	testutil.WriteGlobalConfig(t, "agent: claude\n")
 
-	embedded, err := EmbeddedSkillFiles("spec-ready")
+	embedded, err := EmbeddedSkillFiles(name)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"SKILL.md", "pre-invoke.py"} {
 		if len(embedded[rel]) == 0 {
-			t.Fatalf("embedded spec-ready payload missing %s", rel)
+			t.Fatalf("embedded %s payload missing %s", name, rel)
 		}
-	}
-	if !strings.Contains(string(embedded["pre-invoke.py"]), "spec-ready gate failed") {
-		t.Fatal("embedded pre-invoke.py does not contain the readiness hook")
 	}
 
 	if err := CmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
 		t.Fatal(err)
 	}
-	libHook := filepath.Join(LibrarySkillDir("spec-ready"), "pre-invoke.py")
+	libHook := filepath.Join(LibrarySkillDir(name), "pre-invoke.py")
 	data, err := os.ReadFile(libHook)
 	if err != nil || string(data) != string(embedded["pre-invoke.py"]) {
-		t.Fatalf("managed spec-ready library hook not seeded: %v", err)
+		t.Fatalf("managed %s library hook not seeded: %v", name, err)
 	}
 	home, _ := os.UserHomeDir()
-	globalHook := filepath.Join(home, ".claude", "skills", "spec-ready", "pre-invoke.py")
+	globalHook := filepath.Join(home, ".claude", "skills", name, "pre-invoke.py")
 	data, err = os.ReadFile(globalHook)
 	if err != nil || string(data) != string(embedded["pre-invoke.py"]) {
-		t.Fatalf("global spec-ready hook not installed: %v", err)
+		t.Fatalf("global %s hook not installed: %v", name, err)
 	}
 	for _, name := range managedGlobalSkillNames {
 		if _, err := os.Stat(filepath.Join(LibrarySkillDir(name), "SKILL.md")); err != nil {
@@ -1657,8 +1660,11 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		for _, path := range []string{libHook, globalHook} {
 			info, err := os.Stat(path)
-			if err != nil || info.Mode().Perm()&0o111 == 0 {
-				t.Fatalf("%s is not executable: mode %v err %v", path, info.Mode(), err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm()&0o111 == 0 {
+				t.Fatalf("%s is not executable: mode %v", path, info.Mode())
 			}
 		}
 	}
@@ -1667,12 +1673,12 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if err := os.WriteFile(libHook, []byte("local edit"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	extra := filepath.Join(LibrarySkillDir("spec-ready"), "obsolete.md")
+	extra := filepath.Join(LibrarySkillDir(name), "obsolete.md")
 	if err := os.WriteFile(extra, []byte("left behind by an older payload"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if status := managedSkillLibraryStatus("spec-ready"); status != "stale" {
-		t.Fatalf("edited spec-ready library status = %s, want stale", status)
+	if status := managedSkillLibraryStatus(name); status != "stale" {
+		t.Fatalf("edited %s library status = %s, want stale", name, status)
 	}
 	if err := CmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err == nil {
 		t.Fatal("sync should report the changed source")
@@ -1681,7 +1687,7 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if string(data) != "local edit" {
 		t.Fatal("global sync overwrote an unverified source")
 	}
-	if err := os.RemoveAll(LibrarySkillDir("spec-ready")); err != nil {
+	if err := os.RemoveAll(LibrarySkillDir(name)); err != nil {
 		t.Fatal(err)
 	}
 	if err := CmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
@@ -1698,7 +1704,7 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 	if err := os.WriteFile(copyExtra, []byte("stale"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSkill(dir, copyDst, SkillSource{Kind: "built-in", Name: "spec-ready"}, embedded); err != nil {
+	if _, err := installSkill(dir, copyDst, SkillSource{Kind: "built-in", Name: name}, embedded); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(copyExtra); !os.IsNotExist(err) {
@@ -1709,8 +1715,8 @@ func TestSpecReadyManagedGlobalDistribution(t *testing.T) {
 		if err := os.Chmod(libHook, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if status := managedSkillLibraryStatus("spec-ready"); status != "stale" {
-			t.Fatalf("non-executable spec-ready library status = %s, want stale", status)
+		if status := managedSkillLibraryStatus(name); status != "stale" {
+			t.Fatalf("non-executable %s library status = %s, want stale", name, status)
 		}
 		if err := CmdSkillGlobal(io.Discard, io.Discard, "sync", "", false, true); err != nil {
 			t.Fatal(err)

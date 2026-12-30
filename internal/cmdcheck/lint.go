@@ -25,16 +25,7 @@ type lintFinding struct {
 // config `lint_ignore:` and a spec's own `lint_ignore:` frontmatter accept
 // individual rule names or "all".
 func lintSuppressed(cfg config.Config, s spec.Spec, rule string) bool {
-	match := func(list []string) bool {
-		for _, v := range list {
-			v = strings.TrimSpace(v)
-			if v == "all" || v == rule {
-				return true
-			}
-		}
-		return false
-	}
-	return match(cfg.LintIgnore) || match(s.Field("lint_ignore"))
+	return config.LintIgnored(cfg.LintIgnore, rule) || config.LintIgnored(s.Field("lint_ignore"), rule)
 }
 
 // lintScannableSpec reports whether s participates in semantic lint: live,

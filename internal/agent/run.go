@@ -260,6 +260,15 @@ func (a *Agent) Run(prompt, dir string, timeoutSecs int) (string, error) {
 // RunLive is Run plus optional live streaming: when live is non-nil the
 // agent's stdout is tee'd to it while also being captured for the caller.
 func (a *Agent) RunLive(prompt, dir string, timeoutSecs int, live io.Writer) (string, error) {
+	return a.run(context.Background(), prompt, dir, timeoutSecs, live)
+}
+
+// RunContext is Run with an additional caller-controlled deadline or cancellation.
+func (a *Agent) RunContext(ctx context.Context, prompt, dir string, timeoutSecs int) (string, error) {
+	return a.run(ctx, prompt, dir, timeoutSecs, nil)
+}
+
+func (a *Agent) run(ctx context.Context, prompt, dir string, timeoutSecs int, live io.Writer) (string, error) {
 	grants := a.Env
 	if a.MinimalEnv && grants == nil {
 		grants = []string{}
@@ -318,9 +327,9 @@ func (a *Agent) RunLive(prompt, dir string, timeoutSecs int, live io.Writer) (st
 	if a.Timeout > 0 {
 		timeoutSecs = a.Timeout
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSecs)*time.Second)
+	runCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSecs)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := exec.CommandContext(runCtx, argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = env
 	proc.Isolate(cmd)
@@ -337,7 +346,10 @@ func (a *Agent) RunLive(prompt, dir string, timeoutSecs int, live io.Writer) (st
 	}
 	cmd.Stderr = &errOut
 	if err := cmd.Run(); err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("agent %s: %w", a.Name, ctx.Err())
+		}
+		if runCtx.Err() == context.DeadlineExceeded {
 			return "", &TimeoutError{Name: a.Name, Secs: timeoutSecs}
 		}
 		if errors.Is(err, exec.ErrWaitDelay) {

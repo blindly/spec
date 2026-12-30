@@ -113,7 +113,7 @@ verify:
 
 | Command | Description |
 | --- | --- |
-| `spec init [--preset <name> [--include-risky] [--force]]` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs repo-scope skills into the repo's agent skill dirs, seeds the managed global `spec`, `spec-ready`, and `patterns` skills at user level, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass). With `--preset`, also applies a built-in preset and scaffolds its files — `orbit`/`orbit-vite` write `scripts/deploy.sh` and add `orbit_dest`/`orbit_sources`/`orbit_stamp` fact hints; existing files are kept unless `--force`) |
+| `spec init [--preset <name> [--include-risky] [--force]]` | Initialize spec management in a repository (seeds `AGENTS.md`, `CLAUDE.md`, installs repo-scope skills into the repo's agent skill dirs, seeds the managed global `spec`, `spec-ready`, `patterns`, and `red-team` skills at user level, and installs spec hooks: `pre-commit` runs the repo's `pre_commit:` checks; `pre-push` requires a `specs/` change in any push that touches other files — attested per commit by a non-`feat:` conventional-commit subject or a `Spec-Exempt: <reason>` trailer; `SPEC_SKIP=1 git push` is the bypass). With `--preset`, also applies a built-in preset and scaffolds its files — `orbit`/`orbit-vite` write `scripts/deploy.sh` and add `orbit_dest`/`orbit_sources`/`orbit_stamp` fact hints; existing files are kept unless `--force`) |
 | `spec idea <title>` | Capture an untyped idea in the inbox (`specs/inbox/`) — decide the type later |
 | `spec inbox [--all] [--paths] [--json]` | List inbox ideas (id, status, suggested type, title, path); `--all` includes discarded and archived. `--json` emits the ADR-006 machine-readable form |
 | `spec inbox refine` | Batch-refine raw active inbox ideas serially with the configured design agent; skips already-refined ideas, excludes discarded, archived, and deferred ideas, continues after individual failures, and exits nonzero if any refinement fails |
@@ -161,7 +161,7 @@ verify:
 | `spec review [--staged\|--base <ref>] [id…]` | Advisory agent code review of working-tree changes (`--staged`: the index; `--base <ref>`: `<ref>...HEAD`), grounded in the acceptance criteria of the specs those changes implement or affect plus `.spec/patterns/` conventions. With no ids, relevant specs are inferred from `covers:` overlap — a hint, not a promise; uncovered changes are reported. Findings cite severity, file:line, and the grounded reference. The full report is written under `.spec/tmp/` as a scope-named `REVIEW_<ids>.md` file; stdout names that file and the verdict rather than echoing the findings. Reports are transient handoff artifacts; a successful `spec commit` removes pending `REVIEW_*.md` files. Exit codes: 0 clean, 1 findings, 2 operational failure. Uses the `review` agent class, falling back to the base agent; never runs in commit, push, or verify flows automatically |
 | `spec acceptance [--base <ref>] [--json] <id>…` | Independently review implemented specs' acceptance criteria against the working-tree diff (or `<ref>...HEAD` with `--base`) using the `review` agent class, recording `acceptance`/`acceptance_at`/`acceptance_agent` plus a `.spec/tmp/acceptance/<id>.md` evidence file. Advisory: never rewrites code or unsets `implemented`; exits 0 when all satisfied, 1 on a non-satisfied verdict. `acceptance_review: ask\|auto\|off` (default `ask`) controls the post-apply pass. `--json` follows ADR-006 |
 | `spec covers [--infer] [id…]` | Show the files each spec covers; `--infer` fills empty `covers:` from the commits that touched each spec, ranked by evidence: strong (≥2 co-changes), moderate (single newest-commit co-change), weak (older single co-change). Bare `--infer` auto-writes strong only and suggests moderate/weak; naming ids writes their full inference. `spec apply` records covers automatically |
-| `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec`, `spec-ready`, and `patterns` skills), plus `local` dirs spec didn't install |
+| `spec skill` | List enabled skills with source, install status, and description (repo-owned `.spec/skills/<name>/`, managed library skills (`skills:` in config → `~/.config/spec/skills/<name>/`), the managed global `spec`, `spec-ready`, `patterns`, and `red-team` skills), plus `local` dirs spec didn't install |
 | `spec skill library` | The vault — every library entry with its enablement (`enabled (repo|global)` / `not enabled`); nothing there is harness-visible until `use` installs it |
 | `spec skill which <name>` | Show the resolved source kind and directory (`library (not enabled)` for library entries not in `skills:`), plus `enabled in:` — this repo, `global skills:`, and registered repos enabling it |
 | `spec skill diff <name>` | Unified diff of each installed copy vs its resolved source (`--library`: repo skill vs library entry) |
@@ -169,7 +169,7 @@ verify:
 | `spec skill adopt\|push <name>` | `adopt` forks a managed skill into `.spec/skills/`; `push` publishes a repo skill to the library (`--force` overwrites a differing shared copy) |
 | `spec skill new\|edit\|view\|refine <name>` | Manage skills — `--library` targets the library file, `--local` forks to `.spec/skills/` first (refine is repo-blind for shared skills, repo-aware for repo skills); `new --no-edit` scaffolds without opening `$EDITOR` (also skipped when stdin isn't a terminal) |
 | `spec skill import <name\|path\|url> [name] [--library]` | Copy a skill dir from the usual agent skill dirs, an explicit path, a spec repo root (`.spec/skills/`), or a git URL into `.spec/skills/` (or the library) |
-| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec`, `spec-ready`, and `patterns` skills — are NOT also installed into every repo; harnesses merge both scopes) |
+| `spec skill check\|sync [--force] [--global]` | Check exits non-zero on missing/stale installs; `sync` materializes them — symlinks to the resolved source (targets: `agent:` dir + `skill_agents:` dirs + `skill_targets:`; the embedded bootstrap and link-failure fallback stay file copies) — and prunes obsolete installs only when ownership can be verified. Global sync checks a versioned inventory and keeps verified fallback copies as copies. `--force` does not bypass global ownership or version checks. Dirs spec didn't install are `local` skills: listed, never removed. Repo syncs also ensure `.gitignore` entries, `AGENTS.md`/`CLAUDE.md` pointers, and the resolved spec hooks (the built-in `pre-commit` check runner, `pre-push` enforcement, and `commit-msg` enforcement, plus `.spec/hooks/` additions/overrides) exist. `--global` covers the user-level dirs (`~/.agents/skills` etc. — global skills — including the managed `spec`, `spec-ready`, `patterns`, and `red-team` skills — are NOT also installed into every repo; harnesses merge both scopes) |
 | `SPEC_TRACE=1 spec …` | Print every git command spec runs, with its duration, to stderr — for diagnosing slow drift checks or `/system` loads on a given machine |
 | `spec verified <id>…` | Stamp `verified: <HEAD>` — the spec was checked and is accurate; clears drift until covered code changes again |
 | `spec verify [<id> \| --changed]` | Run the full `verify:` list by default, or get targeted feedback for a spec’s coverage or working-tree changes |
@@ -549,6 +549,30 @@ a repo can opt into its deterministic readiness gate with
 without copying the skill or adding it to `skills:`. The gate rejects missing,
 template-like, or invalid targets before implementation or approval.
 
+`red-team` is an independent, opt-in design review gate at `spec accept`.
+After `spec sync --global`, configure `pre_accept_skills: [red-team]` in
+repo or global config. It uses the configured `review` agent (falling back
+to the base agent) to review feature and ADR designs before any status write.
+Other types, including tasks, are out of scope; implemented and archived
+specs are not reviewed. Findings cite the challenged spec section: critical
+findings block approval; high, medium, and low are warnings. A clean or
+skipped review passes. Setup or reviewer execution errors block; malformed
+review output warns without establishing a critical finding. The hook only
+reports findings; it does not edit specs. As with other agent commands, use
+a reviewer you trust to follow the read-only instructions.
+
+Use `pre_accept_skills: [spec-ready, red-team]` to check both structural
+readiness and design failure modes. Disable design review by removing
+`red-team` from the effective list; `pre_accept_skills: []` in repo config
+turns off an inherited list entirely.
+
+`spec check` and `spec sync` warn when a skill installed from its resolved
+source ships `pre-invoke.py` but appears in neither `pre_apply_skills:` nor
+`pre_accept_skills:`. Repo commands use effective repo config, including
+inherited global installs; `--global` uses global config and installs only.
+The warning does not run hooks, enable anything, or change the exit status.
+For an intentionally dormant gate, set `lint_ignore: [dormant-skill-gate]`.
+
 spec also ships `patterns` as a managed global skill. It teaches agents to
 consult and maintain reusable implementation patterns under `.spec/patterns/`.
 The skill description is intentionally stable; each repository's
@@ -589,7 +613,7 @@ named paths before moving anything aside. Do not delete the inventory as
 an automatic repair. Use `.spec/skills/<name>` for repository overrides.
 
 A compatible sync adds implicit operational skills other than the
-already-known `spec` (currently `spec-ready` and `patterns`) to **global**
+already-known `spec` (`spec-ready`, `patterns`, and `red-team`) to **global**
 `skills:` once their installs are verified. This is a compatibility entry, not repo enablement.
 The pre-FEAT-070 pruning logic from commit `40a954b` is tested against both a
 link and a fallback copy made by the new binary: it skips enabled names in

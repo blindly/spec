@@ -86,8 +86,8 @@ that it succeeded.
 
 Metadata alone cannot stop a released binary that ignores it. Provide and
 document a mitigation compatible with existing older pruning rules for
-implicitly enabled managed skills such as `spec-ready` and `patterns`. Test the mitigation
-against an actual representative pre-FEAT-070 binary or its unchanged pruning
+implicitly enabled managed skills such as `spec-ready`, `patterns`, and
+`red-team`. Test the mitigation against an actual representative pre-FEAT-070 binary or its unchanged pruning
 logic, for both link and copy installs created by the new binary.
 
 Identify the older behavior and install forms covered by the test. If a

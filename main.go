@@ -159,6 +159,9 @@ func run(args []string, out, errOut io.Writer) int {
 		cmdhelp.CmdCompleteKinds(out, args[1:])
 		return 0
 	case "hook":
+		if len(args) == 2 && args[1] == "red-team" {
+			return cli.ExitStatus(cmdreview.CmdRedTeamHook(out, errOut), errOut)
+		}
 		if err := cmdskill.CmdHook(os.Stdin, out, errOut, args[1:]); err != nil {
 			fmt.Fprintln(errOut, "error:", err)
 			return 1
